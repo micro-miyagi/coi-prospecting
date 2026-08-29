@@ -139,3 +139,183 @@ export const UpdatePublicEntityResponse = zod.object({
 })
 
 
+/**
+ * Returns all records requests ordered by creation date.
+ * @summary List records requests
+ */
+export const ListRecordsRequestsResponseItem = zod.object({
+  "id": zod.string().describe('Permanent records request ID'),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "state": zod.string(),
+  "shortTitle": zod.string(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "recordsStartDate": zod.string().nullable(),
+  "recordsEndDate": zod.string().nullable(),
+  "dateSent": zod.string().nullable(),
+  "externalCaseNumber": zod.string().nullable(),
+  "nextAction": zod.string().nullable(),
+  "followUpDate": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListRecordsRequestsResponse = zod.array(ListRecordsRequestsResponseItem)
+
+
+/**
+ * Creates a records request and assigns its permanent state-aware ID.
+ * @summary Create a records request
+ */
+
+
+
+
+
+export const CreateRecordsRequestBody = zod.object({
+  "publicEntityId": zod.string().min(1),
+  "shortTitle": zod.string().min(1),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string().min(1),
+  "recipientEmail": zod.string().nullish(),
+  "portalUrl": zod.string().nullish(),
+  "recordsStartDate": zod.string().nullish(),
+  "recordsEndDate": zod.string().nullish(),
+  "dateSent": zod.string().nullish(),
+  "externalCaseNumber": zod.string().nullish(),
+  "nextAction": zod.string().nullish(),
+  "followUpDate": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const CreateRecordsRequestResponse = zod.object({
+  "id": zod.string().describe('Permanent records request ID'),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "state": zod.string(),
+  "shortTitle": zod.string(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "recordsStartDate": zod.string().nullable(),
+  "recordsEndDate": zod.string().nullable(),
+  "dateSent": zod.string().nullable(),
+  "externalCaseNumber": zod.string().nullable(),
+  "nextAction": zod.string().nullable(),
+  "followUpDate": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a records request
+ */
+export const GetRecordsRequestParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent records request ID')
+})
+
+export const GetRecordsRequestResponse = zod.object({
+  "id": zod.string().describe('Permanent records request ID'),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "state": zod.string(),
+  "shortTitle": zod.string(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "recordsStartDate": zod.string().nullable(),
+  "recordsEndDate": zod.string().nullable(),
+  "dateSent": zod.string().nullable(),
+  "externalCaseNumber": zod.string().nullable(),
+  "nextAction": zod.string().nullable(),
+  "followUpDate": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Updates records request details without changing its permanent ID.
+ * @summary Update a records request
+ */
+export const UpdateRecordsRequestParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent records request ID')
+})
+
+
+
+
+
+
+export const UpdateRecordsRequestBody = zod.object({
+  "publicEntityId": zod.string().min(1).optional(),
+  "shortTitle": zod.string().min(1).optional(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']).optional(),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']).optional(),
+  "requestText": zod.string().min(1).optional(),
+  "recipientEmail": zod.string().nullish(),
+  "portalUrl": zod.string().nullish(),
+  "recordsStartDate": zod.string().nullish(),
+  "recordsEndDate": zod.string().nullish(),
+  "dateSent": zod.string().nullish(),
+  "externalCaseNumber": zod.string().nullish(),
+  "nextAction": zod.string().nullish(),
+  "followUpDate": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const UpdateRecordsRequestResponse = zod.object({
+  "id": zod.string().describe('Permanent records request ID'),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "state": zod.string(),
+  "shortTitle": zod.string(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "recordsStartDate": zod.string().nullable(),
+  "recordsEndDate": zod.string().nullable(),
+  "dateSent": zod.string().nullable(),
+  "externalCaseNumber": zod.string().nullable(),
+  "nextAction": zod.string().nullable(),
+  "followUpDate": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+

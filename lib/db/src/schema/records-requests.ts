@@ -1,0 +1,49 @@
+import { createInsertSchema } from "drizzle-zod";
+import { date, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { z } from "zod/v4";
+import { publicEntitiesTable } from "./public-entities";
+
+export const recordsRequestsTable = pgTable(
+  "records_requests",
+  {
+    id: text("id").primaryKey(),
+    publicEntityId: text("public_entity_id")
+      .notNull()
+      .references(() => publicEntitiesTable.id),
+    state: text("state").notNull(),
+    sequenceNumber: integer("sequence_number").notNull(),
+    shortTitle: text("short_title").notNull(),
+    stage: text("stage").notNull(),
+    status: text("status").notNull(),
+    requestText: text("request_text").notNull(),
+    recipientEmail: text("recipient_email"),
+    portalUrl: text("portal_url"),
+    recordsStartDate: date("records_start_date", { mode: "string" }),
+    recordsEndDate: date("records_end_date", { mode: "string" }),
+    dateSent: date("date_sent", { mode: "string" }),
+    externalCaseNumber: text("external_case_number"),
+    nextAction: text("next_action"),
+    followUpDate: date("follow_up_date", { mode: "string" }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    stateSequenceUnique: uniqueIndex("records_requests_state_sequence_idx").on(
+      table.state,
+      table.sequenceNumber,
+    ),
+  }),
+);
+
+export const insertRecordsRequestSchema = createInsertSchema(
+  recordsRequestsTable,
+).omit({ createdAt: true, updatedAt: true });
+
+export type InsertRecordsRequest = z.infer<typeof insertRecordsRequestSchema>;
+export type RecordsRequest = typeof recordsRequestsTable.$inferSelect;

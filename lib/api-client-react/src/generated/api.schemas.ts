@@ -72,6 +72,125 @@ export interface PublicEntityUpdate {
   notes?: string | null;
 }
 
+export type RecordsRequestStage = typeof RecordsRequestStage[keyof typeof RecordsRequestStage];
+
+
+export const RecordsRequestStage = {
+  Stage_1: 'Stage 1',
+  Stage_2: 'Stage 2',
+} as const;
+
+export type RecordsRequestStatus = typeof RecordsRequestStatus[keyof typeof RecordsRequestStatus];
+
+
+export const RecordsRequestStatus = {
+  Draft: 'Draft',
+  Ready_to_send: 'Ready to send',
+  Sent: 'Sent',
+  Acknowledged: 'Acknowledged',
+  Action_needed: 'Action needed',
+  Partial_return: 'Partial return',
+  Complete: 'Complete',
+  Denied_or_closed: 'Denied or closed',
+} as const;
+
+export interface PublicEntityReference {
+  id: string;
+  officialName: string;
+  city: string;
+  state: string;
+}
+
+export interface RecordsRequest {
+  /** Permanent records request ID */
+  id: string;
+  publicEntityId: string;
+  publicEntity: PublicEntityReference;
+  state: string;
+  shortTitle: string;
+  stage: RecordsRequestStage;
+  status: RecordsRequestStatus;
+  requestText: string;
+  /** @nullable */
+  recipientEmail: string | null;
+  /** @nullable */
+  portalUrl: string | null;
+  /** @nullable */
+  recordsStartDate: string | null;
+  /** @nullable */
+  recordsEndDate: string | null;
+  /** @nullable */
+  dateSent: string | null;
+  /** @nullable */
+  externalCaseNumber: string | null;
+  /** @nullable */
+  nextAction: string | null;
+  /** @nullable */
+  followUpDate: string | null;
+  /** @nullable */
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecordsRequestInput {
+  /** @minLength 1 */
+  publicEntityId: string;
+  /** @minLength 1 */
+  shortTitle: string;
+  stage: RecordsRequestStage;
+  status: RecordsRequestStatus;
+  /** @minLength 1 */
+  requestText: string;
+  /** @nullable */
+  recipientEmail?: string | null;
+  /** @nullable */
+  portalUrl?: string | null;
+  /** @nullable */
+  recordsStartDate?: string | null;
+  /** @nullable */
+  recordsEndDate?: string | null;
+  /** @nullable */
+  dateSent?: string | null;
+  /** @nullable */
+  externalCaseNumber?: string | null;
+  /** @nullable */
+  nextAction?: string | null;
+  /** @nullable */
+  followUpDate?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface RecordsRequestUpdate {
+  /** @minLength 1 */
+  publicEntityId?: string;
+  /** @minLength 1 */
+  shortTitle?: string;
+  stage?: RecordsRequestStage;
+  status?: RecordsRequestStatus;
+  /** @minLength 1 */
+  requestText?: string;
+  /** @nullable */
+  recipientEmail?: string | null;
+  /** @nullable */
+  portalUrl?: string | null;
+  /** @nullable */
+  recordsStartDate?: string | null;
+  /** @nullable */
+  recordsEndDate?: string | null;
+  /** @nullable */
+  dateSent?: string | null;
+  /** @nullable */
+  externalCaseNumber?: string | null;
+  /** @nullable */
+  nextAction?: string | null;
+  /** @nullable */
+  followUpDate?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
 export interface Error {
   error: string;
 }

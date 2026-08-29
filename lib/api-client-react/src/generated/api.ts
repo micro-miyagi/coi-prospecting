@@ -24,7 +24,10 @@ import type {
   HealthStatus,
   PublicEntity,
   PublicEntityInput,
-  PublicEntityUpdate
+  PublicEntityUpdate,
+  RecordsRequest,
+  RecordsRequestInput,
+  RecordsRequestUpdate
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -430,5 +433,305 @@ export const useUpdatePublicEntity = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getUpdatePublicEntityMutationOptions(options));
+    }
+
+export const getListRecordsRequestsUrl = () => {
+
+
+
+
+  return `/api/records-requests`
+}
+
+/**
+ * Returns all records requests ordered by creation date.
+ * @summary List records requests
+ */
+export const listRecordsRequests = async ( options?: Parameters<typeof customFetch>[1]): Promise<RecordsRequest[]> => {
+
+  return customFetch<RecordsRequest[]>(getListRecordsRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRecordsRequestsQueryKey = () => {
+    return [
+    `/api/records-requests`
+    ] as const;
+    }
+
+
+export const getListRecordsRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listRecordsRequests>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecordsRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRecordsRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRecordsRequests>>> = ({ signal }) => listRecordsRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRecordsRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRecordsRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listRecordsRequests>>>
+export type ListRecordsRequestsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List records requests
+ */
+
+export function useListRecordsRequests<TData = Awaited<ReturnType<typeof listRecordsRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecordsRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRecordsRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateRecordsRequestUrl = () => {
+
+
+
+
+  return `/api/records-requests`
+}
+
+/**
+ * Creates a records request and assigns its permanent state-aware ID.
+ * @summary Create a records request
+ */
+export const createRecordsRequest = async (recordsRequestInput: RecordsRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<RecordsRequest> => {
+
+  return customFetch<RecordsRequest>(getCreateRecordsRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(recordsRequestInput)
+  }
+);}
+
+
+
+
+
+export const getCreateRecordsRequestMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRecordsRequest>>, TError,{data: BodyType<RecordsRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRecordsRequest>>, TError,{data: BodyType<RecordsRequestInput>}, TContext> => {
+
+const mutationKey = ['createRecordsRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRecordsRequest>>, {data: BodyType<RecordsRequestInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRecordsRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRecordsRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createRecordsRequest>>>
+    export type CreateRecordsRequestMutationBody = BodyType<RecordsRequestInput>
+    export type CreateRecordsRequestMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create a records request
+ */
+export const useCreateRecordsRequest = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRecordsRequest>>, TError,{data: BodyType<RecordsRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createRecordsRequest>>,
+        TError,
+        {data: BodyType<RecordsRequestInput>},
+        TContext
+      > => {
+      return useMutation(getCreateRecordsRequestMutationOptions(options));
+    }
+
+export const getGetRecordsRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}`
+}
+
+/**
+ * @summary Get a records request
+ */
+export const getRecordsRequest = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<RecordsRequest> => {
+
+  return customFetch<RecordsRequest>(getGetRecordsRequestUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRecordsRequestQueryKey = (id: string,) => {
+    return [
+    `/api/records-requests/${id}`
+    ] as const;
+    }
+
+
+export const getGetRecordsRequestQueryOptions = <TData = Awaited<ReturnType<typeof getRecordsRequest>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecordsRequest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRecordsRequestQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecordsRequest>>> = ({ signal }) => getRecordsRequest(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRecordsRequest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRecordsRequestQueryResult = NonNullable<Awaited<ReturnType<typeof getRecordsRequest>>>
+export type GetRecordsRequestQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get a records request
+ */
+
+export function useGetRecordsRequest<TData = Awaited<ReturnType<typeof getRecordsRequest>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecordsRequest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRecordsRequestQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateRecordsRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}`
+}
+
+/**
+ * Updates records request details without changing its permanent ID.
+ * @summary Update a records request
+ */
+export const updateRecordsRequest = async (id: string,
+    recordsRequestUpdate: RecordsRequestUpdate, options?: Parameters<typeof customFetch>[1]): Promise<RecordsRequest> => {
+
+  return customFetch<RecordsRequest>(getUpdateRecordsRequestUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(recordsRequestUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateRecordsRequestMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRecordsRequest>>, TError,{id: string;data: BodyType<RecordsRequestUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRecordsRequest>>, TError,{id: string;data: BodyType<RecordsRequestUpdate>}, TContext> => {
+
+const mutationKey = ['updateRecordsRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRecordsRequest>>, {id: string;data: BodyType<RecordsRequestUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRecordsRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRecordsRequestMutationResult = NonNullable<Awaited<ReturnType<typeof updateRecordsRequest>>>
+    export type UpdateRecordsRequestMutationBody = BodyType<RecordsRequestUpdate>
+    export type UpdateRecordsRequestMutationError = ErrorType<Error>
+
+    /**
+ * @summary Update a records request
+ */
+export const useUpdateRecordsRequest = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRecordsRequest>>, TError,{id: string;data: BodyType<RecordsRequestUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRecordsRequest>>,
+        TError,
+        {id: string;data: BodyType<RecordsRequestUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateRecordsRequestMutationOptions(options));
     }
 

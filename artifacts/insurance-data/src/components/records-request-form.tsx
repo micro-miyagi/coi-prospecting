@@ -1,0 +1,231 @@
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { ExternalLink, FileText, LoaderCircle, Save } from 'lucide-react';
+import { useListPublicEntities } from '@workspace/api-client-react';
+import type { PublicEntity, RecordsRequest } from '@workspace/api-client-react';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+
+const stageOptions = ['Stage 1', 'Stage 2'] as const;
+const statusOptions = ['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed'] as const;
+
+const requestSchema = z.object({
+  publicEntityId: z.string().trim().min(1, 'Choose a public entity.'),
+  shortTitle: z.string().trim().min(1, 'A short title is required.'),
+  stage: z.enum(stageOptions),
+  status: z.enum(statusOptions),
+  requestText: z.string().trim().min(1, 'Request text is required.'),
+  recipientEmail: z.string().trim().email('Enter a valid email address.').or(z.literal('')),
+  portalUrl: z.string().trim().url('Enter a valid URL.').or(z.literal('')),
+  recordsStartDate: z.string(),
+  recordsEndDate: z.string(),
+  dateSent: z.string(),
+  externalCaseNumber: z.string(),
+  nextAction: z.string(),
+  followUpDate: z.string(),
+  notes: z.string(),
+});
+
+export type RecordsRequestFormValues = z.input<typeof requestSchema>;
+
+type RecordsRequestFormProps = {
+  request?: RecordsRequest;
+  isSaving: boolean;
+  onSubmit: (values: RecordsRequestFormValues) => void;
+  onCancel: () => void;
+};
+
+const inputClass = 'h-11 rounded-md border-input bg-background/55 px-3.5 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring';
+const selectClass = 'h-11 w-full rounded-md border border-input bg-background/55 px-3.5 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60';
+const textareaClass = 'min-h-[130px] resize-y rounded-md border-input bg-background/55 px-3.5 py-3 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring';
+
+function valuesFromRequest(request: RecordsRequest): RecordsRequestFormValues {
+  const dateValue = (value: string | null) => value?.slice(0, 10) ?? '';
+  return {
+    publicEntityId: request.publicEntityId,
+    shortTitle: request.shortTitle,
+    stage: request.stage,
+    status: request.status,
+    requestText: request.requestText,
+    recipientEmail: request.recipientEmail ?? '',
+    portalUrl: request.portalUrl ?? '',
+    recordsStartDate: dateValue(request.recordsStartDate),
+    recordsEndDate: dateValue(request.recordsEndDate),
+    dateSent: dateValue(request.dateSent),
+    externalCaseNumber: request.externalCaseNumber ?? '',
+    nextAction: request.nextAction ?? '',
+    followUpDate: dateValue(request.followUpDate),
+    notes: request.notes ?? '',
+  };
+}
+
+export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: RecordsRequestFormProps) {
+  const form = useForm<RecordsRequestFormValues>({
+    resolver: zodResolver(requestSchema),
+    defaultValues: {
+      publicEntityId: '',
+      shortTitle: '',
+      stage: 'Stage 1',
+      status: 'Draft',
+      requestText: '',
+      recipientEmail: '',
+      portalUrl: '',
+      recordsStartDate: '',
+      recordsEndDate: '',
+      dateSent: '',
+      externalCaseNumber: '',
+      nextAction: '',
+      followUpDate: '',
+      notes: '',
+    },
+  });
+  const { data: entities, isLoading: entitiesLoading, isError: entitiesError } = useListPublicEntities();
+  const entityList = entities ?? [];
+
+  useEffect(() => {
+    if (request) form.reset(valuesFromRequest(request));
+  }, [form, request]);
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6" data-testid="form-records-request">
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Request identity</p>
+              <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">What are you asking for?</h2>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">Start with the receiving organization and a title your team can scan quickly.</p>
+            </div>
+            <span className="rounded-full bg-accent/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">Core fields</span>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            <FormField control={form.control} name="publicEntityId" render={({ field }) => (
+              <FormItem className="md:col-span-2">
+                <FormLabel className="text-xs font-semibold text-foreground">Public entity <span className="text-destructive">*</span></FormLabel>
+                <FormControl>
+                  <select {...field} disabled={entitiesLoading} className={selectClass} data-testid="select-records-request-entity">
+                    <option value="">{entitiesLoading ? 'Loading public entities…' : 'Select a public entity'}</option>
+                    {entityList.map((entity: PublicEntity) => <option value={entity.id} key={entity.id}>{entity.officialName} · {entity.city}, {entity.state}</option>)}
+                  </select>
+                </FormControl>
+                {entitiesError && <FormDescription className="text-destructive">The public entity directory could not be loaded.</FormDescription>}
+                {!entitiesError && <FormDescription className="text-[11px]">Requests stay connected to the organization that will receive them.</FormDescription>}
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="shortTitle" render={({ field }) => (
+              <FormItem className="md:col-span-2">
+                <FormLabel className="text-xs font-semibold text-foreground">Short title <span className="text-destructive">*</span></FormLabel>
+                <FormControl><Input {...field} className={inputClass} placeholder="e.g. 2023–2024 use of force reports" data-testid="input-records-request-title" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="stage" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-xs font-semibold text-foreground">Stage</FormLabel>
+                <FormControl><select {...field} className={selectClass} data-testid="select-records-request-stage">{stageOptions.map((stage) => <option value={stage} key={stage}>{stage}</option>)}</select></FormControl>
+                <FormDescription className="text-[11px]">The work phase for this request.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="status" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-xs font-semibold text-foreground">Status</FormLabel>
+                <FormControl><select {...field} className={selectClass} data-testid="select-records-request-status">{statusOptions.map((status) => <option value={status} key={status}>{status}</option>)}</select></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">The request</p>
+            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Exact language</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Keep the submitted language here so the team can compare returns against the original ask.</p>
+          </div>
+          <FormField control={form.control} name="requestText" render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-xs font-semibold text-foreground">Request text <span className="text-destructive">*</span></FormLabel>
+              <FormControl><Textarea {...field} className={textareaClass} placeholder="Paste or write the records request..." data-testid="textarea-records-request-text" /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Delivery channel</p>
+            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Where it goes</h2>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            <FormField control={form.control} name="recipientEmail" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-xs font-semibold text-foreground">Recipient email</FormLabel>
+                <FormControl><Input {...field} type="email" className={inputClass} placeholder="records@agency.gov" data-testid="input-recipient-email" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="portalUrl" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-xs font-semibold text-foreground">Portal URL</FormLabel>
+                <FormControl><div className="relative"><ExternalLink size={15} className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground" /><Input {...field} type="url" className={`${inputClass} pl-10`} placeholder="https://records.example.gov" data-testid="input-portal-url" /></div></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Scope & follow-up</p>
+            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Dates and next step</h2>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <FormField control={form.control} name="recordsStartDate" render={({ field }) => (
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Records from</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-records-start-date" /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="recordsEndDate" render={({ field }) => (
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Records through</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-records-end-date" /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="dateSent" render={({ field }) => (
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Date sent</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-date-sent" /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="followUpDate" render={({ field }) => (
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Follow up on</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-follow-up-date" /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="externalCaseNumber" render={({ field }) => (
+              <FormItem className="sm:col-span-2"><FormLabel className="text-xs font-semibold text-foreground">External case number</FormLabel><FormControl><Input {...field} className={inputClass} placeholder="Agency reference number" data-testid="input-external-case-number" /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="nextAction" render={({ field }) => (
+              <FormItem className="sm:col-span-2"><FormLabel className="text-xs font-semibold text-foreground">Next action</FormLabel><FormControl><Input {...field} className={inputClass} placeholder="Follow up with records officer" data-testid="input-next-action" /></FormControl><FormMessage /></FormItem>
+            )} />
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Working context</p>
+            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Internal notes</h2>
+          </div>
+          <FormField control={form.control} name="notes" render={({ field }) => (
+            <FormItem><FormLabel className="text-xs font-semibold text-foreground">Notes</FormLabel><FormControl><Textarea {...field} className={textareaClass} placeholder="Capture delivery details, exceptions, or useful context..." data-testid="textarea-records-request-notes" /></FormControl><FormDescription className="text-[11px]">Visible only to the Insurance Data team.</FormDescription><FormMessage /></FormItem>
+          )} />
+        </section>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Button type="button" variant="ghost" onClick={onCancel} className="min-h-10 text-muted-foreground hover:text-foreground" data-testid="button-cancel-records-request">Cancel</Button>
+          <Button type="submit" disabled={isSaving} className="min-h-11 gap-2 rounded-md px-5" data-testid="button-save-records-request">
+            {isSaving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
+            {isSaving ? 'Saving request…' : request ? 'Save changes' : 'Add records request'}
+          </Button>
+        </div>
+        <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><FileText size={13} className="text-primary/65" /> Fields marked with <span className="text-destructive">*</span> are required.</p>
+      </form>
+    </Form>
+  );
+}

@@ -1,10 +1,11 @@
-import { Building2, ChevronRight, FileArchive, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { Building2, ChevronRight, ClipboardList, FileArchive, LockKeyhole, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const isDirectory = location === '/' || location.startsWith('/public-entities');
+  const isRecordsRequests = location.startsWith('/records-requests');
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
@@ -32,6 +33,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Building2 size={17} strokeWidth={1.8} />
               <span className="flex-1">Public entities</span>
               {isDirectory && <ChevronRight size={14} className="text-sidebar-primary" />}
+            </Link>
+            <Link
+              href="/records-requests"
+              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isRecordsRequests ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
+              data-testid="link-records-requests"
+            >
+              <ClipboardList size={17} strokeWidth={1.8} />
+              <span className="flex-1">Records requests</span>
+              {isRecordsRequests && <ChevronRight size={14} className="text-sidebar-primary" />}
             </Link>
             <div className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm text-sidebar-foreground/30" data-testid="nav-source-records">
               <FileArchive size={17} strokeWidth={1.8} />

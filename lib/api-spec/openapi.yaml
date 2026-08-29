@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: public-entities
     description: Government organizations that receive public records requests
+  - name: records-requests
+    description: Public records requests made to public entities
 paths:
   /healthz:
     get:
@@ -126,6 +128,106 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /records-requests:
+    get:
+      operationId: listRecordsRequests
+      tags: [records-requests]
+      summary: List records requests
+      description: Returns all records requests ordered by creation date.
+      responses:
+        "200":
+          description: Records requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecordsRequest"
+    post:
+      operationId: createRecordsRequest
+      tags: [records-requests]
+      summary: Create a records request
+      description: Creates a records request and assigns its permanent state-aware ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordsRequestInput"
+      responses:
+        "201":
+          description: Created records request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordsRequest"
+        "400":
+          description: Invalid records request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /records-requests/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent records request ID
+        schema:
+          type: string
+    get:
+      operationId: getRecordsRequest
+      tags: [records-requests]
+      summary: Get a records request
+      responses:
+        "200":
+          description: Records request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordsRequest"
+        "404":
+          description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateRecordsRequest
+      tags: [records-requests]
+      summary: Update a records request
+      description: Updates records request details without changing its permanent ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordsRequestUpdate"
+      responses:
+        "200":
+          description: Updated records request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordsRequest"
+        "400":
+          description: Invalid records request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Records request or public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -225,6 +327,176 @@ components:
         publicRecordsContactName:
           type: ["string", "null"]
         publicRecordsEmail:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+    RecordsRequestStage:
+      type: string
+      enum:
+        - Stage 1
+        - Stage 2
+    RecordsRequestStatus:
+      type: string
+      enum:
+        - Draft
+        - Ready to send
+        - Sent
+        - Acknowledged
+        - Action needed
+        - Partial return
+        - Complete
+        - Denied or closed
+    PublicEntityReference:
+      type: object
+      properties:
+        id:
+          type: string
+        officialName:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+      required:
+        - id
+        - officialName
+        - city
+        - state
+    RecordsRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent records request ID
+        publicEntityId:
+          type: string
+        publicEntity:
+          $ref: "#/components/schemas/PublicEntityReference"
+        state:
+          type: string
+        shortTitle:
+          type: string
+        stage:
+          $ref: "#/components/schemas/RecordsRequestStage"
+        status:
+          $ref: "#/components/schemas/RecordsRequestStatus"
+        requestText:
+          type: string
+        recipientEmail:
+          type: ["string", "null"]
+        portalUrl:
+          type: ["string", "null"]
+        recordsStartDate:
+          type: ["string", "null"]
+        recordsEndDate:
+          type: ["string", "null"]
+        dateSent:
+          type: ["string", "null"]
+        externalCaseNumber:
+          type: ["string", "null"]
+        nextAction:
+          type: ["string", "null"]
+        followUpDate:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - publicEntityId
+        - publicEntity
+        - state
+        - shortTitle
+        - stage
+        - status
+        - requestText
+        - recipientEmail
+        - portalUrl
+        - recordsStartDate
+        - recordsEndDate
+        - dateSent
+        - externalCaseNumber
+        - nextAction
+        - followUpDate
+        - notes
+        - createdAt
+        - updatedAt
+    RecordsRequestInput:
+      type: object
+      properties:
+        publicEntityId:
+          type: string
+          minLength: 1
+        shortTitle:
+          type: string
+          minLength: 1
+        stage:
+          $ref: "#/components/schemas/RecordsRequestStage"
+        status:
+          $ref: "#/components/schemas/RecordsRequestStatus"
+        requestText:
+          type: string
+          minLength: 1
+        recipientEmail:
+          type: ["string", "null"]
+        portalUrl:
+          type: ["string", "null"]
+        recordsStartDate:
+          type: ["string", "null"]
+        recordsEndDate:
+          type: ["string", "null"]
+        dateSent:
+          type: ["string", "null"]
+        externalCaseNumber:
+          type: ["string", "null"]
+        nextAction:
+          type: ["string", "null"]
+        followUpDate:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required:
+        - publicEntityId
+        - shortTitle
+        - stage
+        - status
+        - requestText
+    RecordsRequestUpdate:
+      type: object
+      properties:
+        publicEntityId:
+          type: string
+          minLength: 1
+        shortTitle:
+          type: string
+          minLength: 1
+        stage:
+          $ref: "#/components/schemas/RecordsRequestStage"
+        status:
+          $ref: "#/components/schemas/RecordsRequestStatus"
+        requestText:
+          type: string
+          minLength: 1
+        recipientEmail:
+          type: ["string", "null"]
+        portalUrl:
+          type: ["string", "null"]
+        recordsStartDate:
+          type: ["string", "null"]
+        recordsEndDate:
+          type: ["string", "null"]
+        dateSent:
+          type: ["string", "null"]
+        externalCaseNumber:
+          type: ["string", "null"]
+        nextAction:
+          type: ["string", "null"]
+        followUpDate:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
