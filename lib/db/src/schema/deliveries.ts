@@ -1,5 +1,6 @@
 import { createInsertSchema } from "drizzle-zod";
-import { date, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { date, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import { recordsRequestsTable } from "./records-requests";
 
@@ -19,6 +20,8 @@ export const deliveriesTable = pgTable(
     externalReferenceNumber: text("external_reference_number"),
     shortSummary: text("short_summary").notNull(),
     notes: text("notes"),
+    gmailMessageId: text("gmail_message_id"),
+    gmailThreadId: text("gmail_thread_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -31,6 +34,11 @@ export const deliveriesTable = pgTable(
     requestReceivedDateIndex: index(
       "records_request_deliveries_request_date_idx",
     ).on(table.recordsRequestId, table.dateReceived),
+    gmailMessageUnique: uniqueIndex(
+      "records_request_deliveries_gmail_message_idx",
+    )
+      .on(table.gmailMessageId)
+      .where(sql`${table.gmailMessageId} is not null`),
   }),
 );
 

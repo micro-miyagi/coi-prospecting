@@ -45,6 +45,7 @@ const requestSelection = {
   followUpDate: recordsRequestsTable.followUpDate,
   notes: recordsRequestsTable.notes,
   gmailDraftId: recordsRequestsTable.gmailDraftId,
+  gmailThreadId: recordsRequestsTable.gmailThreadId,
   gmailDraftCreatedAt: recordsRequestsTable.gmailDraftCreatedAt,
   createdAt: recordsRequestsTable.createdAt,
   updatedAt: recordsRequestsTable.updatedAt,
@@ -304,16 +305,17 @@ router.post(
     let createdDraftId: string | null = null;
 
     try {
-      const draftId = existingDraftId
+      const draft = existingDraftId
         ? await updateGmailDraft(existingDraftId, draftInput)
         : await createGmailDraft(draftInput);
-      if (!existingDraftId) createdDraftId = draftId;
+      if (!existingDraftId) createdDraftId = draft.draftId;
       const draftCreatedAt = request.gmailDraftCreatedAt ?? new Date();
 
       const [persisted] = await db
         .update(recordsRequestsTable)
         .set({
-          gmailDraftId: draftId,
+          gmailDraftId: draft.draftId,
+          gmailThreadId: draft.threadId,
           gmailDraftCreatedAt: draftCreatedAt,
         })
         .where(eq(recordsRequestsTable.id, request.id))
@@ -326,7 +328,7 @@ router.post(
       res.status(201).json(
         CreateOrUpdateRecordsRequestGmailDraftResponse.parse({
           action: existingDraftId ? "updated" : "created",
-          draftId,
+          draftId: draft.draftId,
           createdAt: draftCreatedAt,
           request: updatedRequest,
         }),

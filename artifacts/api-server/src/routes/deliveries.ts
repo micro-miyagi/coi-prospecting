@@ -33,6 +33,8 @@ const deliverySelection = {
   externalReferenceNumber: deliveriesTable.externalReferenceNumber,
   shortSummary: deliveriesTable.shortSummary,
   notes: deliveriesTable.notes,
+  gmailMessageId: deliveriesTable.gmailMessageId,
+  gmailThreadId: deliveriesTable.gmailThreadId,
   createdAt: deliveriesTable.createdAt,
   updatedAt: deliveriesTable.updatedAt,
   recordsRequest: {

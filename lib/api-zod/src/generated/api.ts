@@ -167,6 +167,7 @@ export const ListRecordsRequestsResponseItem = zod.object({
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -224,6 +225,7 @@ export const CreateRecordsRequestResponse = zod.object({
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -261,6 +263,7 @@ export const GetRecordsRequestResponse = zod.object({
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -321,6 +324,7 @@ export const UpdateRecordsRequestResponse = zod.object({
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -362,6 +366,7 @@ export const CreateOrUpdateRecordsRequestGmailDraftResponse = zod.object({
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -394,6 +399,8 @@ export const ListDeliveriesResponseItem = zod.object({
   "externalReferenceNumber": zod.string().nullable(),
   "shortSummary": zod.string(),
   "notes": zod.string().nullable(),
+  "gmailMessageId": zod.string().nullable(),
+  "gmailThreadId": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -441,6 +448,81 @@ export const CreateDeliveryResponse = zod.object({
   "externalReferenceNumber": zod.string().nullable(),
   "shortSummary": zod.string(),
   "notes": zod.string().nullable(),
+  "gmailMessageId": zod.string().nullable(),
+  "gmailThreadId": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Search inbound Gmail replies for a records request
+ */
+export const SearchRecordsRequestGmailRepliesParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SearchRecordsRequestGmailRepliesResponseItem = zod.object({
+  "messageId": zod.string(),
+  "threadId": zod.string().nullable(),
+  "receivedAt": zod.coerce.date(),
+  "senderName": zod.string().nullable(),
+  "senderEmail": zod.string(),
+  "subject": zod.string().nullable(),
+  "snippet": zod.string(),
+  "attachments": zod.array(zod.object({
+  "attachmentId": zod.string(),
+  "filename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number()
+})),
+  "reasons": zod.array(zod.string()),
+  "matchedRequestIds": zod.array(zod.string()),
+  "requiresExplicitRequestSelection": zod.boolean()
+})
+export const SearchRecordsRequestGmailRepliesResponse = zod.array(SearchRecordsRequestGmailRepliesResponseItem)
+
+
+/**
+ * @summary Import a selected Gmail reply as an email delivery
+ */
+export const ImportRecordsRequestGmailReplyParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+
+export const importRecordsRequestGmailReplyBodyShortSummaryMax = 1000;
+
+
+
+export const ImportRecordsRequestGmailReplyBody = zod.object({
+  "gmailMessageId": zod.string().min(1),
+  "recordsRequestId": zod.string().min(1),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "shortSummary": zod.string().min(1).max(importRecordsRequestGmailReplyBodyShortSummaryMax),
+  "confirmRequestSelection": zod.boolean()
+})
+
+export const ImportRecordsRequestGmailReplyResponse = zod.object({
+  "id": zod.string().describe('Permanent delivery ID'),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "senderName": zod.string().nullable(),
+  "senderEmail": zod.string().nullable(),
+  "messageSubject": zod.string().nullable(),
+  "externalReferenceNumber": zod.string().nullable(),
+  "shortSummary": zod.string(),
+  "notes": zod.string().nullable(),
+  "gmailMessageId": zod.string().nullable(),
+  "gmailThreadId": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -470,6 +552,8 @@ export const GetDeliveryResponse = zod.object({
   "externalReferenceNumber": zod.string().nullable(),
   "shortSummary": zod.string(),
   "notes": zod.string().nullable(),
+  "gmailMessageId": zod.string().nullable(),
+  "gmailThreadId": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -516,6 +600,8 @@ export const UpdateDeliveryResponse = zod.object({
   "externalReferenceNumber": zod.string().nullable(),
   "shortSummary": zod.string(),
   "notes": zod.string().nullable(),
+  "gmailMessageId": zod.string().nullable(),
+  "gmailThreadId": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

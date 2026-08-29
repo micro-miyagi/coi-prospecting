@@ -102,6 +102,44 @@ export class ObjectStorageService {
     }
   }
 
+  async storeImmutableSourceFileBytes(input: {
+    bytes: Buffer;
+    contentType: string;
+  }): Promise<{
+    objectPath: string;
+    storageGeneration: string;
+    sizeBytes: number;
+  }> {
+    const finalId = randomUUID();
+    const objectPath = `/objects/source-files/${finalId}`;
+    let entityDir = this.getPrivateObjectDir();
+    if (!entityDir.endsWith("/")) entityDir += "/";
+    const { bucketName, objectName } = parseObjectPath(
+      `${entityDir}source-files/${finalId}`,
+    );
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    let saveStarted = false;
+    try {
+      saveStarted = true;
+      await file.save(input.bytes, {
+        contentType: input.contentType || "application/octet-stream",
+        resumable: false,
+        preconditionOpts: { ifGenerationMatch: 0 },
+      });
+      const [metadata] = await file.getMetadata();
+      const storageGeneration = String(metadata.generation ?? "");
+      if (!storageGeneration) throw new Error("Stored object has no generation");
+      return {
+        objectPath,
+        storageGeneration,
+        sizeBytes: input.bytes.byteLength,
+      };
+    } catch (error) {
+      if (saveStarted) await file.delete({ ignoreNotFound: true });
+      throw error;
+    }
+  }
+
   async deleteObjectEntity(objectPath: string): Promise<void> {
     try {
       const objectFile = await this.getObjectEntityFile(objectPath);

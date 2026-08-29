@@ -135,6 +135,11 @@ export interface RecordsRequest {
      */
   gmailDraftId: string | null;
   /**
+     * Gmail thread ID associated with the current draft
+     * @nullable
+     */
+  gmailThreadId: string | null;
+  /**
      * Date and time the current Gmail draft was first created
      * @nullable
      */
@@ -216,6 +221,35 @@ export interface GmailDraftResult {
   request: RecordsRequest;
 }
 
+export interface GmailReplyMatch {
+  recordsRequestId: string;
+  reasons: string[];
+}
+
+export interface GmailAttachmentDescriptor {
+  attachmentId: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface GmailReplyCandidate {
+  messageId: string;
+  /** @nullable */
+  threadId: string | null;
+  receivedAt: string;
+  /** @nullable */
+  senderName: string | null;
+  senderEmail: string;
+  /** @nullable */
+  subject: string | null;
+  snippet: string;
+  attachments: GmailAttachmentDescriptor[];
+  reasons: string[];
+  matchedRequestIds: string[];
+  requiresExplicitRequestSelection: boolean;
+}
+
 export type DeliveryType = typeof DeliveryType[keyof typeof DeliveryType];
 
 
@@ -231,6 +265,20 @@ export const DeliveryType = {
   Portal_notice: 'Portal notice',
   Other: 'Other',
 } as const;
+
+export interface GmailReplyImportInput {
+  /** @minLength 1 */
+  gmailMessageId: string;
+  /** @minLength 1 */
+  recordsRequestId: string;
+  deliveryType: DeliveryType;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  shortSummary: string;
+  confirmRequestSelection: boolean;
+}
 
 export type DeliveryMethod = typeof DeliveryMethod[keyof typeof DeliveryMethod];
 
@@ -267,6 +315,10 @@ export interface Delivery {
   shortSummary: string;
   /** @nullable */
   notes: string | null;
+  /** @nullable */
+  gmailMessageId: string | null;
+  /** @nullable */
+  gmailThreadId: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -5,6 +5,7 @@ import recordsRequestsRouter from "./records-requests";
 import deliveriesRouter from "./deliveries";
 import sourceFilesRouter from "./source-files";
 import storageRouter from "./storage";
+import gmailRepliesRouter from "./gmail-replies";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(recordsRequestsRouter);
 router.use(deliveriesRouter);
 router.use(sourceFilesRouter);
 router.use(storageRouter);
+router.use(gmailRepliesRouter);
 
 export default router;

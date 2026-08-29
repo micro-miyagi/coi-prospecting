@@ -43,6 +43,11 @@ export interface RecordsRequest {
      */
   gmailDraftId: string | null;
   /**
+     * Gmail thread ID associated with the current draft
+     * @nullable
+     */
+  gmailThreadId: string | null;
+  /**
      * Date and time the current Gmail draft was first created
      * @nullable
      */

@@ -28,6 +28,10 @@ export interface Delivery {
   shortSummary: string;
   /** @nullable */
   notes: string | null;
+  /** @nullable */
+  gmailMessageId: string | null;
+  /** @nullable */
+  gmailThreadId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

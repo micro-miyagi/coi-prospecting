@@ -14,6 +14,7 @@ export class GmailDraftError extends Error {
 
 type GmailDraftResponse = {
   id?: string;
+  message?: { threadId?: string };
 };
 
 function encodedHeader(value: string): string {
@@ -60,16 +61,16 @@ export async function createGmailDraft(input: {
   to: string;
   subject: string;
   body: string;
-}): Promise<string> {
+}): Promise<{ draftId: string; threadId: string }> {
   const response = await gmailRequest("/gmail/v1/users/me/drafts", "POST", {
     message: {
       raw: rawDraftMessage(input.to, input.subject, input.body),
     },
   });
-  if (!response?.id) {
-    throw new GmailDraftError("Gmail did not return a draft ID", 502);
+  if (!response?.id || !response.message?.threadId) {
+    throw new GmailDraftError("Gmail did not return draft identifiers", 502);
   }
-  return response.id;
+  return { draftId: response.id, threadId: response.message.threadId };
 }
 
 export async function updateGmailDraft(
@@ -79,7 +80,7 @@ export async function updateGmailDraft(
     subject: string;
     body: string;
   },
-): Promise<string> {
+): Promise<{ draftId: string; threadId: string }> {
   const response = await gmailRequest(
     `/gmail/v1/users/me/drafts/${encodeURIComponent(draftId)}`,
     "PUT",
@@ -89,10 +90,10 @@ export async function updateGmailDraft(
       },
     },
   );
-  if (!response?.id || response.id !== draftId) {
-    throw new GmailDraftError("Gmail returned an unexpected draft ID", 502);
+  if (!response?.id || response.id !== draftId || !response.message?.threadId) {
+    throw new GmailDraftError("Gmail returned unexpected draft identifiers", 502);
   }
-  return response.id;
+  return { draftId: response.id, threadId: response.message.threadId };
 }
 
 export async function deleteGmailDraft(draftId: string): Promise<void> {

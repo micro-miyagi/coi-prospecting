@@ -325,6 +325,79 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /records-requests/{id}/gmail-replies:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: searchRecordsRequestGmailReplies
+      tags: [records-requests]
+      summary: Search inbound Gmail replies for a records request
+      responses:
+        "200":
+          description: Gmail reply candidates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GmailReplyCandidate"
+        "404":
+          description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Gmail search failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: importRecordsRequestGmailReply
+      tags: [records-requests]
+      summary: Import a selected Gmail reply as an email delivery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GmailReplyImportInput"
+      responses:
+        "201":
+          description: Imported email delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+        "400":
+          description: Invalid or ineligible Gmail message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Records request or Gmail message not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Gmail message or attachment was already imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Gmail import failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /deliveries/{id}:
     parameters:
       - name: id
@@ -674,6 +747,9 @@ components:
         gmailDraftId:
           type: ["string", "null"]
           description: Gmail draft ID for the current unsent draft
+        gmailThreadId:
+          type: ["string", "null"]
+          description: Gmail thread ID associated with the current draft
         gmailDraftCreatedAt:
           type: ["string", "null"]
           format: date-time
@@ -703,6 +779,7 @@ components:
         - followUpDate
         - notes
         - gmailDraftId
+        - gmailThreadId
         - gmailDraftCreatedAt
         - createdAt
         - updatedAt
@@ -800,6 +877,53 @@ components:
         - draftId
         - createdAt
         - request
+    GmailReplyMatch:
+      type: object
+      properties:
+        recordsRequestId:
+          type: string
+        reasons:
+          type: array
+          items: { type: string }
+      required: [recordsRequestId, reasons]
+    GmailAttachmentDescriptor:
+      type: object
+      properties:
+        attachmentId: { type: string }
+        filename: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: number }
+      required: [attachmentId, filename, contentType, sizeBytes]
+    GmailReplyCandidate:
+      type: object
+      properties:
+        messageId: { type: string }
+        threadId: { type: ["string", "null"] }
+        receivedAt: { type: string, format: date-time }
+        senderName: { type: ["string", "null"] }
+        senderEmail: { type: string }
+        subject: { type: ["string", "null"] }
+        snippet: { type: string }
+        attachments:
+          type: array
+          items: { $ref: "#/components/schemas/GmailAttachmentDescriptor" }
+        reasons:
+          type: array
+          items: { type: string }
+        matchedRequestIds:
+          type: array
+          items: { type: string }
+        requiresExplicitRequestSelection: { type: boolean }
+      required: [messageId, threadId, receivedAt, senderName, senderEmail, subject, snippet, attachments, reasons, matchedRequestIds, requiresExplicitRequestSelection]
+    GmailReplyImportInput:
+      type: object
+      properties:
+        gmailMessageId: { type: string, minLength: 1 }
+        recordsRequestId: { type: string, minLength: 1 }
+        deliveryType: { $ref: "#/components/schemas/DeliveryType" }
+        shortSummary: { type: string, minLength: 1, maxLength: 1000 }
+        confirmRequestSelection: { type: boolean }
+      required: [gmailMessageId, recordsRequestId, deliveryType, shortSummary, confirmRequestSelection]
     DeliveryType:
       type: string
       enum:
@@ -861,6 +985,10 @@ components:
           type: string
         notes:
           type: ["string", "null"]
+        gmailMessageId:
+          type: ["string", "null"]
+        gmailThreadId:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -880,6 +1008,8 @@ components:
         - externalReferenceNumber
         - shortSummary
         - notes
+        - gmailMessageId
+        - gmailThreadId
         - createdAt
         - updatedAt
     DeliveryInput:

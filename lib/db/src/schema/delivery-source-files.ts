@@ -1,5 +1,6 @@
 import { createInsertSchema } from "drizzle-zod";
-import { index, pgTable, text, timestamp, integer } from "drizzle-orm/pg-core";
+import { index, pgTable, text, timestamp, integer, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import { deliveriesTable } from "./deliveries";
 
@@ -17,6 +18,8 @@ export const deliverySourceFilesTable = pgTable(
     sha256: text("sha256").notNull(),
     storageGeneration: text("storage_generation").notNull(),
     notes: text("notes"),
+    gmailMessageId: text("gmail_message_id"),
+    gmailAttachmentId: text("gmail_attachment_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -25,6 +28,13 @@ export const deliverySourceFilesTable = pgTable(
     deliveryCreatedAtIndex: index(
       "delivery_source_files_delivery_created_at_idx",
     ).on(table.deliveryId, table.createdAt),
+    gmailAttachmentUnique: uniqueIndex(
+      "delivery_source_files_gmail_attachment_idx",
+    )
+      .on(table.gmailMessageId, table.gmailAttachmentId)
+      .where(
+        sql`${table.gmailMessageId} is not null and ${table.gmailAttachmentId} is not null`,
+      ),
   }),
 );
 

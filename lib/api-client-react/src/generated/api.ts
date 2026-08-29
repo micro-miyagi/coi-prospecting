@@ -25,6 +25,8 @@ import type {
   DeliveryUpdate,
   Error,
   GmailDraftResult,
+  GmailReplyCandidate,
+  GmailReplyImportInput,
   HealthStatus,
   PublicEntity,
   PublicEntityInput,
@@ -963,6 +965,155 @@ export const useCreateDelivery = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getCreateDeliveryMutationOptions(options));
+    }
+
+export const getSearchRecordsRequestGmailRepliesUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}/gmail-replies`
+}
+
+/**
+ * @summary Search inbound Gmail replies for a records request
+ */
+export const searchRecordsRequestGmailReplies = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<GmailReplyCandidate[]> => {
+
+  return customFetch<GmailReplyCandidate[]>(getSearchRecordsRequestGmailRepliesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchRecordsRequestGmailRepliesQueryKey = (id: string,) => {
+    return [
+    `/api/records-requests/${id}/gmail-replies`
+    ] as const;
+    }
+
+
+export const getSearchRecordsRequestGmailRepliesQueryOptions = <TData = Awaited<ReturnType<typeof searchRecordsRequestGmailReplies>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchRecordsRequestGmailReplies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchRecordsRequestGmailRepliesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchRecordsRequestGmailReplies>>> = ({ signal }) => searchRecordsRequestGmailReplies(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchRecordsRequestGmailReplies>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SearchRecordsRequestGmailRepliesQueryResult = NonNullable<Awaited<ReturnType<typeof searchRecordsRequestGmailReplies>>>
+export type SearchRecordsRequestGmailRepliesQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Search inbound Gmail replies for a records request
+ */
+
+export function useSearchRecordsRequestGmailReplies<TData = Awaited<ReturnType<typeof searchRecordsRequestGmailReplies>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchRecordsRequestGmailReplies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSearchRecordsRequestGmailRepliesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getImportRecordsRequestGmailReplyUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}/gmail-replies`
+}
+
+/**
+ * @summary Import a selected Gmail reply as an email delivery
+ */
+export const importRecordsRequestGmailReply = async (id: string,
+    gmailReplyImportInput: GmailReplyImportInput, options?: Parameters<typeof customFetch>[1]): Promise<Delivery> => {
+
+  return customFetch<Delivery>(getImportRecordsRequestGmailReplyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(gmailReplyImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportRecordsRequestGmailReplyMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRecordsRequestGmailReply>>, TError,{id: string;data: BodyType<GmailReplyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importRecordsRequestGmailReply>>, TError,{id: string;data: BodyType<GmailReplyImportInput>}, TContext> => {
+
+const mutationKey = ['importRecordsRequestGmailReply'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importRecordsRequestGmailReply>>, {id: string;data: BodyType<GmailReplyImportInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  importRecordsRequestGmailReply(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportRecordsRequestGmailReplyMutationResult = NonNullable<Awaited<ReturnType<typeof importRecordsRequestGmailReply>>>
+    export type ImportRecordsRequestGmailReplyMutationBody = BodyType<GmailReplyImportInput>
+    export type ImportRecordsRequestGmailReplyMutationError = ErrorType<Error>
+
+    /**
+ * @summary Import a selected Gmail reply as an email delivery
+ */
+export const useImportRecordsRequestGmailReply = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRecordsRequestGmailReply>>, TError,{id: string;data: BodyType<GmailReplyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importRecordsRequestGmailReply>>,
+        TError,
+        {id: string;data: BodyType<GmailReplyImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportRecordsRequestGmailReplyMutationOptions(options));
     }
 
 export const getGetDeliveryUrl = (id: string,) => {

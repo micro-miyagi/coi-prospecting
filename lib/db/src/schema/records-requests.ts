@@ -26,6 +26,7 @@ export const recordsRequestsTable = pgTable(
     followUpDate: date("follow_up_date", { mode: "string" }),
     notes: text("notes"),
     gmailDraftId: text("gmail_draft_id"),
+    gmailThreadId: text("gmail_thread_id"),
     gmailDraftCreatedAt: timestamp("gmail_draft_created_at", {
       withTimezone: true,
     }),
