@@ -319,3 +319,155 @@ export const UpdateRecordsRequestResponse = zod.object({
 })
 
 
+/**
+ * Returns inbound deliveries for a records request in received-date order.
+ * @summary List delivery history
+ */
+export const ListDeliveriesParams = zod.object({
+  "requestId": zod.coerce.string().describe('Permanent records request ID')
+})
+
+export const ListDeliveriesResponseItem = zod.object({
+  "id": zod.string().describe('Permanent delivery ID'),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "senderName": zod.string().nullable(),
+  "senderEmail": zod.string().nullable(),
+  "messageSubject": zod.string().nullable(),
+  "externalReferenceNumber": zod.string().nullable(),
+  "shortSummary": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListDeliveriesResponse = zod.array(ListDeliveriesResponseItem)
+
+
+/**
+ * Adds a meaningful inbound response to a records request.
+ * @summary Add a delivery
+ */
+export const CreateDeliveryParams = zod.object({
+  "requestId": zod.coerce.string().describe('Permanent records request ID')
+})
+
+
+
+
+
+export const CreateDeliveryBody = zod.object({
+  "dateReceived": zod.string().min(1),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "senderName": zod.string().nullish(),
+  "senderEmail": zod.string().nullish(),
+  "messageSubject": zod.string().nullish(),
+  "externalReferenceNumber": zod.string().nullish(),
+  "shortSummary": zod.string().min(1),
+  "notes": zod.string().nullish()
+})
+
+export const CreateDeliveryResponse = zod.object({
+  "id": zod.string().describe('Permanent delivery ID'),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "senderName": zod.string().nullable(),
+  "senderEmail": zod.string().nullable(),
+  "messageSubject": zod.string().nullable(),
+  "externalReferenceNumber": zod.string().nullable(),
+  "shortSummary": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a delivery
+ */
+export const GetDeliveryParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent delivery ID')
+})
+
+export const GetDeliveryResponse = zod.object({
+  "id": zod.string().describe('Permanent delivery ID'),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "senderName": zod.string().nullable(),
+  "senderEmail": zod.string().nullable(),
+  "messageSubject": zod.string().nullable(),
+  "externalReferenceNumber": zod.string().nullable(),
+  "shortSummary": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Updates delivery details without changing its permanent ID or request connection.
+ * @summary Update a delivery
+ */
+export const UpdateDeliveryParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent delivery ID')
+})
+
+
+
+
+
+export const UpdateDeliveryBody = zod.object({
+  "dateReceived": zod.string().min(1).optional(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']).optional(),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']).optional(),
+  "senderName": zod.string().nullish(),
+  "senderEmail": zod.string().nullish(),
+  "messageSubject": zod.string().nullish(),
+  "externalReferenceNumber": zod.string().nullish(),
+  "shortSummary": zod.string().min(1).optional(),
+  "notes": zod.string().nullish()
+})
+
+export const UpdateDeliveryResponse = zod.object({
+  "id": zod.string().describe('Permanent delivery ID'),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "senderName": zod.string().nullable(),
+  "senderEmail": zod.string().nullable(),
+  "messageSubject": zod.string().nullable(),
+  "externalReferenceNumber": zod.string().nullable(),
+  "shortSummary": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+

@@ -191,6 +191,99 @@ export interface RecordsRequestUpdate {
   notes?: string | null;
 }
 
+export type DeliveryType = typeof DeliveryType[keyof typeof DeliveryType];
+
+
+export const DeliveryType = {
+  Acknowledgment: 'Acknowledgment',
+  Records_produced: 'Records produced',
+  Partial_production: 'Partial production',
+  No_responsive_records: 'No responsive records',
+  Clarification_requested: 'Clarification requested',
+  Fee_notice: 'Fee notice',
+  Extension: 'Extension',
+  Denial: 'Denial',
+  Portal_notice: 'Portal notice',
+  Other: 'Other',
+} as const;
+
+export type DeliveryMethod = typeof DeliveryMethod[keyof typeof DeliveryMethod];
+
+
+export const DeliveryMethod = {
+  Email: 'Email',
+  Portal: 'Portal',
+  Mail: 'Mail',
+  Other: 'Other',
+} as const;
+
+export interface RecordsRequestReference {
+  id: string;
+  shortTitle: string;
+  state: string;
+}
+
+export interface Delivery {
+  /** Permanent delivery ID */
+  id: string;
+  recordsRequestId: string;
+  recordsRequest: RecordsRequestReference;
+  dateReceived: string;
+  deliveryType: DeliveryType;
+  deliveryMethod: DeliveryMethod;
+  /** @nullable */
+  senderName: string | null;
+  /** @nullable */
+  senderEmail: string | null;
+  /** @nullable */
+  messageSubject: string | null;
+  /** @nullable */
+  externalReferenceNumber: string | null;
+  shortSummary: string;
+  /** @nullable */
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DeliveryInput {
+  /** @minLength 1 */
+  dateReceived: string;
+  deliveryType: DeliveryType;
+  deliveryMethod: DeliveryMethod;
+  /** @nullable */
+  senderName?: string | null;
+  /** @nullable */
+  senderEmail?: string | null;
+  /** @nullable */
+  messageSubject?: string | null;
+  /** @nullable */
+  externalReferenceNumber?: string | null;
+  /** @minLength 1 */
+  shortSummary: string;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface DeliveryUpdate {
+  /** @minLength 1 */
+  dateReceived?: string;
+  deliveryType?: DeliveryType;
+  deliveryMethod?: DeliveryMethod;
+  /** @nullable */
+  senderName?: string | null;
+  /** @nullable */
+  senderEmail?: string | null;
+  /** @nullable */
+  messageSubject?: string | null;
+  /** @nullable */
+  externalReferenceNumber?: string | null;
+  /** @minLength 1 */
+  shortSummary?: string;
+  /** @nullable */
+  notes?: string | null;
+}
+
 export interface Error {
   error: string;
 }

@@ -14,6 +14,8 @@ tags:
     description: Government organizations that receive public records requests
   - name: records-requests
     description: Public records requests made to public entities
+  - name: delivery-history
+    description: Meaningful inbound responses connected to records requests
 paths:
   /healthz:
     get:
@@ -224,6 +226,119 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Records request or public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /records-requests/{requestId}/deliveries:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        description: Permanent records request ID
+        schema:
+          type: string
+    get:
+      operationId: listDeliveries
+      tags: [delivery-history]
+      summary: List delivery history
+      description: Returns inbound deliveries for a records request in received-date order.
+      responses:
+        "200":
+          description: Delivery history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Delivery"
+        "404":
+          description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createDelivery
+      tags: [delivery-history]
+      summary: Add a delivery
+      description: Adds a meaningful inbound response to a records request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryInput"
+      responses:
+        "201":
+          description: Created delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+        "400":
+          description: Invalid delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /deliveries/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent delivery ID
+        schema:
+          type: string
+    get:
+      operationId: getDelivery
+      tags: [delivery-history]
+      summary: Get a delivery
+      responses:
+        "200":
+          description: Delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+        "404":
+          description: Delivery not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateDelivery
+      tags: [delivery-history]
+      summary: Update a delivery
+      description: Updates delivery details without changing its permanent ID or request connection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryUpdate"
+      responses:
+        "200":
+          description: Updated delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+        "400":
+          description: Invalid delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Delivery not found
           content:
             application/json:
               schema:
@@ -498,6 +613,139 @@ components:
           type: ["string", "null"]
         followUpDate:
           type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+    DeliveryType:
+      type: string
+      enum:
+        - Acknowledgment
+        - Records produced
+        - Partial production
+        - No responsive records
+        - Clarification requested
+        - Fee notice
+        - Extension
+        - Denial
+        - Portal notice
+        - Other
+    DeliveryMethod:
+      type: string
+      enum:
+        - Email
+        - Portal
+        - Mail
+        - Other
+    RecordsRequestReference:
+      type: object
+      properties:
+        id:
+          type: string
+        shortTitle:
+          type: string
+        state:
+          type: string
+      required:
+        - id
+        - shortTitle
+        - state
+    Delivery:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent delivery ID
+        recordsRequestId:
+          type: string
+        recordsRequest:
+          $ref: "#/components/schemas/RecordsRequestReference"
+        dateReceived:
+          type: string
+        deliveryType:
+          $ref: "#/components/schemas/DeliveryType"
+        deliveryMethod:
+          $ref: "#/components/schemas/DeliveryMethod"
+        senderName:
+          type: ["string", "null"]
+        senderEmail:
+          type: ["string", "null"]
+        messageSubject:
+          type: ["string", "null"]
+        externalReferenceNumber:
+          type: ["string", "null"]
+        shortSummary:
+          type: string
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - recordsRequestId
+        - recordsRequest
+        - dateReceived
+        - deliveryType
+        - deliveryMethod
+        - senderName
+        - senderEmail
+        - messageSubject
+        - externalReferenceNumber
+        - shortSummary
+        - notes
+        - createdAt
+        - updatedAt
+    DeliveryInput:
+      type: object
+      properties:
+        dateReceived:
+          type: string
+          minLength: 1
+        deliveryType:
+          $ref: "#/components/schemas/DeliveryType"
+        deliveryMethod:
+          $ref: "#/components/schemas/DeliveryMethod"
+        senderName:
+          type: ["string", "null"]
+        senderEmail:
+          type: ["string", "null"]
+        messageSubject:
+          type: ["string", "null"]
+        externalReferenceNumber:
+          type: ["string", "null"]
+        shortSummary:
+          type: string
+          minLength: 1
+        notes:
+          type: ["string", "null"]
+      required:
+        - dateReceived
+        - deliveryType
+        - deliveryMethod
+        - shortSummary
+    DeliveryUpdate:
+      type: object
+      properties:
+        dateReceived:
+          type: string
+          minLength: 1
+        deliveryType:
+          $ref: "#/components/schemas/DeliveryType"
+        deliveryMethod:
+          $ref: "#/components/schemas/DeliveryMethod"
+        senderName:
+          type: ["string", "null"]
+        senderEmail:
+          type: ["string", "null"]
+        messageSubject:
+          type: ["string", "null"]
+        externalReferenceNumber:
+          type: ["string", "null"]
+        shortSummary:
+          type: string
+          minLength: 1
         notes:
           type: ["string", "null"]
     Error:

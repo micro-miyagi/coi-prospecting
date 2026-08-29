@@ -6,6 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './delivery';
+export * from './deliveryInput';
+export * from './deliveryMethod';
+export * from './deliveryType';
+export * from './deliveryUpdate';
 export * from './error';
 export * from './healthStatus';
 export * from './publicEntity';
@@ -14,6 +19,7 @@ export * from './publicEntityReference';
 export * from './publicEntityUpdate';
 export * from './recordsRequest';
 export * from './recordsRequestInput';
+export * from './recordsRequestReference';
 export * from './recordsRequestStage';
 export * from './recordsRequestStatus';
 export * from './recordsRequestUpdate';

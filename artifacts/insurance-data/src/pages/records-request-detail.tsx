@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarDays, CheckCircle2, ClipboardList, Edit3, ExternalLink, FileClock, Mail, MapPin, PencilLine } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList, Edit3, ExternalLink, FileClock, Inbox, Mail, MapPin, PencilLine, Plus } from 'lucide-react';
 import { Link, useLocation, useParams } from 'wouter';
-import { getGetRecordsRequestQueryKey, getListRecordsRequestsQueryKey, useGetRecordsRequest, useUpdateRecordsRequest } from '@workspace/api-client-react';
-import type { RecordsRequest } from '@workspace/api-client-react';
+import { getGetRecordsRequestQueryKey, getListDeliveriesQueryKey, getListRecordsRequestsQueryKey, useGetRecordsRequest, useListDeliveries, useUpdateRecordsRequest } from '@workspace/api-client-react';
+import type { Delivery, RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { RecordsRequestForm, type RecordsRequestFormValues } from '@/components/records-request-form';
 
@@ -31,7 +31,7 @@ function DetailSkeleton() {
   return <div className="animate-pulse space-y-5" data-testid="loading-records-request"><div className="h-4 w-36 rounded bg-muted" /><div className="h-12 w-3/5 rounded bg-muted" /><div className="h-4 w-2/5 rounded bg-muted" /><div className="grid gap-4 md:grid-cols-[1.1fr_0.9fr]"><div className="h-52 rounded-lg bg-muted" /><div className="h-52 rounded-lg bg-muted" /></div><div className="h-64 rounded-lg bg-muted" /></div>;
 }
 
-function DetailView({ request, onEdit }: { request: RecordsRequest; onEdit: () => void }) {
+function DetailView({ request, deliveries, deliveriesLoading, deliveriesError, onEdit }: { request: RecordsRequest; deliveries: Delivery[]; deliveriesLoading: boolean; deliveriesError: boolean; onEdit: () => void }) {
   return (
     <div className="space-y-5 animate-rise-in">
       <section className="relative overflow-hidden rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-records-request-overview">
@@ -78,6 +78,15 @@ function DetailView({ request, onEdit }: { request: RecordsRequest; onEdit: () =
           {request.notes && <div className="sm:col-span-2 lg:col-span-4"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Internal notes</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground/80" data-testid="text-records-request-notes">{request.notes}</p></div>}
         </div>
       </section>
+      <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-records-request-delivery-history">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div><p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Inbound responses</p><h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Delivery history</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Meaningful responses connected to this request, in received-date order.</p></div>
+          <Link href={`/records-requests/${request.id}/deliveries/new`} data-testid="link-add-delivery"><Button variant="outline" size="sm" className="gap-2 self-start"><Plus size={14} /> Add delivery</Button></Link>
+        </div>
+        <div className="mt-6 border-t border-border/75 pt-5">
+          {deliveriesLoading ? <div className="space-y-3 animate-pulse" data-testid="loading-delivery-history"><div className="h-16 rounded-md bg-muted" /><div className="h-16 rounded-md bg-muted" /></div> : deliveriesError ? <div className="rounded-md border border-destructive/20 bg-destructive/5 px-4 py-5 text-sm text-destructive" data-testid="error-delivery-history">Delivery history could not be loaded.</div> : deliveries.length === 0 ? <div className="rounded-md border border-dashed border-border bg-muted/15 px-5 py-9 text-center" data-testid="empty-delivery-history"><Inbox size={20} className="mx-auto text-muted-foreground" /><p className="mt-3 text-sm font-semibold">No deliveries recorded</p><p className="mt-1 text-xs text-muted-foreground">Add the first meaningful inbound response when one arrives.</p></div> : <div className="divide-y divide-border/75" data-testid="list-delivery-history">{deliveries.map((delivery) => <Link href={`/deliveries/${delivery.id}`} key={delivery.id} className="group flex items-start gap-4 py-4 first:pt-0 last:pb-0" data-testid={`row-delivery-${delivery.id}`}><div className="w-[82px] shrink-0"><p className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">{dateLabel(delivery.dateReceived)}</p><p className="mt-1 font-mono text-[9px] text-muted-foreground/70">{delivery.deliveryMethod}</p></div><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="text-sm font-semibold text-foreground group-hover:text-primary">{delivery.deliveryType}</p><ArrowUpRight size={13} className="text-muted-foreground/0 transition-all group-hover:translate-x-0.5 group-hover:text-primary" /></div><p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{delivery.shortSummary}</p><p className="mt-1 break-all font-mono text-[9px] text-muted-foreground/70">{delivery.id}{delivery.senderName ? ` · ${delivery.senderName}` : ''}</p></div></Link>)}</div>}
+        </div>
+      </section>
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><CheckCircle2 size={14} className="text-chart-3" /> Last updated {dateTimeLabel(request.updatedAt)}</div>
     </div>
   );
@@ -112,6 +121,7 @@ export default function RecordsRequestDetail() {
   const queryClient = useQueryClient();
   const id = params.id ?? '';
   const { data: request, isLoading, isError, refetch } = useGetRecordsRequest(id, { query: { enabled: Boolean(id), queryKey: getGetRecordsRequestQueryKey(id) } });
+  const { data: deliveries, isLoading: deliveriesLoading, isError: deliveriesError } = useListDeliveries(id, { query: { enabled: Boolean(id), queryKey: getListDeliveriesQueryKey(id) } });
   const [editing, setEditing] = useState(false);
   const updateRequest = useUpdateRecordsRequest();
   const mutateRef = useRef(updateRequest.mutate);
@@ -136,7 +146,7 @@ export default function RecordsRequestDetail() {
         ) : (
           <>
             <div className="mt-8 animate-rise-in"><p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Records request record</p><h1 className="mt-2 font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-none tracking-[-0.045em]" data-testid="heading-records-request-detail">{editing ? 'Edit records request' : request.shortTitle}</h1><p className="mt-3 max-w-[720px] text-sm leading-6 text-muted-foreground">{editing ? 'Update the request details used by your records operations team.' : `Permanent request record · ${request.id}`}</p></div>
-            <div className="mt-8">{editing ? <div className="max-w-[920px]"><RecordsRequestForm request={request} isSaving={updateRequest.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateRequest.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-records-request">We couldn’t save these changes. Please try again.</p>}</div> : <DetailView request={request} onEdit={() => setEditing(true)} />}</div>
+             <div className="mt-8">{editing ? <div className="max-w-[920px]"><RecordsRequestForm request={request} isSaving={updateRequest.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateRequest.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-records-request">We couldn’t save these changes. Please try again.</p>}</div> : <DetailView request={request} deliveries={deliveries ?? []} deliveriesLoading={deliveriesLoading} deliveriesError={deliveriesError} onEdit={() => setEditing(true)} />}</div>
           </>
         )}
       </div>

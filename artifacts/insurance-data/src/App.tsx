@@ -11,6 +11,8 @@ import PublicEntityDetail from '@/pages/public-entity-detail';
 import RecordsRequestsList from '@/pages/records-requests-list';
 import RecordsRequestNew from '@/pages/records-request-new';
 import RecordsRequestDetail from '@/pages/records-request-detail';
+import DeliveryNew from '@/pages/delivery-new';
+import DeliveryDetail from '@/pages/delivery-detail';
 import {
   Route,
   Switch,
@@ -31,7 +33,9 @@ function Router() {
           <Route path="/public-entities/:id" component={PublicEntityDetail} />
           <Route path="/records-requests" component={RecordsRequestsList} />
           <Route path="/records-requests/new" component={RecordsRequestNew} />
+          <Route path="/records-requests/:requestId/deliveries/new" component={DeliveryNew} />
           <Route path="/records-requests/:id" component={RecordsRequestDetail} />
+          <Route path="/deliveries/:id" component={DeliveryDetail} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
