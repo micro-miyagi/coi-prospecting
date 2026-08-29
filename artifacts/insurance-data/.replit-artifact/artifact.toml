@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Insurance Data"
+description = "An internal application for turning public records into approved Commercial Risk Profiles, starting with a database-backed directory of public entities and their records contacts."
+version = "1.0.0"
+id = "artifacts/insurance-data"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20112
+
+[services.development]
+run = "pnpm --filter @workspace/insurance-data run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/insurance-data", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/insurance-data/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20112"
+BASE_PATH = "/"

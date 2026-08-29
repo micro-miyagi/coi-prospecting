@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: public-entities
+    description: Government organizations that receive public records requests
 paths:
   /healthz:
     get:
@@ -24,6 +26,106 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /public-entities:
+    get:
+      operationId: listPublicEntities
+      tags: [public-entities]
+      summary: List public entities
+      description: Returns all public entities ordered by official name.
+      responses:
+        "200":
+          description: Public entities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicEntity"
+    post:
+      operationId: createPublicEntity
+      tags: [public-entities]
+      summary: Create a public entity
+      description: Creates a public entity and assigns its permanent ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicEntityInput"
+      responses:
+        "201":
+          description: Created public entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicEntity"
+        "400":
+          description: Invalid public entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Public entity already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /public-entities/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent public entity ID
+        schema:
+          type: string
+    get:
+      operationId: getPublicEntity
+      tags: [public-entities]
+      summary: Get a public entity
+      responses:
+        "200":
+          description: Public entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicEntity"
+        "404":
+          description: Public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updatePublicEntity
+      tags: [public-entities]
+      summary: Update a public entity
+      description: Updates editable public entity details without changing its permanent ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicEntityUpdate"
+      responses:
+        "200":
+          description: Updated public entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicEntity"
+        "400":
+          description: Invalid public entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +135,104 @@ components:
           type: string
       required:
         - status
+    PublicEntity:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent public entity ID
+        officialName:
+          type: string
+        entityType:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        website:
+          type: ["string", "null"]
+        publicRecordsContactName:
+          type: ["string", "null"]
+        publicRecordsEmail:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - officialName
+        - entityType
+        - city
+        - state
+        - website
+        - publicRecordsContactName
+        - publicRecordsEmail
+        - notes
+        - createdAt
+        - updatedAt
+    PublicEntityInput:
+      type: object
+      properties:
+        officialName:
+          type: string
+          minLength: 1
+        entityType:
+          type: string
+          minLength: 1
+        city:
+          type: string
+          minLength: 1
+        state:
+          type: string
+          minLength: 2
+          maxLength: 2
+        website:
+          type: ["string", "null"]
+        publicRecordsContactName:
+          type: ["string", "null"]
+        publicRecordsEmail:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required:
+        - officialName
+        - entityType
+        - city
+        - state
+    PublicEntityUpdate:
+      type: object
+      properties:
+        officialName:
+          type: string
+          minLength: 1
+        entityType:
+          type: string
+          minLength: 1
+        city:
+          type: string
+          minLength: 1
+        state:
+          type: string
+          minLength: 2
+          maxLength: 2
+        website:
+          type: ["string", "null"]
+        publicRecordsContactName:
+          type: ["string", "null"]
+        publicRecordsEmail:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
 

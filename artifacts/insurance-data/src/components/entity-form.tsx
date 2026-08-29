@@ -1,0 +1,168 @@
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { ArrowLeft, Check, ExternalLink, LoaderCircle } from 'lucide-react';
+import { Link } from 'wouter';
+import type { PublicEntity } from '@workspace/api-client-react';
+import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+
+const entitySchema = z.object({
+  officialName: z.string().trim().min(1, 'Official name is required.'),
+  entityType: z.string().trim().min(1, 'Entity type is required.'),
+  city: z.string().trim().min(1, 'City is required.'),
+  state: z.string().trim().length(2, 'Use the two-letter state abbreviation.').transform((value) => value.toUpperCase()),
+  website: z.string().trim().url('Enter a valid URL.').or(z.literal('')).optional(),
+  publicRecordsContactName: z.string().trim().optional(),
+  publicRecordsEmail: z.string().trim().email('Enter a valid email address.').or(z.literal('')).optional(),
+  notes: z.string().trim().optional(),
+});
+
+export type EntityFormValues = z.input<typeof entitySchema>;
+
+type EntityFormProps = {
+  entity?: PublicEntity;
+  isSaving: boolean;
+  onSubmit: (values: EntityFormValues) => void;
+};
+
+const inputClass = 'h-11 rounded-md border-input bg-background/55 px-3.5 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring';
+
+export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
+  const form = useForm<EntityFormValues>({
+    resolver: zodResolver(entitySchema),
+    defaultValues: {
+      officialName: '',
+      entityType: '',
+      city: '',
+      state: '',
+      website: '',
+      publicRecordsContactName: '',
+      publicRecordsEmail: '',
+      notes: '',
+    },
+  });
+
+  useEffect(() => {
+    if (entity) {
+      form.reset({
+        officialName: entity.officialName,
+        entityType: entity.entityType,
+        city: entity.city,
+        state: entity.state,
+        website: entity.website ?? '',
+        publicRecordsContactName: entity.publicRecordsContactName ?? '',
+        publicRecordsEmail: entity.publicRecordsEmail ?? '',
+        notes: entity.notes ?? '',
+      });
+    }
+  }, [entity, form]);
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-7" data-testid="form-public-entity">
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Identity & location</p>
+              <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Official details</h2>
+            </div>
+            <span className="rounded-full bg-accent/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">Required</span>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            <FormField control={form.control} name="officialName" render={({ field }) => (
+              <FormItem className="md:col-span-2">
+                <FormLabel className="text-xs font-semibold text-foreground">Official name <span className="text-destructive">*</span></FormLabel>
+                <FormControl><Input {...field} className={inputClass} placeholder="e.g. City of Portland" data-testid="input-official-name" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="entityType" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-xs font-semibold text-foreground">Entity type <span className="text-destructive">*</span></FormLabel>
+                <FormControl><Input {...field} className={inputClass} placeholder="e.g. Municipal government" data-testid="input-entity-type" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <div className="grid grid-cols-[1fr_92px] gap-4">
+              <FormField control={form.control} name="city" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-semibold text-foreground">City <span className="text-destructive">*</span></FormLabel>
+                  <FormControl><Input {...field} className={inputClass} placeholder="Portland" data-testid="input-city" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="state" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-semibold text-foreground">State <span className="text-destructive">*</span></FormLabel>
+                  <FormControl><Input {...field} maxLength={2} className={`${inputClass} uppercase`} placeholder="OR" data-testid="input-state" /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Records desk</p>
+            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Public records contact</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Add the most useful point of contact for future requests.</p>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            <FormField control={form.control} name="publicRecordsContactName" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-xs font-semibold text-foreground">Contact name</FormLabel>
+                <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="Records officer" data-testid="input-contact-name" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="publicRecordsEmail" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-xs font-semibold text-foreground">Email address</FormLabel>
+                <FormControl><Input {...field} value={field.value ?? ''} type="email" className={inputClass} placeholder="records@agency.gov" data-testid="input-contact-email" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="website" render={({ field }) => (
+              <FormItem className="md:col-span-2">
+                <FormLabel className="text-xs font-semibold text-foreground">Website</FormLabel>
+                <FormControl><div className="relative"><ExternalLink size={15} className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground" /><Input {...field} value={field.value ?? ''} className={`${inputClass} pl-10`} placeholder="https://www.example.gov" data-testid="input-website" /></div></FormControl>
+                <FormDescription className="text-[11px]">Optional. Include the public-facing agency URL.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )} />
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div className="mb-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Working context</p>
+            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Notes</h2>
+          </div>
+          <FormField control={form.control} name="notes" render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-xs font-semibold text-foreground">Internal notes</FormLabel>
+              <FormControl><Textarea {...field} value={field.value ?? ''} className="min-h-[112px] resize-y rounded-md border-input bg-background/55 px-3.5 py-3 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring" placeholder="Capture useful context for the team..." data-testid="input-notes" /></FormControl>
+              <FormDescription className="text-[11px]">Visible only to the Insurance Data team.</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )} />
+        </section>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Link href={entity ? `/public-entities/${entity.id}` : '/'} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="link-cancel">
+            <ArrowLeft size={15} /> Cancel
+          </Link>
+          <Button type="submit" disabled={isSaving} className="min-h-11 rounded-md px-5" data-testid="button-save-entity">
+            {isSaving ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}
+            {isSaving ? 'Saving record…' : entity ? 'Save changes' : 'Add public entity'}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

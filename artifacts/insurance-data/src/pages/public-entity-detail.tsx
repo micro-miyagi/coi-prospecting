@@ -1,0 +1,151 @@
+import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, CalendarDays, CheckCircle2, Edit3, ExternalLink, Mail, MapPin, PencilLine, UserRound } from 'lucide-react';
+import { Link, useLocation, useParams } from 'wouter';
+import {
+  getGetPublicEntityQueryKey,
+  getListPublicEntitiesQueryKey,
+  useGetPublicEntity,
+  useUpdatePublicEntity,
+} from '@workspace/api-client-react';
+import type { PublicEntity } from '@workspace/api-client-react';
+import { Button } from '@/components/ui/button';
+import { EntityForm, type EntityFormValues } from '@/components/entity-form';
+
+function dateLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+}
+
+function nullable(value?: string) {
+  const trimmed = value?.trim() ?? '';
+  return trimmed ? trimmed : null;
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="animate-pulse space-y-5" data-testid="loading-entity">
+      <div className="h-4 w-28 rounded bg-muted" /><div className="h-12 w-3/5 rounded bg-muted" /><div className="h-4 w-2/5 rounded bg-muted" />
+      <div className="grid gap-4 md:grid-cols-2"><div className="h-44 rounded-lg bg-muted" /><div className="h-44 rounded-lg bg-muted" /></div>
+    </div>
+  );
+}
+
+function DetailView({ entity, onEdit }: { entity: PublicEntity; onEdit: () => void }) {
+  return (
+    <div className="space-y-5 animate-rise-in">
+      <div className="grid gap-5 md:grid-cols-[1.05fr_0.95fr]">
+        <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-entity-overview">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Organization</p>
+              <h2 className="mt-2 font-serif text-[29px] leading-tight tracking-[-0.035em]" data-testid="text-entity-name">{entity.officialName}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">{entity.entityType}</p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-chart-3/25 bg-chart-3/10 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-chart-3"><CheckCircle2 size={12} /> Active</span>
+          </div>
+          <div className="mt-8 space-y-4 border-t border-border/75 pt-5">
+            <div className="flex items-center gap-3 text-sm"><MapPin size={16} className="text-primary/70" /><span data-testid="text-entity-location">{entity.city}, {entity.state}</span></div>
+            <div className="flex items-center gap-3 text-sm"><CalendarDays size={16} className="text-primary/70" /><span className="text-muted-foreground">Added {dateLabel(entity.createdAt)}</span></div>
+          </div>
+        </section>
+        <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-entity-contact">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Records desk</p>
+              <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Public records contact</h2>
+            </div>
+            <UserRound size={18} className="text-muted-foreground" />
+          </div>
+          <div className="mt-7 space-y-4 border-t border-border/75 pt-5">
+            {entity.publicRecordsContactName && <div className="flex items-center gap-3 text-sm"><UserRound size={15} className="text-muted-foreground" /><span data-testid="text-contact-name">{entity.publicRecordsContactName}</span></div>}
+            {entity.publicRecordsEmail && <a href={`mailto:${entity.publicRecordsEmail}`} className="flex items-center gap-3 text-sm text-primary underline-offset-4 hover:underline" data-testid="link-contact-email"><Mail size={15} className="text-primary/70" /><span>{entity.publicRecordsEmail}</span></a>}
+            {!entity.publicRecordsContactName && !entity.publicRecordsEmail && <p className="text-sm italic text-muted-foreground">No records contact has been added.</p>}
+          </div>
+        </section>
+      </div>
+      <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-entity-reference">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Reference</p>
+            <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Record details</h2>
+          </div>
+          <Button variant="outline" className="gap-2 self-start" onClick={onEdit} data-testid="button-edit-entity"><PencilLine size={15} /> Edit details</Button>
+        </div>
+        <div className="mt-6 grid gap-5 border-t border-border/75 pt-5 sm:grid-cols-2">
+          <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Permanent ID</p><p className="mt-2 break-all font-mono text-xs text-foreground" data-testid="text-permanent-id">{entity.id}</p></div>
+          <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Last updated</p><p className="mt-2 text-sm" data-testid="text-updated-at">{dateLabel(entity.updatedAt)}</p></div>
+          <div className="sm:col-span-2"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Website</p>{entity.website ? <a href={entity.website} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 break-all text-sm text-primary underline-offset-4 hover:underline" data-testid="link-entity-website">{entity.website}<ExternalLink size={13} /></a> : <p className="mt-2 text-sm italic text-muted-foreground">No website listed</p>}</div>
+          {entity.notes && <div className="sm:col-span-2"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Internal notes</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground/80" data-testid="text-entity-notes">{entity.notes}</p></div>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function PublicEntityDetail() {
+  const params = useParams<{ id: string }>();
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const id = params.id ?? '';
+  const { data: entity, isLoading, isError, refetch } = useGetPublicEntity(id);
+  const [editing, setEditing] = useState(false);
+  const updateEntity = useUpdatePublicEntity();
+  const mutateRef = useRef(updateEntity.mutate);
+  mutateRef.current = updateEntity.mutate;
+
+  const handleSubmit = (values: EntityFormValues) => {
+    mutateRef.current({ id, data: {
+      officialName: values.officialName.trim(),
+      entityType: values.entityType.trim(),
+      city: values.city.trim(),
+      state: values.state.trim().toUpperCase(),
+      website: nullable(values.website),
+      publicRecordsContactName: nullable(values.publicRecordsContactName),
+      publicRecordsEmail: nullable(values.publicRecordsEmail),
+      notes: nullable(values.notes),
+    } }, {
+      onSuccess: (updated) => {
+        queryClient.setQueryData(getGetPublicEntityQueryKey(id), updated);
+        queryClient.invalidateQueries({ queryKey: getListPublicEntitiesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetPublicEntityQueryKey(id) });
+        setEditing(false);
+      },
+    });
+  };
+
+  return (
+    <div className="app-grid min-h-[100dvh]">
+      <div className="mx-auto max-w-[1120px] px-5 py-8 sm:px-8 lg:px-12 lg:py-11">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground" data-testid="link-back-directory-detail"><ArrowLeft size={14} /> Back to directory</Link>
+          {entity && !editing && <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-entity-top"><Edit3 size={14} /> Edit</Button>}
+        </div>
+        {isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !entity ? (
+          <div className="mt-12 rounded-lg border border-destructive/25 bg-card px-6 py-14 text-center" data-testid="error-entity-detail">
+            <h1 className="font-serif text-2xl">Record unavailable</h1>
+            <p className="mt-2 text-sm text-muted-foreground">This public entity could not be found or loaded.</p>
+            <Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-entity">Try again</Button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-8 animate-rise-in">
+              <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Public entity record</p>
+              <h1 className="mt-2 font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-none tracking-[-0.045em]" data-testid="heading-entity-detail">{editing ? 'Edit public entity' : entity.officialName}</h1>
+              <p className="mt-3 max-w-[680px] text-sm leading-6 text-muted-foreground">{editing ? 'Update the organization details used by your records operations team.' : `Permanent record · ${entity.id}`}</p>
+            </div>
+            <div className="mt-8">
+              {editing ? (
+                <div className="max-w-[920px]">
+                  <EntityForm entity={entity} isSaving={updateEntity.isPending} onSubmit={handleSubmit} />
+                  {updateEntity.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-entity">We couldn’t save these changes. Please try again.</p>}
+                </div>
+              ) : <DetailView entity={entity} onEdit={() => setEditing(true)} />}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
