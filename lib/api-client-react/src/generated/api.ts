@@ -30,7 +30,11 @@ import type {
   PublicEntityUpdate,
   RecordsRequest,
   RecordsRequestInput,
-  RecordsRequestUpdate
+  RecordsRequestUpdate,
+  SourceFile,
+  SourceFileInput,
+  UploadUrlRequest,
+  UploadUrlResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -131,12 +135,7 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-
+// End of generated API.
 
 export const getListPublicEntitiesUrl = () => {
 
@@ -209,13 +208,6 @@ export function useListPublicEntities<TData = Awaited<ReturnType<typeof listPubl
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-
-
 export const getCreatePublicEntityUrl = () => {
 
 
@@ -358,13 +350,6 @@ export function useGetPublicEntity<TData = Awaited<ReturnType<typeof getPublicEn
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-
-
 export const getUpdatePublicEntityUrl = (id: string,) => {
 
 
@@ -1039,3 +1024,301 @@ export const useUpdateDelivery = <TError = ErrorType<Error>,
       return useMutation(getUpdateDeliveryMutationOptions(options));
     }
 
+export const getRequestUploadUrlUrl = () => {
+
+
+
+
+  return `/api/storage/uploads/request-url`
+}
+
+/**
+ * Returns a presigned URL for a direct upload to private object storage.
+ * @summary Request a presigned source file upload URL
+ */
+export const requestUploadUrl = async (uploadUrlRequest: UploadUrlRequest, options?: Parameters<typeof customFetch>[1]): Promise<UploadUrlResponse> => {
+
+  return customFetch<UploadUrlResponse>(getRequestUploadUrlUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(uploadUrlRequest)
+  }
+);}
+
+
+
+
+
+export const getRequestUploadUrlMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestUploadUrl>>, TError,{data: BodyType<UploadUrlRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestUploadUrl>>, TError,{data: BodyType<UploadUrlRequest>}, TContext> => {
+
+const mutationKey = ['requestUploadUrl'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestUploadUrl>>, {data: BodyType<UploadUrlRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestUploadUrl(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestUploadUrlMutationResult = NonNullable<Awaited<ReturnType<typeof requestUploadUrl>>>
+    export type RequestUploadUrlMutationBody = BodyType<UploadUrlRequest>
+    export type RequestUploadUrlMutationError = ErrorType<Error>
+
+    /**
+ * @summary Request a presigned source file upload URL
+ */
+export const useRequestUploadUrl = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestUploadUrl>>, TError,{data: BodyType<UploadUrlRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestUploadUrl>>,
+        TError,
+        {data: BodyType<UploadUrlRequest>},
+        TContext
+      > => {
+      return useMutation(getRequestUploadUrlMutationOptions(options));
+    }
+
+export const getListSourceFilesUrl = (deliveryId: string,) => {
+
+
+
+
+  return `/api/deliveries/${deliveryId}/source-files`
+}
+
+/**
+ * @summary List delivery source files
+ */
+export const listSourceFiles = async (deliveryId: string, options?: Parameters<typeof customFetch>[1]): Promise<SourceFile[]> => {
+
+  return customFetch<SourceFile[]>(getListSourceFilesUrl(deliveryId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSourceFilesQueryKey = (deliveryId: string,) => {
+    return [
+    `/api/deliveries/${deliveryId}/source-files`
+    ] as const;
+    }
+
+
+export const getListSourceFilesQueryOptions = <TData = Awaited<ReturnType<typeof listSourceFiles>>, TError = ErrorType<Error>>(deliveryId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSourceFiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSourceFilesQueryKey(deliveryId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSourceFiles>>> = ({ signal }) => listSourceFiles(deliveryId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: deliveryId !== null && deliveryId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSourceFiles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSourceFilesQueryResult = NonNullable<Awaited<ReturnType<typeof listSourceFiles>>>
+export type ListSourceFilesQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List delivery source files
+ */
+
+export function useListSourceFiles<TData = Awaited<ReturnType<typeof listSourceFiles>>, TError = ErrorType<Error>>(
+ deliveryId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSourceFiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSourceFilesQueryOptions(deliveryId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSourceFileUrl = (deliveryId: string,) => {
+
+
+
+
+  return `/api/deliveries/${deliveryId}/source-files`
+}
+
+/**
+ * Verifies the uploaded object and records its immutable metadata.
+ * @summary Record an uploaded source file
+ */
+export const createSourceFile = async (deliveryId: string,
+    sourceFileInput: SourceFileInput, options?: Parameters<typeof customFetch>[1]): Promise<SourceFile> => {
+
+  return customFetch<SourceFile>(getCreateSourceFileUrl(deliveryId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sourceFileInput)
+  }
+);}
+
+
+
+
+
+export const getCreateSourceFileMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSourceFile>>, TError,{deliveryId: string;data: BodyType<SourceFileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSourceFile>>, TError,{deliveryId: string;data: BodyType<SourceFileInput>}, TContext> => {
+
+const mutationKey = ['createSourceFile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSourceFile>>, {deliveryId: string;data: BodyType<SourceFileInput>}> = (props) => {
+          const {deliveryId,data} = props ?? {};
+
+          return  createSourceFile(deliveryId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSourceFileMutationResult = NonNullable<Awaited<ReturnType<typeof createSourceFile>>>
+    export type CreateSourceFileMutationBody = BodyType<SourceFileInput>
+    export type CreateSourceFileMutationError = ErrorType<Error>
+
+    /**
+ * @summary Record an uploaded source file
+ */
+export const useCreateSourceFile = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSourceFile>>, TError,{deliveryId: string;data: BodyType<SourceFileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSourceFile>>,
+        TError,
+        {deliveryId: string;data: BodyType<SourceFileInput>},
+        TContext
+      > => {
+      return useMutation(getCreateSourceFileMutationOptions(options));
+    }
+
+export const getDownloadSourceFileUrl = (deliveryId: string,
+    id: string,) => {
+
+
+
+
+  return `/api/deliveries/${deliveryId}/source-files/${id}/download`
+}
+
+/**
+ * @summary Download an original delivery source file
+ */
+export const downloadSourceFile = async (deliveryId: string,
+    id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadSourceFileUrl(deliveryId,id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadSourceFileQueryKey = (deliveryId: string,
+    id: string,) => {
+    return [
+    `/api/deliveries/${deliveryId}/source-files/${id}/download`
+    ] as const;
+    }
+
+
+export const getDownloadSourceFileQueryOptions = <TData = Awaited<ReturnType<typeof downloadSourceFile>>, TError = ErrorType<Error>>(deliveryId: string,
+    id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSourceFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadSourceFileQueryKey(deliveryId,id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadSourceFile>>> = ({ signal }) => downloadSourceFile(deliveryId,id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: deliveryId !== null && deliveryId !== undefined && id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadSourceFile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadSourceFileQueryResult = NonNullable<Awaited<ReturnType<typeof downloadSourceFile>>>
+export type DownloadSourceFileQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Download an original delivery source file
+ */
+
+export function useDownloadSourceFile<TData = Awaited<ReturnType<typeof downloadSourceFile>>, TError = ErrorType<Error>>(
+ deliveryId: string,
+    id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSourceFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadSourceFileQueryOptions(deliveryId,id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+// End of generated API.

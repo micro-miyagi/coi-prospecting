@@ -284,6 +284,47 @@ export interface DeliveryUpdate {
   notes?: string | null;
 }
 
+export interface UploadUrlRequest {
+  /** @minLength 1 */
+  deliveryId: string;
+  /** @minLength 1 */
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  /** @minLength 1 */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  /** @minLength 1 */
+  uploadURL: string;
+  /** @minLength 1 */
+  objectPath: string;
+  metadata: UploadUrlRequest;
+}
+
+export interface SourceFile {
+  /** Permanent source file ID */
+  id: string;
+  deliveryId: string;
+  originalFilename: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  /** @nullable */
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface SourceFileInput {
+  /** @minLength 1 */
+  name: string;
+  /** @minLength 1 */
+  objectPath: string;
+  /** @nullable */
+  notes?: string | null;
+}
+
 export interface Error {
   error: string;
 }

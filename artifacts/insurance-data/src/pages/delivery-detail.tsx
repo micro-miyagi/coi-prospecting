@@ -6,6 +6,7 @@ import { getGetDeliveryQueryKey, useGetDelivery, useUpdateDelivery } from '@work
 import type { Delivery } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { DeliveryForm, type DeliveryFormValues } from '@/components/delivery-form';
+import { SourceFilesSection } from '@/components/source-files-section';
 
 function dateLabel(value: string) {
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
@@ -79,6 +80,8 @@ function DetailView({ delivery, onEdit }: { delivery: Delivery; onEdit: () => vo
           </div>
         </section>
       </div>
+
+      <SourceFilesSection deliveryId={delivery.id} />
 
       <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-delivery-notes">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"><div><p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Working context</p><h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Notes</h2></div><Button variant="outline" size="sm" className="gap-2 self-start" onClick={onEdit} data-testid="button-edit-delivery-notes"><Edit3 size={14} /> Edit</Button></div>

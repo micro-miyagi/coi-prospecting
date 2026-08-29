@@ -23,3 +23,7 @@ export * from './recordsRequestReference';
 export * from './recordsRequestStage';
 export * from './recordsRequestStatus';
 export * from './recordsRequestUpdate';
+export * from './sourceFile';
+export * from './sourceFileInput';
+export * from './uploadUrlRequest';
+export * from './uploadUrlResponse';

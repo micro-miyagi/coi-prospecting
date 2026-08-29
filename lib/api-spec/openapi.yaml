@@ -16,6 +16,8 @@ tags:
     description: Public records requests made to public entities
   - name: delivery-history
     description: Meaningful inbound responses connected to records requests
+  - name: source-files
+    description: Original files attached to delivery history records
 paths:
   /healthz:
     get:
@@ -339,6 +341,125 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Delivery not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [source-files]
+      summary: Request a presigned source file upload URL
+      description: Returns a presigned URL for a direct upload to private object storage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          description: Invalid upload metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Failed to generate upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /deliveries/{deliveryId}/source-files:
+    parameters:
+      - name: deliveryId
+        in: path
+        required: true
+        description: Permanent delivery ID
+        schema:
+          type: string
+    get:
+      operationId: listSourceFiles
+      tags: [source-files]
+      summary: List delivery source files
+      responses:
+        "200":
+          description: Source files attached to the delivery
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SourceFile"
+        "404":
+          description: Delivery not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createSourceFile
+      tags: [source-files]
+      summary: Record an uploaded source file
+      description: Verifies the uploaded object and records its immutable metadata.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceFileInput"
+      responses:
+        "201":
+          description: Source file recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceFile"
+        "400":
+          description: Invalid source file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Delivery or uploaded object not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /deliveries/{deliveryId}/source-files/{id}/download:
+    parameters:
+      - name: deliveryId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        description: Permanent source file ID
+        schema:
+          type: string
+    get:
+      operationId: downloadSourceFile
+      tags: [source-files]
+      summary: Download an original delivery source file
+      responses:
+        "200":
+          description: Original file bytes
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Source file not found
           content:
             application/json:
               schema:
@@ -748,6 +869,85 @@ components:
           minLength: 1
         notes:
           type: ["string", "null"]
+    UploadUrlRequest:
+      type: object
+      properties:
+        deliveryId:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: number
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+      required:
+        - deliveryId
+        - name
+        - size
+        - contentType
+    UploadUrlResponse:
+      type: object
+      properties:
+        uploadURL:
+          type: string
+          minLength: 1
+        objectPath:
+          type: string
+          minLength: 1
+        metadata:
+          $ref: "#/components/schemas/UploadUrlRequest"
+      required:
+        - uploadURL
+        - objectPath
+        - metadata
+    SourceFile:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent source file ID
+        deliveryId:
+          type: string
+        originalFilename:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: number
+        sha256:
+          type: string
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - deliveryId
+        - originalFilename
+        - contentType
+        - sizeBytes
+        - sha256
+        - notes
+        - createdAt
+    SourceFileInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        objectPath:
+          type: string
+          minLength: 1
+        notes:
+          type: ["string", "null"]
+      required:
+        - name
+        - objectPath
     Error:
       type: object
       properties:

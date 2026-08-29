@@ -1,1 +1,1 @@
-- [OpenAPI format compatibility](openapi-zod-format-compat.md) — generated URI/email validators are not available in the current Zod runtime; keep contract strings runtime-compatible.
+- [OpenAPI schema compatibility](openapi-zod-format-compat.md) — generated URI/email/integer helpers can exceed the current Zod runtime; keep contracts runtime-compatible.

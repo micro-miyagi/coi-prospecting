@@ -471,3 +471,101 @@ export const UpdateDeliveryResponse = zod.object({
 })
 
 
+/**
+ * Returns a presigned URL for a direct upload to private object storage.
+ * @summary Request a presigned source file upload URL
+ */
+
+
+
+
+
+
+export const RequestUploadUrlBody = zod.object({
+  "deliveryId": zod.string().min(1),
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1)
+})
+
+
+
+
+
+
+
+
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string().min(1),
+  "objectPath": zod.string().min(1),
+  "metadata": zod.object({
+  "deliveryId": zod.string().min(1),
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1)
+})
+})
+
+
+/**
+ * @summary List delivery source files
+ */
+export const ListSourceFilesParams = zod.object({
+  "deliveryId": zod.coerce.string().describe('Permanent delivery ID')
+})
+
+export const ListSourceFilesResponseItem = zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListSourceFilesResponse = zod.array(ListSourceFilesResponseItem)
+
+
+/**
+ * Verifies the uploaded object and records its immutable metadata.
+ * @summary Record an uploaded source file
+ */
+export const CreateSourceFileParams = zod.object({
+  "deliveryId": zod.coerce.string().describe('Permanent delivery ID')
+})
+
+
+
+
+
+export const CreateSourceFileBody = zod.object({
+  "name": zod.string().min(1),
+  "objectPath": zod.string().min(1),
+  "notes": zod.string().nullish()
+})
+
+export const CreateSourceFileResponse = zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Download an original delivery source file
+ */
+export const DownloadSourceFileParams = zod.object({
+  "deliveryId": zod.coerce.string(),
+  "id": zod.coerce.string().describe('Permanent source file ID')
+})
+
+export const DownloadSourceFileResponse = zod.unknown()
+
+
