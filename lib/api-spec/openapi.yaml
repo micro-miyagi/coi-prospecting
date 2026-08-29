@@ -232,6 +232,41 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /records-requests/{id}/gmail-draft:
+    post:
+      summary: Create or update an unsent Gmail draft for a records request
+      operationId: createOrUpdateRecordsRequestGmailDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Gmail draft created or updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GmailDraftResult"
+        "400":
+          description: Request is not eligible for a Gmail draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Gmail draft operation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /records-requests/{requestId}/deliveries:
     parameters:
       - name: requestId
@@ -636,6 +671,13 @@ components:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
+        gmailDraftId:
+          type: ["string", "null"]
+          description: Gmail draft ID for the current unsent draft
+        gmailDraftCreatedAt:
+          type: ["string", "null"]
+          format: date-time
+          description: Date and time the current Gmail draft was first created
         createdAt:
           type: string
           format: date-time
@@ -660,6 +702,8 @@ components:
         - nextAction
         - followUpDate
         - notes
+        - gmailDraftId
+        - gmailDraftCreatedAt
         - createdAt
         - updatedAt
     RecordsRequestInput:
@@ -736,6 +780,26 @@ components:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
+    GmailDraftResult:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+            - created
+            - updated
+        draftId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        request:
+          $ref: "#/components/schemas/RecordsRequest"
+      required:
+        - action
+        - draftId
+        - createdAt
+        - request
     DeliveryType:
       type: string
       enum:

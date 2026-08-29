@@ -24,6 +24,7 @@ import type {
   DeliveryInput,
   DeliveryUpdate,
   Error,
+  GmailDraftResult,
   HealthStatus,
   PublicEntity,
   PublicEntityInput,
@@ -135,7 +136,12 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-// End of generated API.
+
+
+
+
+
+
 
 export const getListPublicEntitiesUrl = () => {
 
@@ -208,6 +214,13 @@ export function useListPublicEntities<TData = Awaited<ReturnType<typeof listPubl
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
 export const getCreatePublicEntityUrl = () => {
 
 
@@ -350,6 +363,13 @@ export function useGetPublicEntity<TData = Awaited<ReturnType<typeof getPublicEn
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
 export const getUpdatePublicEntityUrl = (id: string,) => {
 
 
@@ -721,6 +741,77 @@ export const useUpdateRecordsRequest = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getUpdateRecordsRequestMutationOptions(options));
+    }
+
+export const getCreateOrUpdateRecordsRequestGmailDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}/gmail-draft`
+}
+
+/**
+ * @summary Create or update an unsent Gmail draft for a records request
+ */
+export const createOrUpdateRecordsRequestGmailDraft = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<GmailDraftResult> => {
+
+  return customFetch<GmailDraftResult>(getCreateOrUpdateRecordsRequestGmailDraftUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateOrUpdateRecordsRequestGmailDraftMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['createOrUpdateRecordsRequestGmailDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  createOrUpdateRecordsRequestGmailDraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOrUpdateRecordsRequestGmailDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>>
+
+    export type CreateOrUpdateRecordsRequestGmailDraftMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create or update an unsent Gmail draft for a records request
+ */
+export const useCreateOrUpdateRecordsRequestGmailDraft = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getCreateOrUpdateRecordsRequestGmailDraftMutationOptions(options));
     }
 
 export const getListDeliveriesUrl = (requestId: string,) => {
@@ -1321,4 +1412,10 @@ export function useDownloadSourceFile<TData = Awaited<ReturnType<typeof download
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-// End of generated API.
+
+
+
+
+
+
+

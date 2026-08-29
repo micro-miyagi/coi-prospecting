@@ -129,6 +129,16 @@ export interface RecordsRequest {
   followUpDate: string | null;
   /** @nullable */
   notes: string | null;
+  /**
+     * Gmail draft ID for the current unsent draft
+     * @nullable
+     */
+  gmailDraftId: string | null;
+  /**
+     * Date and time the current Gmail draft was first created
+     * @nullable
+     */
+  gmailDraftCreatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -189,6 +199,21 @@ export interface RecordsRequestUpdate {
   followUpDate?: string | null;
   /** @nullable */
   notes?: string | null;
+}
+
+export type GmailDraftResultAction = typeof GmailDraftResultAction[keyof typeof GmailDraftResultAction];
+
+
+export const GmailDraftResultAction = {
+  created: 'created',
+  updated: 'updated',
+} as const;
+
+export interface GmailDraftResult {
+  action: GmailDraftResultAction;
+  draftId: string;
+  createdAt: string;
+  request: RecordsRequest;
 }
 
 export type DeliveryType = typeof DeliveryType[keyof typeof DeliveryType];

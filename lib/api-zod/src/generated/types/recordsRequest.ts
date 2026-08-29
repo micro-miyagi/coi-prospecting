@@ -37,6 +37,16 @@ export interface RecordsRequest {
   followUpDate: string | null;
   /** @nullable */
   notes: string | null;
+  /**
+     * Gmail draft ID for the current unsent draft
+     * @nullable
+     */
+  gmailDraftId: string | null;
+  /**
+     * Date and time the current Gmail draft was first created
+     * @nullable
+     */
+  gmailDraftCreatedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -166,6 +166,8 @@ export const ListRecordsRequestsResponseItem = zod.object({
   "nextAction": zod.string().nullable(),
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -221,6 +223,8 @@ export const CreateRecordsRequestResponse = zod.object({
   "nextAction": zod.string().nullable(),
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -256,6 +260,8 @@ export const GetRecordsRequestResponse = zod.object({
   "nextAction": zod.string().nullable(),
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -314,8 +320,52 @@ export const UpdateRecordsRequestResponse = zod.object({
   "nextAction": zod.string().nullable(),
   "followUpDate": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Create or update an unsent Gmail draft for a records request
+ */
+export const CreateOrUpdateRecordsRequestGmailDraftParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const CreateOrUpdateRecordsRequestGmailDraftResponse = zod.object({
+  "action": zod.enum(['created', 'updated']),
+  "draftId": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "request": zod.object({
+  "id": zod.string().describe('Permanent records request ID'),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "state": zod.string(),
+  "shortTitle": zod.string(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "recordsStartDate": zod.string().nullable(),
+  "recordsEndDate": zod.string().nullable(),
+  "dateSent": zod.string().nullable(),
+  "externalCaseNumber": zod.string().nullable(),
+  "nextAction": zod.string().nullable(),
+  "followUpDate": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
 })
 
 

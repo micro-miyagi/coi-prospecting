@@ -25,6 +25,10 @@ export const recordsRequestsTable = pgTable(
     nextAction: text("next_action"),
     followUpDate: date("follow_up_date", { mode: "string" }),
     notes: text("notes"),
+    gmailDraftId: text("gmail_draft_id"),
+    gmailDraftCreatedAt: timestamp("gmail_draft_created_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

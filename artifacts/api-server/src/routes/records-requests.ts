@@ -3,6 +3,8 @@ import { Router, type IRouter } from "express";
 import {
   CreateRecordsRequestBody,
   CreateRecordsRequestResponse,
+  CreateOrUpdateRecordsRequestGmailDraftParams,
+  CreateOrUpdateRecordsRequestGmailDraftResponse,
   GetRecordsRequestParams,
   GetRecordsRequestResponse,
   ListRecordsRequestsResponse,
@@ -16,6 +18,12 @@ import {
   recordsRequestCountersTable,
   recordsRequestsTable,
 } from "@workspace/db";
+import {
+  createGmailDraft,
+  deleteGmailDraft,
+  GmailDraftError,
+  updateGmailDraft,
+} from "../lib/gmailDrafts";
 
 const router: IRouter = Router();
 
@@ -36,6 +44,8 @@ const requestSelection = {
   nextAction: recordsRequestsTable.nextAction,
   followUpDate: recordsRequestsTable.followUpDate,
   notes: recordsRequestsTable.notes,
+  gmailDraftId: recordsRequestsTable.gmailDraftId,
+  gmailDraftCreatedAt: recordsRequestsTable.gmailDraftCreatedAt,
   createdAt: recordsRequestsTable.createdAt,
   updatedAt: recordsRequestsTable.updatedAt,
   publicEntity: {
@@ -56,6 +66,15 @@ function normalizeOptional(value: string | null | undefined): string | null | un
   }
   const trimmed = value.trim();
   return trimmed === "" ? null : trimmed;
+}
+
+function isValidRecipientEmail(value: string | null): value is string {
+  return Boolean(
+    value &&
+      value.length <= 320 &&
+      !/[\r\n]/.test(value) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+  );
 }
 
 async function findRequest(id: string) {
@@ -246,5 +265,98 @@ router.patch("/records-requests/:id", async (req, res): Promise<void> => {
   const request = await findRequest(updated.id);
   res.json(UpdateRecordsRequestResponse.parse(request));
 });
+
+router.post(
+  "/records-requests/:id/gmail-draft",
+  async (req, res): Promise<void> => {
+    const params = CreateOrUpdateRecordsRequestGmailDraftParams.safeParse(
+      req.params,
+    );
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const request = await findRequest(params.data.id);
+    if (!request) {
+      res.status(404).json({ error: "Records request not found" });
+      return;
+    }
+    if (request.status !== "Ready to send") {
+      res.status(400).json({
+        error: "The records request must be Ready to send before creating a draft",
+      });
+      return;
+    }
+    if (!isValidRecipientEmail(request.recipientEmail)) {
+      res.status(400).json({
+        error: "A valid recipient email is required before creating a draft",
+      });
+      return;
+    }
+
+    const draftInput = {
+      to: request.recipientEmail,
+      subject: `${request.id} — ${request.shortTitle}`,
+      body: request.requestText,
+    };
+    const existingDraftId = request.gmailDraftId;
+    let createdDraftId: string | null = null;
+
+    try {
+      const draftId = existingDraftId
+        ? await updateGmailDraft(existingDraftId, draftInput)
+        : await createGmailDraft(draftInput);
+      if (!existingDraftId) createdDraftId = draftId;
+      const draftCreatedAt = request.gmailDraftCreatedAt ?? new Date();
+
+      const [persisted] = await db
+        .update(recordsRequestsTable)
+        .set({
+          gmailDraftId: draftId,
+          gmailDraftCreatedAt: draftCreatedAt,
+        })
+        .where(eq(recordsRequestsTable.id, request.id))
+        .returning({ id: recordsRequestsTable.id });
+      if (!persisted) {
+        throw new Error("Records request disappeared while saving Gmail draft");
+      }
+
+      const updatedRequest = await findRequest(request.id);
+      res.status(201).json(
+        CreateOrUpdateRecordsRequestGmailDraftResponse.parse({
+          action: existingDraftId ? "updated" : "created",
+          draftId,
+          createdAt: draftCreatedAt,
+          request: updatedRequest,
+        }),
+      );
+    } catch (error) {
+      if (createdDraftId) {
+        try {
+          await deleteGmailDraft(createdDraftId);
+        } catch (cleanupError) {
+          req.log.error(
+            { err: cleanupError, draftId: createdDraftId },
+            "Failed to clean up Gmail draft after database error",
+          );
+        }
+      }
+      req.log.error(
+        {
+          err: error,
+          requestId: request.id,
+          gmailStatus: error instanceof GmailDraftError ? error.status : undefined,
+        },
+        "Failed to create or update Gmail draft",
+      );
+      res.status(502).json({
+        error: existingDraftId
+          ? "The existing Gmail draft could not be updated"
+          : "The Gmail draft could not be created",
+      });
+    }
+  },
+);
 
 export default router;

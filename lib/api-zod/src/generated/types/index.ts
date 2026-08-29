@@ -12,6 +12,8 @@ export * from './deliveryMethod';
 export * from './deliveryType';
 export * from './deliveryUpdate';
 export * from './error';
+export * from './gmailDraftResult';
+export * from './gmailDraftResultAction';
 export * from './healthStatus';
 export * from './publicEntity';
 export * from './publicEntityInput';
