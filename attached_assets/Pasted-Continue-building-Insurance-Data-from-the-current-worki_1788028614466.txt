@@ -1,0 +1,56 @@
+Continue building Insurance Data from the current working version.
+
+Use the Gmail account already connected to this Replit project.
+
+Build only manual Gmail reply import for Records Requests.
+
+On each Records Request page, add a **Check Gmail for replies** button.
+
+Search for possible inbound replies using these matching methods:
+
+1. The same Gmail thread as the request’s Gmail draft
+2. The exact Request ID anywhere in the email subject or message
+3. The exact external case or reference number anywhere in the email subject or message
+
+Store the Gmail thread ID when creating or updating a Gmail draft so later replies can be matched to the same conversation.
+
+If more than one Records Request could match a message, do not choose automatically. Require the operator to select the correct request.
+
+If no strong match is found, show recent inbound messages carrying the existing **Public Records** Gmail label and received after the request’s Date Sent as possible matches. These must always require manual selection.
+
+Exclude:
+
+* Sent messages
+* Drafts
+* Spam and Trash
+* Messages sent by the connected Gmail account
+
+Show possible matches before importing anything. For each message, show:
+
+* Date received
+* Sender
+* Subject
+* Short preview
+* Attachment names
+* Why the message may match
+
+The operator should select a message, choose its Delivery Type, enter or edit the Short Summary, and confirm the import.
+
+After confirmation:
+
+* Create one Delivery connected to the selected Records Request
+* Set the Delivery Method to Email
+* Record the received date, sender, subject, Gmail message ID, and Gmail thread ID
+* Save each original non-inline attachment as a Source File connected to that Delivery
+* Preserve each attachment exactly as received
+* Prevent the same Gmail message or attachment from being imported twice
+
+Do not automatically change the Records Request status.
+
+Do not change anything in Gmail. Do not send, delete, archive, label, mark as read, or modify any message.
+
+Do not add scheduled checks, use the OpenAI API, classify messages automatically, or import anything without operator confirmation.
+
+Test Gmail searching through the existing connection without changing Gmail. Test thread matching, Request ID matching, external-reference matching, ambiguous results, manual confirmation, Delivery creation, attachment preservation, duplicate prevention, and restart persistence with controlled test data. Do not send a test email. Remove all temporary application records and stored files afterward.
+
+When this works, create one commit, push it to the connected GitHub repository, and stop. Do not publish.
