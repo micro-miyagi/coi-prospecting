@@ -1,0 +1,51 @@
+Continue building Insurance Data from the current working version.
+
+Use the accompanying Commercial Risk Profile Data Model Decision Workbook as the reference for the broader data model.
+
+Commercial Risk Profile Data Model Decision Workbook: https://docs.google.com/spreadsheets/d/1etCDtzr5ICQ3DOXjWg647HJTH3qv7Nt-
+
+Build only the Companies section.
+
+A Company is the normalized identity of one business or sole proprietor. Returned Business Records remain unchanged as source evidence showing exactly what a public entity provided.
+
+The relationship should work as follows:
+
+* One Company can be connected to many Returned Business Records
+* Each Returned Business Record can be connected to no more than one Company
+* Connecting records must be a manual operator decision
+* Do not automatically match, merge, or deduplicate businesses
+
+The operator should be able to:
+
+* View all Companies
+* Add a Company
+* View and edit a Company
+* Connect and disconnect Returned Business Records
+* Open the supporting Returned Business Records, COI Records, Source Files, Records Requests, and Public Entities from the Company page
+
+Each Company should include:
+
+* Permanent Company ID
+* Company or legal name
+* DBA or trade name
+* Street address
+* City
+* State
+* ZIP code
+* Phone
+* Email
+* Website
+* Contact name
+* NAICS code
+* NAICS description
+* Notes
+
+Show all connected source evidence on the Company detail page. Preserve the original names and information in Returned Business Records and COI Records.
+
+Store everything in the existing database and match the application’s current plain design.
+
+Do not build the full Commercial Risk Profile yet. Do not build Operations Information, Insurance Information, policies, coverages, limits, preview or purchased views, extraction, OCR, OpenAI processing, automatic matching, or duplicate merging. Do not add sample data.
+
+Test that Companies can be added, viewed, edited, connected to multiple Returned Business Records, disconnected without deleting source evidence, and retained after restarting the application.
+
+When this works, create one commit, push it to the connected GitHub repository, and stop. Do not publish.
