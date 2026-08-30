@@ -1,0 +1,105 @@
+Continue building Insurance Data from the current working version.
+
+Use the Commercial Risk Profile Data Model Decision Workbook as the authoritative source:
+
+https://docs.google.com/spreadsheets/d/1etCDtzr5ICQ3DOXjWg647HJTH3qv7Nt-
+
+Build only Policy Records within Insurance Information.
+
+One Insurance Information group may contain multiple Policy Records. Each Policy Record represents one observed policy term. It is not a permanent policy identity.
+
+The operator should be able to:
+
+* View all Policy Records connected to a Commercial Risk Profile
+* Add a Policy Record
+* View and edit a Policy Record
+* Remove a Policy Record without deleting the Commercial Risk Profile, Company, COI Records, Source Files, or other source evidence
+* Open the supporting COI Records and Source Files from the Policy Record
+
+Each Policy Record must include:
+
+* Permanent Policy Record ID in the format `POL-######`
+* Coverage
+* Carrier
+* Carrier Identifier
+* Policy Number
+* Effective Date
+* X-Date
+* Policy Form / Basis
+* Policy Status
+* Zero or more Deductible Amount values
+
+The Policy Record ID must be generated automatically, remain permanent, and never use the policy number as its identifier.
+
+Use these approved Coverage values:
+
+* General liability
+* Commercial auto
+* Umbrella / excess
+* Workers compensation
+* Employers liability / stop-gap
+* Property / equipment
+
+Do not add `Other`. It is deferred in the workbook.
+
+Keep Coverage, Carrier, Carrier Identifier, Policy Number, Effective Date, X-Date, Policy Form / Basis, Policy Status, and Deductible Amount values connected to the correct Policy Record. Never store them as unrelated lists.
+
+Store Carrier Identifier and Policy Number as text.
+
+Policy Form / Basis is optional. No controlled values have been approved for it, so use a plain text field and preserve the wording provided by the source.
+
+Deductible Amount requirements:
+
+* Allow multiple Deductible Amount values for one Policy Record
+* Store each amount as a numeric monetary value
+* Preserve each amount separately
+* Do not add a deductible type, description, or currency field because those fields are not approved in the workbook
+
+Derive Policy Status from the Commercial Risk Profile’s Data As-of Date. Do not allow the operator to enter it manually.
+
+Use these approved statuses:
+
+* `Current` when the observed policy term includes the Data As-of Date
+* `Expired` when the X-Date is before the Data As-of Date
+* `Future` when the Effective Date is after the Data As-of Date
+* `Unknown` when the available dates cannot establish the status or the profile has no Data As-of Date
+
+Recalculate Policy Status when the Policy Record dates or the profile’s Data As-of Date changes.
+
+Allow the operator to manually connect each Policy Record to one or more supporting COI Records associated with the same Company and Commercial Risk Profile. Do not automatically match or connect records. Show the related Source Files through the existing COI and source-evidence relationships.
+
+Use additive database changes. Preserve all existing data and relationships. Do not access or modify the production database.
+
+Do not build:
+
+* Limit Records
+* Publication eligibility rules
+* Preview or purchased views
+* Operations Information
+* Extraction or OCR
+* OpenAI processing
+* Automatic matching
+* Duplicate merging
+* Payments
+* Public pages
+* An external API
+
+Do not add sample data. Do not create documentation, task notes, or test-log files. Do not save this prompt in the repository.
+
+Test that:
+
+* One Insurance Information group can contain multiple Policy Records
+* Each Policy Record retains its own coverage, carrier, policy number, dates, and other information
+* Editing one Policy Record does not change another
+* One Policy Record can retain multiple separate Deductible Amount values
+* All four Policy Status values derive correctly from the Data As-of Date
+* Changing the Data As-of Date recalculates Policy Status correctly
+* Supporting COI Records can be connected and opened
+* A COI Record associated with another Company cannot be connected
+* Removing a Policy Record does not delete its profile, Company, COI Records, Source Files, or source evidence
+* All records and relationships persist after restarting the application
+* All temporary test data is removed afterward
+
+Run all existing typechecks and the production build.
+
+When everything passes, create one focused commit, push it to the connected GitHub repository, and stop. Do not publish.
