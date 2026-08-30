@@ -1,4 +1,4 @@
-import { Building2, ChevronRight, ClipboardList, FileArchive, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { Building2, ChevronRight, ClipboardList, FileArchive, LockKeyhole, ShieldCheck, BadgeCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
@@ -7,6 +7,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isDirectory = location === '/' || location.startsWith('/public-entities');
   const isRecordsRequests = location.startsWith('/records-requests');
   const isReturnedBusinessRecords = location.startsWith('/returned-business-records');
+  const isCoiRecords = location.startsWith('/coi-records');
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
@@ -52,6 +53,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <FileArchive size={17} strokeWidth={1.8} />
               <span className="flex-1">Returned business records</span>
               {isReturnedBusinessRecords && <ChevronRight size={14} className="text-sidebar-primary" />}
+            </Link>
+            <Link
+              href="/coi-records"
+              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isCoiRecords ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
+              data-testid="link-coi-records"
+            >
+              <BadgeCheck size={17} strokeWidth={1.8} />
+              <span className="flex-1">COI records</span>
+              {isCoiRecords && <ChevronRight size={14} className="text-sidebar-primary" />}
             </Link>
             <div className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm text-sidebar-foreground/30" data-testid="nav-risk-profiles">
               <ShieldCheck size={17} strokeWidth={1.8} />

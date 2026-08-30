@@ -20,6 +20,8 @@ tags:
     description: Original files attached to delivery history records
   - name: returned-business-records
     description: Businesses and sole proprietors exactly as they appeared in returned public records
+  - name: coi-records
+    description: Evidence records connecting returned businesses to certificates of insurance
 paths:
   /healthz:
     get:
@@ -496,6 +498,133 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Returned business record or related record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /coi-records:
+    get:
+      operationId: listCoiRecords
+      tags: [coi-records]
+      summary: List COI records
+      description: Returns certificate evidence records without extracting or normalizing insurance details.
+      responses:
+        "200":
+          description: COI records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CoiRecord"
+    post:
+      operationId: createCoiRecord
+      tags: [coi-records]
+      summary: Add a COI record
+      description: Connects one returned business record to one existing source file while preserving entered certificate evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoiRecordInput"
+      responses:
+        "201":
+          description: Created COI record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoiRecord"
+        "400":
+          description: Invalid COI record or relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Related returned business record or source file not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /coi-records/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent COI record ID
+        schema:
+          type: string
+    get:
+      operationId: getCoiRecord
+      tags: [coi-records]
+      summary: Get a COI record
+      responses:
+        "200":
+          description: COI record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoiRecord"
+        "404":
+          description: COI record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateCoiRecord
+      tags: [coi-records]
+      summary: Update a COI record
+      description: Updates COI evidence fields and relationships without changing its permanent ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoiRecordUpdate"
+      responses:
+        "200":
+          description: Updated COI record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoiRecord"
+        "400":
+          description: Invalid COI record or relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: COI record or related record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /returned-business-records/{returnedBusinessRecordId}/coi-records:
+    parameters:
+      - name: returnedBusinessRecordId
+        in: path
+        required: true
+        description: Permanent returned business record ID
+        schema:
+          type: string
+    get:
+      operationId: listReturnedBusinessRecordCoiRecords
+      tags: [coi-records]
+      summary: List COI records for a returned business record
+      responses:
+        "200":
+          description: COI records for the returned business record
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CoiRecord"
+        "404":
+          description: Returned business record not found
           content:
             application/json:
               schema:
@@ -1451,6 +1580,136 @@ components:
         deliveryId:
           type: ["string", "null"]
         sourceFileId:
+          type: ["string", "null"]
+    CoiRecordReturnedBusinessReference:
+      type: object
+      properties:
+        id:
+          type: string
+        businessName:
+          type: string
+        publicEntityId:
+          type: string
+        recordsRequestId:
+          type: string
+      required:
+        - id
+        - businessName
+        - publicEntityId
+        - recordsRequestId
+    CoiRecordSourceFileReference:
+      type: object
+      properties:
+        id:
+          type: string
+        deliveryId:
+          type: string
+        originalFilename:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: number
+        sha256:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - deliveryId
+        - originalFilename
+        - contentType
+        - sizeBytes
+        - sha256
+        - createdAt
+    CoiRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent COI record ID
+        returnedBusinessRecordId:
+          type: string
+        returnedBusinessRecord:
+          $ref: "#/components/schemas/CoiRecordReturnedBusinessReference"
+        sourceFileId:
+          type: string
+        sourceFile:
+          $ref: "#/components/schemas/CoiRecordSourceFileReference"
+        insuredName:
+          type: string
+          description: Insured name exactly as shown in the source evidence
+        certificateHolder:
+          type: ["string", "null"]
+        certificateIssueDate:
+          type: ["string", "null"]
+        sourceLocation:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - returnedBusinessRecordId
+        - returnedBusinessRecord
+        - sourceFileId
+        - sourceFile
+        - insuredName
+        - certificateHolder
+        - certificateIssueDate
+        - sourceLocation
+        - notes
+        - createdAt
+        - updatedAt
+    CoiRecordInput:
+      type: object
+      properties:
+        returnedBusinessRecordId:
+          type: string
+          minLength: 1
+        sourceFileId:
+          type: string
+          minLength: 1
+        insuredName:
+          type: string
+          minLength: 1
+        certificateHolder:
+          type: ["string", "null"]
+        certificateIssueDate:
+          type: ["string", "null"]
+        sourceLocation:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required:
+        - returnedBusinessRecordId
+        - sourceFileId
+        - insuredName
+    CoiRecordUpdate:
+      type: object
+      properties:
+        returnedBusinessRecordId:
+          type: string
+          minLength: 1
+        sourceFileId:
+          type: string
+          minLength: 1
+        insuredName:
+          type: string
+          minLength: 1
+        certificateHolder:
+          type: ["string", "null"]
+        certificateIssueDate:
+          type: ["string", "null"]
+        sourceLocation:
+          type: ["string", "null"]
+        notes:
           type: ["string", "null"]
     Error:
       type: object

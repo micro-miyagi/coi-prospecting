@@ -5,3 +5,4 @@ export * from "./deliveries";
 export * from "./delivery-source-files";
 export * from "./source-file-upload-intents";
 export * from "./returned-business-records";
+export * from "./coi-records";

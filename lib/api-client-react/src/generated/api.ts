@@ -20,6 +20,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CoiRecord,
+  CoiRecordInput,
+  CoiRecordUpdate,
   Delivery,
   DeliveryInput,
   DeliveryUpdate,
@@ -1418,6 +1421,383 @@ export const useUpdateReturnedBusinessRecord = <TError = ErrorType<Error>,
       > => {
       return useMutation(getUpdateReturnedBusinessRecordMutationOptions(options));
     }
+
+export const getListCoiRecordsUrl = () => {
+
+
+
+
+  return `/api/coi-records`
+}
+
+/**
+ * Returns certificate evidence records without extracting or normalizing insurance details.
+ * @summary List COI records
+ */
+export const listCoiRecords = async ( options?: Parameters<typeof customFetch>[1]): Promise<CoiRecord[]> => {
+
+  return customFetch<CoiRecord[]>(getListCoiRecordsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCoiRecordsQueryKey = () => {
+    return [
+    `/api/coi-records`
+    ] as const;
+    }
+
+
+export const getListCoiRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listCoiRecords>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCoiRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCoiRecordsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCoiRecords>>> = ({ signal }) => listCoiRecords({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCoiRecords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCoiRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof listCoiRecords>>>
+export type ListCoiRecordsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List COI records
+ */
+
+export function useListCoiRecords<TData = Awaited<ReturnType<typeof listCoiRecords>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCoiRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCoiRecordsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCoiRecordUrl = () => {
+
+
+
+
+  return `/api/coi-records`
+}
+
+/**
+ * Connects one returned business record to one existing source file while preserving entered certificate evidence.
+ * @summary Add a COI record
+ */
+export const createCoiRecord = async (coiRecordInput: CoiRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<CoiRecord> => {
+
+  return customFetch<CoiRecord>(getCreateCoiRecordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coiRecordInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCoiRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoiRecord>>, TError,{data: BodyType<CoiRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCoiRecord>>, TError,{data: BodyType<CoiRecordInput>}, TContext> => {
+
+const mutationKey = ['createCoiRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCoiRecord>>, {data: BodyType<CoiRecordInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCoiRecord(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCoiRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createCoiRecord>>>
+    export type CreateCoiRecordMutationBody = BodyType<CoiRecordInput>
+    export type CreateCoiRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a COI record
+ */
+export const useCreateCoiRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoiRecord>>, TError,{data: BodyType<CoiRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCoiRecord>>,
+        TError,
+        {data: BodyType<CoiRecordInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCoiRecordMutationOptions(options));
+    }
+
+export const getGetCoiRecordUrl = (id: string,) => {
+
+
+
+
+  return `/api/coi-records/${id}`
+}
+
+/**
+ * @summary Get a COI record
+ */
+export const getCoiRecord = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CoiRecord> => {
+
+  return customFetch<CoiRecord>(getGetCoiRecordUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCoiRecordQueryKey = (id: string,) => {
+    return [
+    `/api/coi-records/${id}`
+    ] as const;
+    }
+
+
+export const getGetCoiRecordQueryOptions = <TData = Awaited<ReturnType<typeof getCoiRecord>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoiRecord>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoiRecordQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoiRecord>>> = ({ signal }) => getCoiRecord(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoiRecord>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCoiRecordQueryResult = NonNullable<Awaited<ReturnType<typeof getCoiRecord>>>
+export type GetCoiRecordQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get a COI record
+ */
+
+export function useGetCoiRecord<TData = Awaited<ReturnType<typeof getCoiRecord>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoiRecord>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCoiRecordQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCoiRecordUrl = (id: string,) => {
+
+
+
+
+  return `/api/coi-records/${id}`
+}
+
+/**
+ * Updates COI evidence fields and relationships without changing its permanent ID.
+ * @summary Update a COI record
+ */
+export const updateCoiRecord = async (id: string,
+    coiRecordUpdate: CoiRecordUpdate, options?: Parameters<typeof customFetch>[1]): Promise<CoiRecord> => {
+
+  return customFetch<CoiRecord>(getUpdateCoiRecordUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coiRecordUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCoiRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoiRecord>>, TError,{id: string;data: BodyType<CoiRecordUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCoiRecord>>, TError,{id: string;data: BodyType<CoiRecordUpdate>}, TContext> => {
+
+const mutationKey = ['updateCoiRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCoiRecord>>, {id: string;data: BodyType<CoiRecordUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCoiRecord(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCoiRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateCoiRecord>>>
+    export type UpdateCoiRecordMutationBody = BodyType<CoiRecordUpdate>
+    export type UpdateCoiRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Update a COI record
+ */
+export const useUpdateCoiRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoiRecord>>, TError,{id: string;data: BodyType<CoiRecordUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCoiRecord>>,
+        TError,
+        {id: string;data: BodyType<CoiRecordUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCoiRecordMutationOptions(options));
+    }
+
+export const getListReturnedBusinessRecordCoiRecordsUrl = (returnedBusinessRecordId: string,) => {
+
+
+
+
+  return `/api/returned-business-records/${returnedBusinessRecordId}/coi-records`
+}
+
+/**
+ * @summary List COI records for a returned business record
+ */
+export const listReturnedBusinessRecordCoiRecords = async (returnedBusinessRecordId: string, options?: Parameters<typeof customFetch>[1]): Promise<CoiRecord[]> => {
+
+  return customFetch<CoiRecord[]>(getListReturnedBusinessRecordCoiRecordsUrl(returnedBusinessRecordId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReturnedBusinessRecordCoiRecordsQueryKey = (returnedBusinessRecordId: string,) => {
+    return [
+    `/api/returned-business-records/${returnedBusinessRecordId}/coi-records`
+    ] as const;
+    }
+
+
+export const getListReturnedBusinessRecordCoiRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listReturnedBusinessRecordCoiRecords>>, TError = ErrorType<Error>>(returnedBusinessRecordId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReturnedBusinessRecordCoiRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReturnedBusinessRecordCoiRecordsQueryKey(returnedBusinessRecordId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReturnedBusinessRecordCoiRecords>>> = ({ signal }) => listReturnedBusinessRecordCoiRecords(returnedBusinessRecordId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: returnedBusinessRecordId !== null && returnedBusinessRecordId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReturnedBusinessRecordCoiRecords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListReturnedBusinessRecordCoiRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof listReturnedBusinessRecordCoiRecords>>>
+export type ListReturnedBusinessRecordCoiRecordsQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List COI records for a returned business record
+ */
+
+export function useListReturnedBusinessRecordCoiRecords<TData = Awaited<ReturnType<typeof listReturnedBusinessRecordCoiRecords>>, TError = ErrorType<Error>>(
+ returnedBusinessRecordId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReturnedBusinessRecordCoiRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListReturnedBusinessRecordCoiRecordsQueryOptions(returnedBusinessRecordId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListRecordsRequestReturnedBusinessRecordsUrl = (requestId: string,) => {
 

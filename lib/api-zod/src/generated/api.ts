@@ -781,6 +781,213 @@ export const UpdateReturnedBusinessRecordResponse = zod.object({
 
 
 /**
+ * Returns certificate evidence records without extracting or normalizing insurance details.
+ * @summary List COI records
+ */
+export const ListCoiRecordsResponseItem = zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListCoiRecordsResponse = zod.array(ListCoiRecordsResponseItem)
+
+
+/**
+ * Connects one returned business record to one existing source file while preserving entered certificate evidence.
+ * @summary Add a COI record
+ */
+
+
+
+
+
+export const CreateCoiRecordBody = zod.object({
+  "returnedBusinessRecordId": zod.string().min(1),
+  "sourceFileId": zod.string().min(1),
+  "insuredName": zod.string().min(1),
+  "certificateHolder": zod.string().nullish(),
+  "certificateIssueDate": zod.string().nullish(),
+  "sourceLocation": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const CreateCoiRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a COI record
+ */
+export const GetCoiRecordParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent COI record ID')
+})
+
+export const GetCoiRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Updates COI evidence fields and relationships without changing its permanent ID.
+ * @summary Update a COI record
+ */
+export const UpdateCoiRecordParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent COI record ID')
+})
+
+
+
+
+
+
+export const UpdateCoiRecordBody = zod.object({
+  "returnedBusinessRecordId": zod.string().min(1).optional(),
+  "sourceFileId": zod.string().min(1).optional(),
+  "insuredName": zod.string().min(1).optional(),
+  "certificateHolder": zod.string().nullish(),
+  "certificateIssueDate": zod.string().nullish(),
+  "sourceLocation": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const UpdateCoiRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List COI records for a returned business record
+ */
+export const ListReturnedBusinessRecordCoiRecordsParams = zod.object({
+  "returnedBusinessRecordId": zod.coerce.string().describe('Permanent returned business record ID')
+})
+
+export const ListReturnedBusinessRecordCoiRecordsResponseItem = zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListReturnedBusinessRecordCoiRecordsResponse = zod.array(ListReturnedBusinessRecordCoiRecordsResponseItem)
+
+
+/**
  * @summary List returned business records for a records request
  */
 export const ListRecordsRequestReturnedBusinessRecordsParams = zod.object({

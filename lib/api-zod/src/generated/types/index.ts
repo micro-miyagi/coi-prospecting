@@ -6,6 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './coiRecord';
+export * from './coiRecordInput';
+export * from './coiRecordReturnedBusinessReference';
+export * from './coiRecordSourceFileReference';
+export * from './coiRecordUpdate';
 export * from './delivery';
 export * from './deliveryInput';
 export * from './deliveryMethod';

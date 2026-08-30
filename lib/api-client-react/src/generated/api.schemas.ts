@@ -508,6 +508,78 @@ export interface ReturnedBusinessRecordUpdate {
   sourceFileId?: string | null;
 }
 
+export interface CoiRecordReturnedBusinessReference {
+  id: string;
+  businessName: string;
+  publicEntityId: string;
+  recordsRequestId: string;
+}
+
+export interface CoiRecordSourceFileReference {
+  id: string;
+  deliveryId: string;
+  originalFilename: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+}
+
+export interface CoiRecord {
+  /** Permanent COI record ID */
+  id: string;
+  returnedBusinessRecordId: string;
+  returnedBusinessRecord: CoiRecordReturnedBusinessReference;
+  sourceFileId: string;
+  sourceFile: CoiRecordSourceFileReference;
+  /** Insured name exactly as shown in the source evidence */
+  insuredName: string;
+  /** @nullable */
+  certificateHolder: string | null;
+  /** @nullable */
+  certificateIssueDate: string | null;
+  /** @nullable */
+  sourceLocation: string | null;
+  /** @nullable */
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CoiRecordInput {
+  /** @minLength 1 */
+  returnedBusinessRecordId: string;
+  /** @minLength 1 */
+  sourceFileId: string;
+  /** @minLength 1 */
+  insuredName: string;
+  /** @nullable */
+  certificateHolder?: string | null;
+  /** @nullable */
+  certificateIssueDate?: string | null;
+  /** @nullable */
+  sourceLocation?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface CoiRecordUpdate {
+  /** @minLength 1 */
+  returnedBusinessRecordId?: string;
+  /** @minLength 1 */
+  sourceFileId?: string;
+  /** @minLength 1 */
+  insuredName?: string;
+  /** @nullable */
+  certificateHolder?: string | null;
+  /** @nullable */
+  certificateIssueDate?: string | null;
+  /** @nullable */
+  sourceLocation?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
 export interface Error {
   error: string;
 }

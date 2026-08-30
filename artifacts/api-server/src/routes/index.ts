@@ -7,6 +7,7 @@ import sourceFilesRouter from "./source-files";
 import storageRouter from "./storage";
 import gmailRepliesRouter from "./gmail-replies";
 import returnedBusinessRecordsRouter from "./returned-business-records";
+import coiRecordsRouter from "./coi-records";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(sourceFilesRouter);
 router.use(storageRouter);
 router.use(gmailRepliesRouter);
 router.use(returnedBusinessRecordsRouter);
+router.use(coiRecordsRouter);
 
 export default router;
