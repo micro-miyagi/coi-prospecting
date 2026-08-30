@@ -18,6 +18,8 @@ tags:
     description: Meaningful inbound responses connected to records requests
   - name: source-files
     description: Original files attached to delivery history records
+  - name: returned-business-records
+    description: Businesses and sole proprietors exactly as they appeared in returned public records
 paths:
   /healthz:
     get:
@@ -394,6 +396,133 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           description: Gmail import failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /returned-business-records:
+    get:
+      operationId: listReturnedBusinessRecords
+      tags: [returned-business-records]
+      summary: List returned business records
+      description: Returns businesses and sole proprietors exactly as recorded in public-records returns.
+      responses:
+        "200":
+          description: Returned business records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReturnedBusinessRecord"
+    post:
+      operationId: createReturnedBusinessRecord
+      tags: [returned-business-records]
+      summary: Add a returned business record
+      description: Adds one source-evidence business record without normalizing or deduplicating it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnedBusinessRecordInput"
+      responses:
+        "201":
+          description: Created returned business record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnedBusinessRecord"
+        "400":
+          description: Invalid returned business record or relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Related record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /returned-business-records/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent returned business record ID
+        schema:
+          type: string
+    get:
+      operationId: getReturnedBusinessRecord
+      tags: [returned-business-records]
+      summary: Get a returned business record
+      responses:
+        "200":
+          description: Returned business record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnedBusinessRecord"
+        "404":
+          description: Returned business record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateReturnedBusinessRecord
+      tags: [returned-business-records]
+      summary: Update a returned business record
+      description: Updates source-evidence details without changing its permanent ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnedBusinessRecordUpdate"
+      responses:
+        "200":
+          description: Updated returned business record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnedBusinessRecord"
+        "400":
+          description: Invalid returned business record or relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Returned business record or related record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /records-requests/{requestId}/returned-business-records:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        description: Permanent records request ID
+        schema:
+          type: string
+    get:
+      operationId: listRecordsRequestReturnedBusinessRecords
+      tags: [returned-business-records]
+      summary: List returned business records for a records request
+      responses:
+        "200":
+          description: Returned business records for the request
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReturnedBusinessRecord"
+        "404":
+          description: Records request not found
           content:
             application/json:
               schema:
@@ -1142,6 +1271,187 @@ components:
       required:
         - name
         - objectPath
+    ReturnedDeliveryReference:
+      type: object
+      properties:
+        id:
+          type: string
+        recordsRequestId:
+          type: string
+        dateReceived:
+          type: string
+        deliveryType:
+          $ref: "#/components/schemas/DeliveryType"
+        deliveryMethod:
+          $ref: "#/components/schemas/DeliveryMethod"
+        shortSummary:
+          type: string
+      required:
+        - id
+        - recordsRequestId
+        - dateReceived
+        - deliveryType
+        - deliveryMethod
+        - shortSummary
+    ReturnedSourceFileReference:
+      type: object
+      properties:
+        id:
+          type: string
+        deliveryId:
+          type: string
+        originalFilename:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: number
+        sha256:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - deliveryId
+        - originalFilename
+        - contentType
+        - sizeBytes
+        - sha256
+        - createdAt
+    ReturnedBusinessRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent returned business record ID
+        businessName:
+          type: string
+          description: Business or sole proprietor name exactly as returned
+        vendorNumber:
+          type: ["string", "null"]
+        contractOrOrderNumber:
+          type: ["string", "null"]
+        relevantDate:
+          type: ["string", "null"]
+        workDescription:
+          type: ["string", "null"]
+        responsibleDepartment:
+          type: ["string", "null"]
+        sourceLocation:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        publicEntityId:
+          type: string
+        publicEntity:
+          $ref: "#/components/schemas/PublicEntityReference"
+        recordsRequestId:
+          type: string
+        recordsRequest:
+          $ref: "#/components/schemas/RecordsRequestReference"
+        deliveryId:
+          type: ["string", "null"]
+        delivery:
+          anyOf:
+            - $ref: "#/components/schemas/ReturnedDeliveryReference"
+            - type: "null"
+        sourceFileId:
+          type: ["string", "null"]
+        sourceFile:
+          anyOf:
+            - $ref: "#/components/schemas/ReturnedSourceFileReference"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - businessName
+        - vendorNumber
+        - contractOrOrderNumber
+        - relevantDate
+        - workDescription
+        - responsibleDepartment
+        - sourceLocation
+        - notes
+        - publicEntityId
+        - publicEntity
+        - recordsRequestId
+        - recordsRequest
+        - deliveryId
+        - delivery
+        - sourceFileId
+        - sourceFile
+        - createdAt
+        - updatedAt
+    ReturnedBusinessRecordInput:
+      type: object
+      properties:
+        businessName:
+          type: string
+          minLength: 1
+        vendorNumber:
+          type: ["string", "null"]
+        contractOrOrderNumber:
+          type: ["string", "null"]
+        relevantDate:
+          type: ["string", "null"]
+        workDescription:
+          type: ["string", "null"]
+        responsibleDepartment:
+          type: ["string", "null"]
+        sourceLocation:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        publicEntityId:
+          type: string
+          minLength: 1
+        recordsRequestId:
+          type: string
+          minLength: 1
+        deliveryId:
+          type: ["string", "null"]
+        sourceFileId:
+          type: ["string", "null"]
+      required:
+        - businessName
+        - publicEntityId
+        - recordsRequestId
+    ReturnedBusinessRecordUpdate:
+      type: object
+      properties:
+        businessName:
+          type: string
+          minLength: 1
+        vendorNumber:
+          type: ["string", "null"]
+        contractOrOrderNumber:
+          type: ["string", "null"]
+        relevantDate:
+          type: ["string", "null"]
+        workDescription:
+          type: ["string", "null"]
+        responsibleDepartment:
+          type: ["string", "null"]
+        sourceLocation:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        publicEntityId:
+          type: string
+          minLength: 1
+        recordsRequestId:
+          type: string
+          minLength: 1
+        deliveryId:
+          type: ["string", "null"]
+        sourceFileId:
+          type: ["string", "null"]
     Error:
       type: object
       properties:

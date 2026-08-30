@@ -34,6 +34,9 @@ import type {
   RecordsRequest,
   RecordsRequestInput,
   RecordsRequestUpdate,
+  ReturnedBusinessRecord,
+  ReturnedBusinessRecordInput,
+  ReturnedBusinessRecordUpdate,
   SourceFile,
   SourceFileInput,
   UploadUrlRequest,
@@ -1115,6 +1118,383 @@ export const useImportRecordsRequestGmailReply = <TError = ErrorType<Error>,
       > => {
       return useMutation(getImportRecordsRequestGmailReplyMutationOptions(options));
     }
+
+export const getListReturnedBusinessRecordsUrl = () => {
+
+
+
+
+  return `/api/returned-business-records`
+}
+
+/**
+ * Returns businesses and sole proprietors exactly as recorded in public-records returns.
+ * @summary List returned business records
+ */
+export const listReturnedBusinessRecords = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReturnedBusinessRecord[]> => {
+
+  return customFetch<ReturnedBusinessRecord[]>(getListReturnedBusinessRecordsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReturnedBusinessRecordsQueryKey = () => {
+    return [
+    `/api/returned-business-records`
+    ] as const;
+    }
+
+
+export const getListReturnedBusinessRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listReturnedBusinessRecords>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReturnedBusinessRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReturnedBusinessRecordsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReturnedBusinessRecords>>> = ({ signal }) => listReturnedBusinessRecords({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReturnedBusinessRecords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListReturnedBusinessRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof listReturnedBusinessRecords>>>
+export type ListReturnedBusinessRecordsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List returned business records
+ */
+
+export function useListReturnedBusinessRecords<TData = Awaited<ReturnType<typeof listReturnedBusinessRecords>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReturnedBusinessRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListReturnedBusinessRecordsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateReturnedBusinessRecordUrl = () => {
+
+
+
+
+  return `/api/returned-business-records`
+}
+
+/**
+ * Adds one source-evidence business record without normalizing or deduplicating it.
+ * @summary Add a returned business record
+ */
+export const createReturnedBusinessRecord = async (returnedBusinessRecordInput: ReturnedBusinessRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<ReturnedBusinessRecord> => {
+
+  return customFetch<ReturnedBusinessRecord>(getCreateReturnedBusinessRecordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(returnedBusinessRecordInput)
+  }
+);}
+
+
+
+
+
+export const getCreateReturnedBusinessRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReturnedBusinessRecord>>, TError,{data: BodyType<ReturnedBusinessRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createReturnedBusinessRecord>>, TError,{data: BodyType<ReturnedBusinessRecordInput>}, TContext> => {
+
+const mutationKey = ['createReturnedBusinessRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createReturnedBusinessRecord>>, {data: BodyType<ReturnedBusinessRecordInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createReturnedBusinessRecord(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateReturnedBusinessRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createReturnedBusinessRecord>>>
+    export type CreateReturnedBusinessRecordMutationBody = BodyType<ReturnedBusinessRecordInput>
+    export type CreateReturnedBusinessRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a returned business record
+ */
+export const useCreateReturnedBusinessRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReturnedBusinessRecord>>, TError,{data: BodyType<ReturnedBusinessRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createReturnedBusinessRecord>>,
+        TError,
+        {data: BodyType<ReturnedBusinessRecordInput>},
+        TContext
+      > => {
+      return useMutation(getCreateReturnedBusinessRecordMutationOptions(options));
+    }
+
+export const getGetReturnedBusinessRecordUrl = (id: string,) => {
+
+
+
+
+  return `/api/returned-business-records/${id}`
+}
+
+/**
+ * @summary Get a returned business record
+ */
+export const getReturnedBusinessRecord = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ReturnedBusinessRecord> => {
+
+  return customFetch<ReturnedBusinessRecord>(getGetReturnedBusinessRecordUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReturnedBusinessRecordQueryKey = (id: string,) => {
+    return [
+    `/api/returned-business-records/${id}`
+    ] as const;
+    }
+
+
+export const getGetReturnedBusinessRecordQueryOptions = <TData = Awaited<ReturnType<typeof getReturnedBusinessRecord>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReturnedBusinessRecord>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReturnedBusinessRecordQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReturnedBusinessRecord>>> = ({ signal }) => getReturnedBusinessRecord(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReturnedBusinessRecord>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReturnedBusinessRecordQueryResult = NonNullable<Awaited<ReturnType<typeof getReturnedBusinessRecord>>>
+export type GetReturnedBusinessRecordQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get a returned business record
+ */
+
+export function useGetReturnedBusinessRecord<TData = Awaited<ReturnType<typeof getReturnedBusinessRecord>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReturnedBusinessRecord>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReturnedBusinessRecordQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateReturnedBusinessRecordUrl = (id: string,) => {
+
+
+
+
+  return `/api/returned-business-records/${id}`
+}
+
+/**
+ * Updates source-evidence details without changing its permanent ID.
+ * @summary Update a returned business record
+ */
+export const updateReturnedBusinessRecord = async (id: string,
+    returnedBusinessRecordUpdate: ReturnedBusinessRecordUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ReturnedBusinessRecord> => {
+
+  return customFetch<ReturnedBusinessRecord>(getUpdateReturnedBusinessRecordUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(returnedBusinessRecordUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateReturnedBusinessRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReturnedBusinessRecord>>, TError,{id: string;data: BodyType<ReturnedBusinessRecordUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReturnedBusinessRecord>>, TError,{id: string;data: BodyType<ReturnedBusinessRecordUpdate>}, TContext> => {
+
+const mutationKey = ['updateReturnedBusinessRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReturnedBusinessRecord>>, {id: string;data: BodyType<ReturnedBusinessRecordUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateReturnedBusinessRecord(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateReturnedBusinessRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateReturnedBusinessRecord>>>
+    export type UpdateReturnedBusinessRecordMutationBody = BodyType<ReturnedBusinessRecordUpdate>
+    export type UpdateReturnedBusinessRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Update a returned business record
+ */
+export const useUpdateReturnedBusinessRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReturnedBusinessRecord>>, TError,{id: string;data: BodyType<ReturnedBusinessRecordUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateReturnedBusinessRecord>>,
+        TError,
+        {id: string;data: BodyType<ReturnedBusinessRecordUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateReturnedBusinessRecordMutationOptions(options));
+    }
+
+export const getListRecordsRequestReturnedBusinessRecordsUrl = (requestId: string,) => {
+
+
+
+
+  return `/api/records-requests/${requestId}/returned-business-records`
+}
+
+/**
+ * @summary List returned business records for a records request
+ */
+export const listRecordsRequestReturnedBusinessRecords = async (requestId: string, options?: Parameters<typeof customFetch>[1]): Promise<ReturnedBusinessRecord[]> => {
+
+  return customFetch<ReturnedBusinessRecord[]>(getListRecordsRequestReturnedBusinessRecordsUrl(requestId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRecordsRequestReturnedBusinessRecordsQueryKey = (requestId: string,) => {
+    return [
+    `/api/records-requests/${requestId}/returned-business-records`
+    ] as const;
+    }
+
+
+export const getListRecordsRequestReturnedBusinessRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listRecordsRequestReturnedBusinessRecords>>, TError = ErrorType<Error>>(requestId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecordsRequestReturnedBusinessRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRecordsRequestReturnedBusinessRecordsQueryKey(requestId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRecordsRequestReturnedBusinessRecords>>> = ({ signal }) => listRecordsRequestReturnedBusinessRecords(requestId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: requestId !== null && requestId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRecordsRequestReturnedBusinessRecords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRecordsRequestReturnedBusinessRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof listRecordsRequestReturnedBusinessRecords>>>
+export type ListRecordsRequestReturnedBusinessRecordsQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List returned business records for a records request
+ */
+
+export function useListRecordsRequestReturnedBusinessRecords<TData = Awaited<ReturnType<typeof listRecordsRequestReturnedBusinessRecords>>, TError = ErrorType<Error>>(
+ requestId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecordsRequestReturnedBusinessRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRecordsRequestReturnedBusinessRecordsQueryOptions(requestId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetDeliveryUrl = (id: string,) => {
 

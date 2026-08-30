@@ -529,6 +529,313 @@ export const ImportRecordsRequestGmailReplyResponse = zod.object({
 
 
 /**
+ * Returns businesses and sole proprietors exactly as recorded in public-records returns.
+ * @summary List returned business records
+ */
+export const ListReturnedBusinessRecordsResponseItem = zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "businessName": zod.string().describe('Business or sole proprietor name exactly as returned'),
+  "vendorNumber": zod.string().nullable(),
+  "contractOrOrderNumber": zod.string().nullable(),
+  "relevantDate": zod.string().nullable(),
+  "workDescription": zod.string().nullable(),
+  "responsibleDepartment": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListReturnedBusinessRecordsResponse = zod.array(ListReturnedBusinessRecordsResponseItem)
+
+
+/**
+ * Adds one source-evidence business record without normalizing or deduplicating it.
+ * @summary Add a returned business record
+ */
+
+
+
+
+
+export const CreateReturnedBusinessRecordBody = zod.object({
+  "businessName": zod.string().min(1),
+  "vendorNumber": zod.string().nullish(),
+  "contractOrOrderNumber": zod.string().nullish(),
+  "relevantDate": zod.string().nullish(),
+  "workDescription": zod.string().nullish(),
+  "responsibleDepartment": zod.string().nullish(),
+  "sourceLocation": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "publicEntityId": zod.string().min(1),
+  "recordsRequestId": zod.string().min(1),
+  "deliveryId": zod.string().nullish(),
+  "sourceFileId": zod.string().nullish()
+})
+
+export const CreateReturnedBusinessRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "businessName": zod.string().describe('Business or sole proprietor name exactly as returned'),
+  "vendorNumber": zod.string().nullable(),
+  "contractOrOrderNumber": zod.string().nullable(),
+  "relevantDate": zod.string().nullable(),
+  "workDescription": zod.string().nullable(),
+  "responsibleDepartment": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a returned business record
+ */
+export const GetReturnedBusinessRecordParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent returned business record ID')
+})
+
+export const GetReturnedBusinessRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "businessName": zod.string().describe('Business or sole proprietor name exactly as returned'),
+  "vendorNumber": zod.string().nullable(),
+  "contractOrOrderNumber": zod.string().nullable(),
+  "relevantDate": zod.string().nullable(),
+  "workDescription": zod.string().nullable(),
+  "responsibleDepartment": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Updates source-evidence details without changing its permanent ID.
+ * @summary Update a returned business record
+ */
+export const UpdateReturnedBusinessRecordParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent returned business record ID')
+})
+
+
+
+
+
+
+export const UpdateReturnedBusinessRecordBody = zod.object({
+  "businessName": zod.string().min(1).optional(),
+  "vendorNumber": zod.string().nullish(),
+  "contractOrOrderNumber": zod.string().nullish(),
+  "relevantDate": zod.string().nullish(),
+  "workDescription": zod.string().nullish(),
+  "responsibleDepartment": zod.string().nullish(),
+  "sourceLocation": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "publicEntityId": zod.string().min(1).optional(),
+  "recordsRequestId": zod.string().min(1).optional(),
+  "deliveryId": zod.string().nullish(),
+  "sourceFileId": zod.string().nullish()
+})
+
+export const UpdateReturnedBusinessRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "businessName": zod.string().describe('Business or sole proprietor name exactly as returned'),
+  "vendorNumber": zod.string().nullable(),
+  "contractOrOrderNumber": zod.string().nullable(),
+  "relevantDate": zod.string().nullable(),
+  "workDescription": zod.string().nullable(),
+  "responsibleDepartment": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List returned business records for a records request
+ */
+export const ListRecordsRequestReturnedBusinessRecordsParams = zod.object({
+  "requestId": zod.coerce.string().describe('Permanent records request ID')
+})
+
+export const ListRecordsRequestReturnedBusinessRecordsResponseItem = zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "businessName": zod.string().describe('Business or sole proprietor name exactly as returned'),
+  "vendorNumber": zod.string().nullable(),
+  "contractOrOrderNumber": zod.string().nullable(),
+  "relevantDate": zod.string().nullable(),
+  "workDescription": zod.string().nullable(),
+  "responsibleDepartment": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListRecordsRequestReturnedBusinessRecordsResponse = zod.array(ListRecordsRequestReturnedBusinessRecordsResponseItem)
+
+
+/**
  * @summary Get a delivery
  */
 export const GetDeliveryParams = zod.object({

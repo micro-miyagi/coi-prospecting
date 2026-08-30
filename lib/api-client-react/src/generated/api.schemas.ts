@@ -402,6 +402,112 @@ export interface SourceFileInput {
   notes?: string | null;
 }
 
+export interface ReturnedDeliveryReference {
+  id: string;
+  recordsRequestId: string;
+  dateReceived: string;
+  deliveryType: DeliveryType;
+  deliveryMethod: DeliveryMethod;
+  shortSummary: string;
+}
+
+export interface ReturnedSourceFileReference {
+  id: string;
+  deliveryId: string;
+  originalFilename: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+}
+
+export interface ReturnedBusinessRecord {
+  /** Permanent returned business record ID */
+  id: string;
+  /** Business or sole proprietor name exactly as returned */
+  businessName: string;
+  /** @nullable */
+  vendorNumber: string | null;
+  /** @nullable */
+  contractOrOrderNumber: string | null;
+  /** @nullable */
+  relevantDate: string | null;
+  /** @nullable */
+  workDescription: string | null;
+  /** @nullable */
+  responsibleDepartment: string | null;
+  /** @nullable */
+  sourceLocation: string | null;
+  /** @nullable */
+  notes: string | null;
+  publicEntityId: string;
+  publicEntity: PublicEntityReference;
+  recordsRequestId: string;
+  recordsRequest: RecordsRequestReference;
+  /** @nullable */
+  deliveryId: string | null;
+  delivery: ReturnedDeliveryReference | null;
+  /** @nullable */
+  sourceFileId: string | null;
+  sourceFile: ReturnedSourceFileReference | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReturnedBusinessRecordInput {
+  /** @minLength 1 */
+  businessName: string;
+  /** @nullable */
+  vendorNumber?: string | null;
+  /** @nullable */
+  contractOrOrderNumber?: string | null;
+  /** @nullable */
+  relevantDate?: string | null;
+  /** @nullable */
+  workDescription?: string | null;
+  /** @nullable */
+  responsibleDepartment?: string | null;
+  /** @nullable */
+  sourceLocation?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @minLength 1 */
+  publicEntityId: string;
+  /** @minLength 1 */
+  recordsRequestId: string;
+  /** @nullable */
+  deliveryId?: string | null;
+  /** @nullable */
+  sourceFileId?: string | null;
+}
+
+export interface ReturnedBusinessRecordUpdate {
+  /** @minLength 1 */
+  businessName?: string;
+  /** @nullable */
+  vendorNumber?: string | null;
+  /** @nullable */
+  contractOrOrderNumber?: string | null;
+  /** @nullable */
+  relevantDate?: string | null;
+  /** @nullable */
+  workDescription?: string | null;
+  /** @nullable */
+  responsibleDepartment?: string | null;
+  /** @nullable */
+  sourceLocation?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @minLength 1 */
+  publicEntityId?: string;
+  /** @minLength 1 */
+  recordsRequestId?: string;
+  /** @nullable */
+  deliveryId?: string | null;
+  /** @nullable */
+  sourceFileId?: string | null;
+}
+
 export interface Error {
   error: string;
 }

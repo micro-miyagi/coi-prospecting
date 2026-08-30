@@ -13,6 +13,9 @@ import RecordsRequestNew from '@/pages/records-request-new';
 import RecordsRequestDetail from '@/pages/records-request-detail';
 import DeliveryNew from '@/pages/delivery-new';
 import DeliveryDetail from '@/pages/delivery-detail';
+import ReturnedBusinessRecordsList from '@/pages/returned-business-records-list';
+import ReturnedBusinessRecordNew from '@/pages/returned-business-record-new';
+import ReturnedBusinessRecordDetail from '@/pages/returned-business-record-detail';
 import {
   Route,
   Switch,
@@ -36,6 +39,9 @@ function Router() {
           <Route path="/records-requests/:requestId/deliveries/new" component={DeliveryNew} />
           <Route path="/records-requests/:id" component={RecordsRequestDetail} />
           <Route path="/deliveries/:id" component={DeliveryDetail} />
+          <Route path="/returned-business-records" component={ReturnedBusinessRecordsList} />
+          <Route path="/returned-business-records/new" component={ReturnedBusinessRecordNew} />
+          <Route path="/returned-business-records/:id" component={ReturnedBusinessRecordDetail} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { RecordsRequestForm, type RecordsRequestFormValues } from '@/components/records-request-form';
 import { GmailDraftSection } from '@/components/gmail-draft-section';
 import { GmailReplyImportSection } from '@/components/gmail-reply-import-section';
+import { ReturnedBusinessRecordsSection } from '@/components/returned-business-records-section';
 
 function dateLabel(value: string | null) {
   if (!value) return 'Not recorded';
@@ -70,6 +71,7 @@ function DetailView({ request, deliveries, deliveriesLoading, deliveriesError, o
       </div>
       <GmailDraftSection request={request} />
       <GmailReplyImportSection request={request} />
+      <ReturnedBusinessRecordsSection requestId={request.id} />
 
       <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-records-request-follow-up">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"><div><p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Operations log</p><h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Dates & next action</h2></div><Button variant="outline" size="sm" className="gap-2 self-start" onClick={onEdit} data-testid="button-edit-records-request-log"><Edit3 size={14} /> Edit</Button></div>
