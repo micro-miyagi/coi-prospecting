@@ -6,12 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CoiRecord } from './coiRecord';
+import type { CommercialRiskProfileInsuranceInformation } from './commercialRiskProfileInsuranceInformation';
 import type { CommercialRiskProfileSummary } from './commercialRiskProfileSummary';
 import type { CompanyReturnedBusinessRecord } from './companyReturnedBusinessRecord';
 import type { CompanySummary } from './companySummary';
 
-export type CommercialRiskProfile = CommercialRiskProfileSummary & {
+export type CommercialRiskProfile = CommercialRiskProfileSummary & ({
   company: CompanySummary;
   returnedBusinessRecords: CompanyReturnedBusinessRecord[];
   coiRecords: CoiRecord[];
-};
+  insuranceInformation: CommercialRiskProfileInsuranceInformation | null;
+});

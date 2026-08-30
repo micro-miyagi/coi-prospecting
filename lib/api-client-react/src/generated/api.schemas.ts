@@ -704,11 +704,37 @@ export interface CoiRecord {
   updatedAt: string;
 }
 
-export type CommercialRiskProfile = CommercialRiskProfileSummary & {
+export interface CommercialRiskProfileInsuranceInformation {
+  /** Permanent group-level insurance information ID */
+  id: string;
+  /** Commercial risk profile ID */
+  profileId: string;
+  /** @items.minLength 1 */
+  namedInsureds: string[];
+  /** @nullable */
+  incumbentAgency: string | null;
+  /** @nullable */
+  incumbentAgencyAddress: string | null;
+  /** @items.minLength 1 */
+  agencyPhoneNumbers: string[];
+  /** @items.minLength 1 */
+  agencyEmailAddresses: string[];
+  /** @nullable */
+  incumbentProducer: string | null;
+  /** @items.minLength 1 */
+  producerPhoneNumbers: string[];
+  /** @items.minLength 1 */
+  producerEmailAddresses: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CommercialRiskProfile = CommercialRiskProfileSummary & ({
   company: CompanySummary;
   returnedBusinessRecords: CompanyReturnedBusinessRecord[];
   coiRecords: CoiRecord[];
-};
+  insuranceInformation: CommercialRiskProfileInsuranceInformation | null;
+});
 
 export type CommercialRiskProfileInputProfileStatus = typeof CommercialRiskProfileInputProfileStatus[keyof typeof CommercialRiskProfileInputProfileStatus];
 
@@ -746,6 +772,25 @@ export interface CommercialRiskProfileUpdate {
   lastVerifiedDate?: string | null;
   /** @nullable */
   internalNotes?: string | null;
+}
+
+export interface CommercialRiskProfileInsuranceInformationInput {
+  /** @items.minLength 1 */
+  namedInsureds: string[];
+  /** @nullable */
+  incumbentAgency?: string | null;
+  /** @nullable */
+  incumbentAgencyAddress?: string | null;
+  /** @items.minLength 1 */
+  agencyPhoneNumbers: string[];
+  /** @items.minLength 1 */
+  agencyEmailAddresses: string[];
+  /** @nullable */
+  incumbentProducer?: string | null;
+  /** @items.minLength 1 */
+  producerPhoneNumbers: string[];
+  /** @items.minLength 1 */
+  producerEmailAddresses: string[];
 }
 
 export interface ProfileReturnedBusinessRecordConnectionInput {

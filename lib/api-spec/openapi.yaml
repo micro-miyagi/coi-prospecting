@@ -936,6 +936,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/insurance-information:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+    put:
+      operationId: upsertCommercialRiskProfileInsuranceInformation
+      tags: [commercial-risk-profiles]
+      summary: Save group-level insurance information
+      description: Creates or updates the single group-level insurance information record for a commercial risk profile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfileInsuranceInformationInput"
+      responses:
+        "200":
+          description: Updated commercial risk profile with group-level insurance information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid group-level insurance information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Commercial risk profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /commercial-risk-profiles/{id}/returned-business-records:
     parameters:
       - name: id
@@ -2281,10 +2319,15 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/CoiRecord"
+            insuranceInformation:
+              oneOf:
+                - $ref: "#/components/schemas/CommercialRiskProfileInsuranceInformation"
+                - type: "null"
           required:
             - company
             - returnedBusinessRecords
             - coiRecords
+            - insuranceInformation
     CommercialRiskProfileInput:
       type: object
       properties:
@@ -2312,6 +2355,105 @@ components:
           format: date
         internalNotes:
           type: ["string", "null"]
+    CommercialRiskProfileInsuranceInformation:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent group-level insurance information ID
+        profileId:
+          type: string
+          description: Commercial risk profile ID
+        namedInsureds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        incumbentAgency:
+          type: ["string", "null"]
+        incumbentAgencyAddress:
+          type: ["string", "null"]
+        agencyPhoneNumbers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        agencyEmailAddresses:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        incumbentProducer:
+          type: ["string", "null"]
+        producerPhoneNumbers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        producerEmailAddresses:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - profileId
+        - namedInsureds
+        - incumbentAgency
+        - incumbentAgencyAddress
+        - agencyPhoneNumbers
+        - agencyEmailAddresses
+        - incumbentProducer
+        - producerPhoneNumbers
+        - producerEmailAddresses
+        - createdAt
+        - updatedAt
+    CommercialRiskProfileInsuranceInformationInput:
+      type: object
+      properties:
+        namedInsureds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        incumbentAgency:
+          type: ["string", "null"]
+        incumbentAgencyAddress:
+          type: ["string", "null"]
+        agencyPhoneNumbers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        agencyEmailAddresses:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        incumbentProducer:
+          type: ["string", "null"]
+        producerPhoneNumbers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        producerEmailAddresses:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+        - namedInsureds
+        - agencyPhoneNumbers
+        - agencyEmailAddresses
+        - producerPhoneNumbers
+        - producerEmailAddresses
     ProfileReturnedBusinessRecordConnectionInput:
       type: object
       properties:

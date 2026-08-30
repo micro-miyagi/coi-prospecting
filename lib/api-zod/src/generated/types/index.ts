@@ -14,6 +14,8 @@ export * from './coiRecordUpdate';
 export * from './commercialRiskProfile';
 export * from './commercialRiskProfileInput';
 export * from './commercialRiskProfileInputProfileStatus';
+export * from './commercialRiskProfileInsuranceInformation';
+export * from './commercialRiskProfileInsuranceInformationInput';
 export * from './commercialRiskProfileSummary';
 export * from './commercialRiskProfileSummaryProfileStatus';
 export * from './commercialRiskProfileUpdate';

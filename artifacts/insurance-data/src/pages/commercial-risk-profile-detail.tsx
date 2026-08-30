@@ -36,6 +36,7 @@ import type {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { CommercialRiskProfileForm, type CommercialRiskProfileFormValues } from '@/components/commercial-risk-profile-form';
+import { CommercialRiskProfileInsuranceInformation } from '@/components/commercial-risk-profile-insurance-information';
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return 'Not recorded';
@@ -117,6 +118,7 @@ function LinkManager({
 
   return (
     <div className="space-y-5">
+      <CommercialRiskProfileInsuranceInformation profile={profile} onUpdated={onUpdated} />
       <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-commercial-risk-profile-returned-records">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div><p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Evidence connections</p><h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Returned business records</h2><p className="mt-1 max-w-[670px] text-xs leading-5 text-muted-foreground">Only records already connected to {profile.company.legalName} are eligible. Linking adds a profile relationship and does not alter the source record.</p></div>

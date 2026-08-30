@@ -25,6 +25,7 @@ import type {
   CoiRecordUpdate,
   CommercialRiskProfile,
   CommercialRiskProfileInput,
+  CommercialRiskProfileInsuranceInformationInput,
   CommercialRiskProfileSummary,
   CommercialRiskProfileUpdate,
   Company,
@@ -2632,6 +2633,79 @@ export const useUpdateCommercialRiskProfile = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getUpdateCommercialRiskProfileMutationOptions(options));
+    }
+
+export const getUpsertCommercialRiskProfileInsuranceInformationUrl = (id: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/insurance-information`
+}
+
+/**
+ * Creates or updates the single group-level insurance information record for a commercial risk profile.
+ * @summary Save group-level insurance information
+ */
+export const upsertCommercialRiskProfileInsuranceInformation = async (id: string,
+    commercialRiskProfileInsuranceInformationInput: CommercialRiskProfileInsuranceInformationInput, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getUpsertCommercialRiskProfileInsuranceInformationUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(commercialRiskProfileInsuranceInformationInput)
+  }
+);}
+
+
+
+
+
+export const getUpsertCommercialRiskProfileInsuranceInformationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertCommercialRiskProfileInsuranceInformation>>, TError,{id: string;data: BodyType<CommercialRiskProfileInsuranceInformationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertCommercialRiskProfileInsuranceInformation>>, TError,{id: string;data: BodyType<CommercialRiskProfileInsuranceInformationInput>}, TContext> => {
+
+const mutationKey = ['upsertCommercialRiskProfileInsuranceInformation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertCommercialRiskProfileInsuranceInformation>>, {id: string;data: BodyType<CommercialRiskProfileInsuranceInformationInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  upsertCommercialRiskProfileInsuranceInformation(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpsertCommercialRiskProfileInsuranceInformationMutationResult = NonNullable<Awaited<ReturnType<typeof upsertCommercialRiskProfileInsuranceInformation>>>
+    export type UpsertCommercialRiskProfileInsuranceInformationMutationBody = BodyType<CommercialRiskProfileInsuranceInformationInput>
+    export type UpsertCommercialRiskProfileInsuranceInformationMutationError = ErrorType<Error>
+
+    /**
+ * @summary Save group-level insurance information
+ */
+export const useUpsertCommercialRiskProfileInsuranceInformation = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertCommercialRiskProfileInsuranceInformation>>, TError,{id: string;data: BodyType<CommercialRiskProfileInsuranceInformationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof upsertCommercialRiskProfileInsuranceInformation>>,
+        TError,
+        {id: string;data: BodyType<CommercialRiskProfileInsuranceInformationInput>},
+        TContext
+      > => {
+      return useMutation(getUpsertCommercialRiskProfileInsuranceInformationMutationOptions(options));
     }
 
 export const getLinkCommercialRiskProfileReturnedBusinessRecordUrl = (id: string,) => {

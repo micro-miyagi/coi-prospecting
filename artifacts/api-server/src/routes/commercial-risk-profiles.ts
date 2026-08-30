@@ -17,12 +17,20 @@ import {
   UnlinkCommercialRiskProfileCoiRecordResponse,
   UnlinkCommercialRiskProfileReturnedBusinessRecordParams,
   UnlinkCommercialRiskProfileReturnedBusinessRecordResponse,
+  UpsertCommercialRiskProfileInsuranceInformationBody,
+  UpsertCommercialRiskProfileInsuranceInformationResponse,
   UpdateCommercialRiskProfileBody,
   UpdateCommercialRiskProfileParams,
   UpdateCommercialRiskProfileResponse,
 } from "@workspace/api-zod";
 import {
   coiRecordsTable,
+  commercialRiskProfileInsuranceAgencyEmailsTable,
+  commercialRiskProfileInsuranceAgencyPhonesTable,
+  commercialRiskProfileInsuranceInformationTable,
+  commercialRiskProfileInsuranceNamedInsuredsTable,
+  commercialRiskProfileInsuranceProducerEmailsTable,
+  commercialRiskProfileInsuranceProducerPhonesTable,
   commercialRiskProfileCoiRecordsTable,
   commercialRiskProfileReturnedBusinessRecordsTable,
   commercialRiskProfilesTable,
@@ -130,6 +138,118 @@ function normalizeOptional(value: string | null | undefined): string | null {
   if (value === undefined || value === null) return null;
   const trimmed = value.trim();
   return trimmed === "" ? null : trimmed;
+}
+
+function normalizeList(values: string[]): string[] {
+  return values
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+}
+
+async function findInsuranceInformation(profileId: string) {
+  const [information] = await db
+    .select({
+      id: commercialRiskProfileInsuranceInformationTable.id,
+      profileId: commercialRiskProfileInsuranceInformationTable.profileId,
+      incumbentAgency: commercialRiskProfileInsuranceInformationTable.incumbentAgency,
+      incumbentAgencyAddress:
+        commercialRiskProfileInsuranceInformationTable.incumbentAgencyAddress,
+      incumbentProducer:
+        commercialRiskProfileInsuranceInformationTable.incumbentProducer,
+      createdAt: commercialRiskProfileInsuranceInformationTable.createdAt,
+      updatedAt: commercialRiskProfileInsuranceInformationTable.updatedAt,
+    })
+    .from(commercialRiskProfileInsuranceInformationTable)
+    .where(
+      eq(commercialRiskProfileInsuranceInformationTable.profileId, profileId),
+    );
+
+  if (!information) return null;
+
+  const [
+    namedInsureds,
+    agencyPhoneNumbers,
+    agencyEmailAddresses,
+    producerPhoneNumbers,
+    producerEmailAddresses,
+  ] = await Promise.all([
+    db
+      .select({
+        value:
+          commercialRiskProfileInsuranceNamedInsuredsTable.namedInsuredAsShown,
+      })
+      .from(commercialRiskProfileInsuranceNamedInsuredsTable)
+      .where(
+        eq(
+          commercialRiskProfileInsuranceNamedInsuredsTable.insuranceInformationId,
+          information.id,
+        ),
+      )
+      .orderBy(
+        asc(commercialRiskProfileInsuranceNamedInsuredsTable.createdAt),
+      ),
+    db
+      .select({
+        value: commercialRiskProfileInsuranceAgencyPhonesTable.phoneNumber,
+      })
+      .from(commercialRiskProfileInsuranceAgencyPhonesTable)
+      .where(
+        eq(
+          commercialRiskProfileInsuranceAgencyPhonesTable.insuranceInformationId,
+          information.id,
+        ),
+      )
+      .orderBy(asc(commercialRiskProfileInsuranceAgencyPhonesTable.createdAt)),
+    db
+      .select({
+        value: commercialRiskProfileInsuranceAgencyEmailsTable.emailAddress,
+      })
+      .from(commercialRiskProfileInsuranceAgencyEmailsTable)
+      .where(
+        eq(
+          commercialRiskProfileInsuranceAgencyEmailsTable.insuranceInformationId,
+          information.id,
+        ),
+      )
+      .orderBy(asc(commercialRiskProfileInsuranceAgencyEmailsTable.createdAt)),
+    db
+      .select({
+        value: commercialRiskProfileInsuranceProducerPhonesTable.phoneNumber,
+      })
+      .from(commercialRiskProfileInsuranceProducerPhonesTable)
+      .where(
+        eq(
+          commercialRiskProfileInsuranceProducerPhonesTable.insuranceInformationId,
+          information.id,
+        ),
+      )
+      .orderBy(
+        asc(commercialRiskProfileInsuranceProducerPhonesTable.createdAt),
+      ),
+    db
+      .select({
+        value: commercialRiskProfileInsuranceProducerEmailsTable.emailAddress,
+      })
+      .from(commercialRiskProfileInsuranceProducerEmailsTable)
+      .where(
+        eq(
+          commercialRiskProfileInsuranceProducerEmailsTable.insuranceInformationId,
+          information.id,
+        ),
+      )
+      .orderBy(
+        asc(commercialRiskProfileInsuranceProducerEmailsTable.createdAt),
+      ),
+  ]);
+
+  return {
+    ...information,
+    namedInsureds: namedInsureds.map(({ value }) => value),
+    agencyPhoneNumbers: agencyPhoneNumbers.map(({ value }) => value),
+    agencyEmailAddresses: agencyEmailAddresses.map(({ value }) => value),
+    producerPhoneNumbers: producerPhoneNumbers.map(({ value }) => value),
+    producerEmailAddresses: producerEmailAddresses.map(({ value }) => value),
+  };
 }
 
 function normalizeDate(
@@ -286,6 +406,7 @@ async function findProfile(id: string) {
       asc(coiRecordsTable.insuredName),
     );
 
+  const insuranceInformation = await findInsuranceInformation(id);
   const { company: _company, ...profileFields } = profile;
   return {
     ...profileFields,
@@ -296,6 +417,7 @@ async function findProfile(id: string) {
     },
     returnedBusinessRecords,
     coiRecords,
+    insuranceInformation,
     returnedBusinessRecordCount: returnedBusinessRecords.length,
     coiRecordCount: coiRecords.length,
   };
@@ -476,6 +598,176 @@ router.patch("/commercial-risk-profiles/:id", async (req, res): Promise<void> =>
   if (!profile) return;
   res.json(UpdateCommercialRiskProfileResponse.parse(profile));
 });
+
+router.put(
+  "/commercial-risk-profiles/:id/insurance-information",
+  async (req, res): Promise<void> => {
+    const params = GetCommercialRiskProfileParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpsertCommercialRiskProfileInsuranceInformationBody.safeParse(
+      req.body,
+    );
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const [profile] = await db
+      .select({ id: commercialRiskProfilesTable.id })
+      .from(commercialRiskProfilesTable)
+      .where(eq(commercialRiskProfilesTable.id, params.data.id));
+    if (!profile) {
+      res.status(404).json({ error: "Commercial risk profile not found" });
+      return;
+    }
+
+    const namedInsureds = normalizeList(parsed.data.namedInsureds);
+    const agencyPhoneNumbers = normalizeList(parsed.data.agencyPhoneNumbers);
+    const agencyEmailAddresses = normalizeList(parsed.data.agencyEmailAddresses);
+    const producerPhoneNumbers = normalizeList(parsed.data.producerPhoneNumbers);
+    const producerEmailAddresses = normalizeList(
+      parsed.data.producerEmailAddresses,
+    );
+
+    await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: commercialRiskProfileInsuranceInformationTable.id })
+        .from(commercialRiskProfileInsuranceInformationTable)
+        .where(
+          eq(
+            commercialRiskProfileInsuranceInformationTable.profileId,
+            profile.id,
+          ),
+        );
+
+      const id = existing?.id ?? `CRI-${randomUUID().toUpperCase()}`;
+      if (existing) {
+        await tx
+          .update(commercialRiskProfileInsuranceInformationTable)
+          .set({
+            incumbentAgency: normalizeOptional(parsed.data.incumbentAgency),
+            incumbentAgencyAddress: normalizeOptional(
+              parsed.data.incumbentAgencyAddress,
+            ),
+            incumbentProducer: normalizeOptional(parsed.data.incumbentProducer),
+          })
+          .where(
+            eq(commercialRiskProfileInsuranceInformationTable.id, existing.id),
+          );
+      } else {
+        await tx.insert(commercialRiskProfileInsuranceInformationTable).values({
+          id,
+          profileId: profile.id,
+          incumbentAgency: normalizeOptional(parsed.data.incumbentAgency),
+          incumbentAgencyAddress: normalizeOptional(
+            parsed.data.incumbentAgencyAddress,
+          ),
+          incumbentProducer: normalizeOptional(parsed.data.incumbentProducer),
+        });
+      }
+
+      await tx
+        .delete(commercialRiskProfileInsuranceNamedInsuredsTable)
+        .where(
+          eq(
+            commercialRiskProfileInsuranceNamedInsuredsTable.insuranceInformationId,
+            id,
+          ),
+        );
+      await tx
+        .delete(commercialRiskProfileInsuranceAgencyPhonesTable)
+        .where(
+          eq(
+            commercialRiskProfileInsuranceAgencyPhonesTable.insuranceInformationId,
+            id,
+          ),
+        );
+      await tx
+        .delete(commercialRiskProfileInsuranceAgencyEmailsTable)
+        .where(
+          eq(
+            commercialRiskProfileInsuranceAgencyEmailsTable.insuranceInformationId,
+            id,
+          ),
+        );
+      await tx
+        .delete(commercialRiskProfileInsuranceProducerPhonesTable)
+        .where(
+          eq(
+            commercialRiskProfileInsuranceProducerPhonesTable.insuranceInformationId,
+            id,
+          ),
+        );
+      await tx
+        .delete(commercialRiskProfileInsuranceProducerEmailsTable)
+        .where(
+          eq(
+            commercialRiskProfileInsuranceProducerEmailsTable.insuranceInformationId,
+            id,
+          ),
+        );
+
+      if (namedInsureds.length > 0) {
+        await tx.insert(commercialRiskProfileInsuranceNamedInsuredsTable).values(
+          namedInsureds.map((namedInsuredAsShown) => ({
+            id: `CRI-${randomUUID().toUpperCase()}`,
+            insuranceInformationId: id,
+            namedInsuredAsShown,
+          })),
+        );
+      }
+      if (agencyPhoneNumbers.length > 0) {
+        await tx.insert(commercialRiskProfileInsuranceAgencyPhonesTable).values(
+          agencyPhoneNumbers.map((phoneNumber) => ({
+            id: `CRI-${randomUUID().toUpperCase()}`,
+            insuranceInformationId: id,
+            phoneNumber,
+          })),
+        );
+      }
+      if (agencyEmailAddresses.length > 0) {
+        await tx.insert(commercialRiskProfileInsuranceAgencyEmailsTable).values(
+          agencyEmailAddresses.map((emailAddress) => ({
+            id: `CRI-${randomUUID().toUpperCase()}`,
+            insuranceInformationId: id,
+            emailAddress,
+          })),
+        );
+      }
+      if (producerPhoneNumbers.length > 0) {
+        await tx
+          .insert(commercialRiskProfileInsuranceProducerPhonesTable)
+          .values(
+            producerPhoneNumbers.map((phoneNumber) => ({
+              id: `CRI-${randomUUID().toUpperCase()}`,
+              insuranceInformationId: id,
+              phoneNumber,
+            })),
+          );
+      }
+      if (producerEmailAddresses.length > 0) {
+        await tx
+          .insert(commercialRiskProfileInsuranceProducerEmailsTable)
+          .values(
+            producerEmailAddresses.map((emailAddress) => ({
+              id: `CRI-${randomUUID().toUpperCase()}`,
+              insuranceInformationId: id,
+              emailAddress,
+            })),
+          );
+      }
+
+      return id;
+    });
+
+    const updated = await findProfileOrRespond(profile.id, res);
+    if (!updated) return;
+    res.json(UpsertCommercialRiskProfileInsuranceInformationResponse.parse(updated));
+  },
+);
 
 router.post(
   "/commercial-risk-profiles/:id/returned-business-records",

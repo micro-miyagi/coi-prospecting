@@ -8,3 +8,4 @@ export * from "./companies";
 export * from "./returned-business-records";
 export * from "./coi-records";
 export * from "./commercial-risk-profiles";
+export * from "./commercial-risk-profile-insurance";

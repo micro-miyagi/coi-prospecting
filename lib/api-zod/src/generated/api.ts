@@ -1519,6 +1519,13 @@ export const CreateCommercialRiskProfileBody = zod.object({
   "internalNotes": zod.string().nullish()
 })
 
+
+
+
+
+
+
+
 export const CreateCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
   "companyId": zod.string(),
@@ -1622,7 +1629,21 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}))
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
 
 
@@ -1632,6 +1653,13 @@ export const CreateCommercialRiskProfileResponse = zod.object({
 export const GetCommercialRiskProfileParams = zod.object({
   "id": zod.coerce.string().describe('Permanent commercial risk profile ID')
 })
+
+
+
+
+
+
+
 
 export const GetCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
@@ -1736,7 +1764,21 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}))
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
 
 
@@ -1753,6 +1795,13 @@ export const UpdateCommercialRiskProfileBody = zod.object({
   "lastVerifiedDate": zod.coerce.date().nullish(),
   "internalNotes": zod.string().nullish()
 })
+
+
+
+
+
+
+
 
 export const UpdateCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
@@ -1857,7 +1906,175 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
+
+
+/**
+ * Creates or updates the single group-level insurance information record for a commercial risk profile.
+ * @summary Save group-level insurance information
+ */
+export const UpsertCommercialRiskProfileInsuranceInformationParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent commercial risk profile ID')
+})
+
+
+
+
+
+
+
+
+export const UpsertCommercialRiskProfileInsuranceInformationBody = zod.object({
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullish(),
+  "incumbentAgencyAddress": zod.string().nullish(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullish(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1))
+})
+
+
+
+
+
+
+
+
+export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.object({
+  "id": zod.string().describe('Permanent commercial risk profile ID'),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "profileVersion": zod.number(),
+  "schemaVersion": zod.string(),
+  "profileStatus": zod.enum(['Draft', 'Current', 'Stale', 'Archived']),
+  "lastVerifiedDate": zod.coerce.date().nullable(),
+  "internalNotes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "coiRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "company": zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+})),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
 
 
@@ -1875,6 +2092,13 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordParams = zod.object(
 export const LinkCommercialRiskProfileReturnedBusinessRecordBody = zod.object({
   "returnedBusinessRecordId": zod.string().min(1)
 })
+
+
+
+
+
+
+
 
 export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
@@ -1979,7 +2203,21 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}))
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
 
 
@@ -1991,6 +2229,13 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordParams = zod.objec
   "id": zod.coerce.string().describe('Permanent commercial risk profile ID'),
   "returnedBusinessRecordId": zod.coerce.string().describe('Permanent returned business record ID')
 })
+
+
+
+
+
+
+
 
 export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
@@ -2095,7 +2340,21 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}))
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
 
 
@@ -2113,6 +2372,13 @@ export const LinkCommercialRiskProfileCoiRecordParams = zod.object({
 export const LinkCommercialRiskProfileCoiRecordBody = zod.object({
   "coiRecordId": zod.string().min(1)
 })
+
+
+
+
+
+
+
 
 export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
@@ -2217,7 +2483,21 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}))
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
 
 
@@ -2229,6 +2509,13 @@ export const UnlinkCommercialRiskProfileCoiRecordParams = zod.object({
   "id": zod.coerce.string().describe('Permanent commercial risk profile ID'),
   "coiRecordId": zod.coerce.string().describe('Permanent COI record ID')
 })
+
+
+
+
+
+
+
 
 export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
@@ -2333,7 +2620,21 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}))
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
 }))
 
 

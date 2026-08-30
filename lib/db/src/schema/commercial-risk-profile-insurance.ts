@@ -1,0 +1,152 @@
+import { createInsertSchema } from "drizzle-zod";
+import {
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { z } from "zod/v4";
+import { commercialRiskProfilesTable } from "./commercial-risk-profiles";
+
+export const commercialRiskProfileInsuranceInformationTable = pgTable(
+  "commercial_risk_profile_insurance_information",
+  {
+    id: text("id").primaryKey(),
+    profileId: text("profile_id")
+      .notNull()
+      .references(() => commercialRiskProfilesTable.id, { onDelete: "cascade" }),
+    incumbentAgency: text("incumbent_agency"),
+    incumbentAgencyAddress: text("incumbent_agency_address"),
+    incumbentProducer: text("incumbent_producer"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    profileUniqueIndex: uniqueIndex(
+      "commercial_risk_profile_insurance_profile_unique_idx",
+    ).on(table.profileId),
+  }),
+);
+
+export const commercialRiskProfileInsuranceNamedInsuredsTable = pgTable(
+  "commercial_risk_profile_insurance_named_insureds",
+  {
+    id: text("id").primaryKey(),
+    insuranceInformationId: text("insurance_information_id")
+      .notNull()
+      .references(() => commercialRiskProfileInsuranceInformationTable.id, {
+        onDelete: "cascade",
+      }),
+    namedInsuredAsShown: text("named_insured_as_shown").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    informationIndex: index(
+      "commercial_risk_profile_insurance_named_insureds_information_idx",
+    ).on(table.insuranceInformationId, table.createdAt),
+  }),
+);
+
+export const commercialRiskProfileInsuranceAgencyPhonesTable = pgTable(
+  "commercial_risk_profile_insurance_agency_phones",
+  {
+    id: text("id").primaryKey(),
+    insuranceInformationId: text("insurance_information_id")
+      .notNull()
+      .references(() => commercialRiskProfileInsuranceInformationTable.id, {
+        onDelete: "cascade",
+      }),
+    phoneNumber: text("phone_number").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    informationIndex: index(
+      "commercial_risk_profile_insurance_agency_phones_information_idx",
+    ).on(table.insuranceInformationId, table.createdAt),
+  }),
+);
+
+export const commercialRiskProfileInsuranceAgencyEmailsTable = pgTable(
+  "commercial_risk_profile_insurance_agency_emails",
+  {
+    id: text("id").primaryKey(),
+    insuranceInformationId: text("insurance_information_id")
+      .notNull()
+      .references(() => commercialRiskProfileInsuranceInformationTable.id, {
+        onDelete: "cascade",
+      }),
+    emailAddress: text("email_address").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    informationIndex: index(
+      "commercial_risk_profile_insurance_agency_emails_information_idx",
+    ).on(table.insuranceInformationId, table.createdAt),
+  }),
+);
+
+export const commercialRiskProfileInsuranceProducerPhonesTable = pgTable(
+  "commercial_risk_profile_insurance_producer_phones",
+  {
+    id: text("id").primaryKey(),
+    insuranceInformationId: text("insurance_information_id")
+      .notNull()
+      .references(() => commercialRiskProfileInsuranceInformationTable.id, {
+        onDelete: "cascade",
+      }),
+    phoneNumber: text("phone_number").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    informationIndex: index(
+      "commercial_risk_profile_insurance_producer_phones_information_idx",
+    ).on(table.insuranceInformationId, table.createdAt),
+  }),
+);
+
+export const commercialRiskProfileInsuranceProducerEmailsTable = pgTable(
+  "commercial_risk_profile_insurance_producer_emails",
+  {
+    id: text("id").primaryKey(),
+    insuranceInformationId: text("insurance_information_id")
+      .notNull()
+      .references(() => commercialRiskProfileInsuranceInformationTable.id, {
+        onDelete: "cascade",
+      }),
+    emailAddress: text("email_address").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    informationIndex: index(
+      "commercial_risk_profile_insurance_producer_emails_information_idx",
+    ).on(table.insuranceInformationId, table.createdAt),
+  }),
+);
+
+export const insertCommercialRiskProfileInsuranceInformationSchema =
+  createInsertSchema(commercialRiskProfileInsuranceInformationTable).omit({
+    createdAt: true,
+    updatedAt: true,
+  });
+
+export type InsertCommercialRiskProfileInsuranceInformation = z.infer<
+  typeof insertCommercialRiskProfileInsuranceInformationSchema
+>;
+export type CommercialRiskProfileInsuranceInformation =
+  typeof commercialRiskProfileInsuranceInformationTable.$inferSelect;
