@@ -24,6 +24,8 @@ tags:
     description: Evidence records connecting returned businesses to certificates of insurance
   - name: companies
     description: Normalized business identities connected manually to returned source evidence
+  - name: commercial-risk-profiles
+    description: Internal commercial risk profiles and their source evidence links
 paths:
   /healthz:
     get:
@@ -824,6 +826,264 @@ paths:
                 $ref: "#/components/schemas/Company"
         "404":
           description: Company, returned business record, or connection not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles:
+    get:
+      operationId: listCommercialRiskProfiles
+      tags: [commercial-risk-profiles]
+      summary: List commercial risk profiles
+      description: Returns internal commercial risk profiles ordered by most recently updated.
+      responses:
+        "200":
+          description: Commercial risk profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CommercialRiskProfileSummary"
+    post:
+      operationId: createCommercialRiskProfile
+      tags: [commercial-risk-profiles]
+      summary: Create a commercial risk profile
+      description: Creates one internal profile for an existing normalized company.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfileInput"
+      responses:
+        "201":
+          description: Created commercial risk profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid commercial risk profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Company already has a commercial risk profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+    get:
+      operationId: getCommercialRiskProfile
+      tags: [commercial-risk-profiles]
+      summary: Get a commercial risk profile
+      responses:
+        "200":
+          description: Commercial risk profile with live company and source information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "404":
+          description: Commercial risk profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateCommercialRiskProfile
+      tags: [commercial-risk-profiles]
+      summary: Update a commercial risk profile
+      description: Updates profile information without changing its permanent ID or company.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfileUpdate"
+      responses:
+        "200":
+          description: Updated commercial risk profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid commercial risk profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Commercial risk profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/returned-business-records:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+    post:
+      operationId: linkCommercialRiskProfileReturnedBusinessRecord
+      tags: [commercial-risk-profiles]
+      summary: Link a returned business record to a profile
+      description: Adds a same-company source relationship without changing the returned business record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileReturnedBusinessRecordConnectionInput"
+      responses:
+        "200":
+          description: Profile with the linked source evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid source relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile or returned business record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Source record belongs to a different company or is already linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/returned-business-records/{returnedBusinessRecordId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+      - name: returnedBusinessRecordId
+        in: path
+        required: true
+        description: Permanent returned business record ID
+        schema:
+          type: string
+    delete:
+      operationId: unlinkCommercialRiskProfileReturnedBusinessRecord
+      tags: [commercial-risk-profiles]
+      summary: Unlink a returned business record from a profile
+      description: Removes only the profile relationship and preserves the original source evidence.
+      responses:
+        "200":
+          description: Profile without the unlinked source evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "404":
+          description: Profile, returned business record, or link not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/coi-records:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+    post:
+      operationId: linkCommercialRiskProfileCoiRecord
+      tags: [commercial-risk-profiles]
+      summary: Link a COI record to a profile
+      description: Adds a same-company source relationship without changing the COI record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileCoiRecordConnectionInput"
+      responses:
+        "200":
+          description: Profile with the linked source evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid source relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile or COI record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Source record belongs to a different company or is already linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/coi-records/{coiRecordId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+      - name: coiRecordId
+        in: path
+        required: true
+        description: Permanent COI record ID
+        schema:
+          type: string
+    delete:
+      operationId: unlinkCommercialRiskProfileCoiRecord
+      tags: [commercial-risk-profiles]
+      summary: Unlink a COI record from a profile
+      description: Removes only the profile relationship and preserves the original source evidence.
+      responses:
+        "200":
+          description: Profile without the unlinked source evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "404":
+          description: Profile, COI record, or link not found
           content:
             application/json:
               schema:
@@ -1961,6 +2221,113 @@ components:
           minLength: 1
       required:
         - returnedBusinessRecordId
+    CommercialRiskProfileSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent commercial risk profile ID
+        companyId:
+          type: string
+        companyName:
+          type: string
+        profileVersion:
+          type: number
+        schemaVersion:
+          type: string
+        profileStatus:
+          type: string
+          enum: [Draft, Current, Stale, Archived]
+        lastVerifiedDate:
+          type: ["string", "null"]
+          format: date
+        internalNotes:
+          type: ["string", "null"]
+        returnedBusinessRecordCount:
+          type: number
+        coiRecordCount:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - companyId
+        - companyName
+        - profileVersion
+        - schemaVersion
+        - profileStatus
+        - lastVerifiedDate
+        - internalNotes
+        - returnedBusinessRecordCount
+        - coiRecordCount
+        - createdAt
+        - updatedAt
+    CommercialRiskProfile:
+      allOf:
+        - $ref: "#/components/schemas/CommercialRiskProfileSummary"
+        - type: object
+          properties:
+            company:
+              $ref: "#/components/schemas/CompanySummary"
+            returnedBusinessRecords:
+              type: array
+              items:
+                $ref: "#/components/schemas/CompanyReturnedBusinessRecord"
+            coiRecords:
+              type: array
+              items:
+                $ref: "#/components/schemas/CoiRecord"
+          required:
+            - company
+            - returnedBusinessRecords
+            - coiRecords
+    CommercialRiskProfileInput:
+      type: object
+      properties:
+        companyId:
+          type: string
+          minLength: 1
+        profileStatus:
+          type: string
+          enum: [Draft, Current, Stale, Archived]
+        lastVerifiedDate:
+          type: ["string", "null"]
+          format: date
+        internalNotes:
+          type: ["string", "null"]
+      required:
+        - companyId
+    CommercialRiskProfileUpdate:
+      type: object
+      properties:
+        profileStatus:
+          type: string
+          enum: [Draft, Current, Stale, Archived]
+        lastVerifiedDate:
+          type: ["string", "null"]
+          format: date
+        internalNotes:
+          type: ["string", "null"]
+    ProfileReturnedBusinessRecordConnectionInput:
+      type: object
+      properties:
+        returnedBusinessRecordId:
+          type: string
+          minLength: 1
+      required:
+        - returnedBusinessRecordId
+    ProfileCoiRecordConnectionInput:
+      type: object
+      properties:
+        coiRecordId:
+          type: string
+          minLength: 1
+      required:
+        - coiRecordId
     CoiRecordReturnedBusinessReference:
       type: object
       properties:

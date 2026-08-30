@@ -1,0 +1,688 @@
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { Router, type IRouter, type Response } from "express";
+import { randomUUID } from "node:crypto";
+import {
+  CreateCommercialRiskProfileBody,
+  CreateCommercialRiskProfileResponse,
+  GetCommercialRiskProfileParams,
+  GetCommercialRiskProfileResponse,
+  LinkCommercialRiskProfileCoiRecordBody,
+  LinkCommercialRiskProfileCoiRecordParams,
+  LinkCommercialRiskProfileCoiRecordResponse,
+  LinkCommercialRiskProfileReturnedBusinessRecordBody,
+  LinkCommercialRiskProfileReturnedBusinessRecordParams,
+  LinkCommercialRiskProfileReturnedBusinessRecordResponse,
+  ListCommercialRiskProfilesResponse,
+  UnlinkCommercialRiskProfileCoiRecordParams,
+  UnlinkCommercialRiskProfileCoiRecordResponse,
+  UnlinkCommercialRiskProfileReturnedBusinessRecordParams,
+  UnlinkCommercialRiskProfileReturnedBusinessRecordResponse,
+  UpdateCommercialRiskProfileBody,
+  UpdateCommercialRiskProfileParams,
+  UpdateCommercialRiskProfileResponse,
+} from "@workspace/api-zod";
+import {
+  coiRecordsTable,
+  commercialRiskProfileCoiRecordsTable,
+  commercialRiskProfileReturnedBusinessRecordsTable,
+  commercialRiskProfilesTable,
+  companiesTable,
+  db,
+  deliveriesTable,
+  deliverySourceFilesTable,
+  publicEntitiesTable,
+  recordsRequestsTable,
+  returnedBusinessRecordsTable,
+} from "@workspace/db";
+
+const router: IRouter = Router();
+
+const companySelection = {
+  id: companiesTable.id,
+  legalName: companiesTable.legalName,
+  dbaName: companiesTable.dbaName,
+  streetAddress: companiesTable.streetAddress,
+  city: companiesTable.city,
+  state: companiesTable.state,
+  zipCode: companiesTable.zipCode,
+  phone: companiesTable.phone,
+  email: companiesTable.email,
+  website: companiesTable.website,
+  contactName: companiesTable.contactName,
+  naicsCode: companiesTable.naicsCode,
+  naicsDescription: companiesTable.naicsDescription,
+  notes: companiesTable.notes,
+  createdAt: companiesTable.createdAt,
+  updatedAt: companiesTable.updatedAt,
+};
+
+const returnedBusinessRecordSelection = {
+  id: returnedBusinessRecordsTable.id,
+  companyId: returnedBusinessRecordsTable.companyId,
+  businessName: returnedBusinessRecordsTable.businessName,
+  publicEntityId: returnedBusinessRecordsTable.publicEntityId,
+  publicEntity: {
+    id: publicEntitiesTable.id,
+    officialName: publicEntitiesTable.officialName,
+    city: publicEntitiesTable.city,
+    state: publicEntitiesTable.state,
+  },
+  recordsRequestId: returnedBusinessRecordsTable.recordsRequestId,
+  recordsRequest: {
+    id: recordsRequestsTable.id,
+    shortTitle: recordsRequestsTable.shortTitle,
+    state: recordsRequestsTable.state,
+  },
+  deliveryId: returnedBusinessRecordsTable.deliveryId,
+  delivery: {
+    id: deliveriesTable.id,
+    recordsRequestId: deliveriesTable.recordsRequestId,
+    dateReceived: deliveriesTable.dateReceived,
+    deliveryType: deliveriesTable.deliveryType,
+    deliveryMethod: deliveriesTable.deliveryMethod,
+    shortSummary: deliveriesTable.shortSummary,
+  },
+  sourceFileId: returnedBusinessRecordsTable.sourceFileId,
+  sourceFile: {
+    id: deliverySourceFilesTable.id,
+    deliveryId: deliverySourceFilesTable.deliveryId,
+    originalFilename: deliverySourceFilesTable.originalFilename,
+    contentType: deliverySourceFilesTable.contentType,
+    sizeBytes: deliverySourceFilesTable.sizeBytes,
+    sha256: deliverySourceFilesTable.sha256,
+    createdAt: deliverySourceFilesTable.createdAt,
+  },
+};
+
+const coiRecordSelection = {
+  id: coiRecordsTable.id,
+  returnedBusinessRecordId: coiRecordsTable.returnedBusinessRecordId,
+  returnedBusinessRecord: {
+    id: returnedBusinessRecordsTable.id,
+    businessName: returnedBusinessRecordsTable.businessName,
+    publicEntityId: returnedBusinessRecordsTable.publicEntityId,
+    recordsRequestId: returnedBusinessRecordsTable.recordsRequestId,
+  },
+  sourceFileId: coiRecordsTable.sourceFileId,
+  sourceFile: {
+    id: deliverySourceFilesTable.id,
+    deliveryId: deliverySourceFilesTable.deliveryId,
+    originalFilename: deliverySourceFilesTable.originalFilename,
+    contentType: deliverySourceFilesTable.contentType,
+    sizeBytes: deliverySourceFilesTable.sizeBytes,
+    sha256: deliverySourceFilesTable.sha256,
+    createdAt: deliverySourceFilesTable.createdAt,
+  },
+  insuredName: coiRecordsTable.insuredName,
+  certificateHolder: coiRecordsTable.certificateHolder,
+  certificateIssueDate: coiRecordsTable.certificateIssueDate,
+  sourceLocation: coiRecordsTable.sourceLocation,
+  notes: coiRecordsTable.notes,
+  createdAt: coiRecordsTable.createdAt,
+  updatedAt: coiRecordsTable.updatedAt,
+};
+
+function permanentId(): string {
+  return `CRP-${randomUUID().toUpperCase()}`;
+}
+
+function normalizeOptional(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+function normalizeDate(
+  value: Date | string | null | undefined,
+): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return value.slice(0, 10);
+}
+
+function normalizeJoinedRecord<
+  T extends { delivery?: unknown; sourceFile?: unknown },
+>(record: T) {
+  const delivery =
+    record.delivery &&
+    typeof record.delivery === "object" &&
+    "id" in record.delivery &&
+    record.delivery.id
+      ? record.delivery
+      : null;
+  const sourceFile =
+    record.sourceFile &&
+    typeof record.sourceFile === "object" &&
+    "id" in record.sourceFile &&
+    record.sourceFile.id
+      ? record.sourceFile
+      : null;
+  return { ...record, delivery, sourceFile };
+}
+
+async function findProfile(id: string) {
+  const [profile] = await db
+    .select({
+      id: commercialRiskProfilesTable.id,
+      companyId: commercialRiskProfilesTable.companyId,
+      profileVersion: commercialRiskProfilesTable.profileVersion,
+      schemaVersion: commercialRiskProfilesTable.schemaVersion,
+      profileStatus: commercialRiskProfilesTable.profileStatus,
+      lastVerifiedDate: commercialRiskProfilesTable.lastVerifiedDate,
+      internalNotes: commercialRiskProfilesTable.internalNotes,
+      createdAt: commercialRiskProfilesTable.createdAt,
+      updatedAt: commercialRiskProfilesTable.updatedAt,
+      company: companySelection,
+    })
+    .from(commercialRiskProfilesTable)
+    .innerJoin(
+      companiesTable,
+      eq(commercialRiskProfilesTable.companyId, companiesTable.id),
+    )
+    .where(eq(commercialRiskProfilesTable.id, id));
+
+  if (!profile) return undefined;
+
+  const companyRecords = await db
+    .select({ id: returnedBusinessRecordsTable.id })
+    .from(returnedBusinessRecordsTable)
+    .where(eq(returnedBusinessRecordsTable.companyId, profile.companyId));
+
+  const records = await db
+    .select(returnedBusinessRecordSelection)
+    .from(commercialRiskProfileReturnedBusinessRecordsTable)
+    .innerJoin(
+      returnedBusinessRecordsTable,
+      eq(
+        commercialRiskProfileReturnedBusinessRecordsTable.returnedBusinessRecordId,
+        returnedBusinessRecordsTable.id,
+      ),
+    )
+    .innerJoin(
+      publicEntitiesTable,
+      eq(returnedBusinessRecordsTable.publicEntityId, publicEntitiesTable.id),
+    )
+    .innerJoin(
+      recordsRequestsTable,
+      eq(returnedBusinessRecordsTable.recordsRequestId, recordsRequestsTable.id),
+    )
+    .leftJoin(
+      deliveriesTable,
+      eq(returnedBusinessRecordsTable.deliveryId, deliveriesTable.id),
+    )
+    .leftJoin(
+      deliverySourceFilesTable,
+      eq(returnedBusinessRecordsTable.sourceFileId, deliverySourceFilesTable.id),
+    )
+    .where(
+      eq(
+        commercialRiskProfileReturnedBusinessRecordsTable.profileId,
+        id,
+      ),
+    )
+    .orderBy(
+      asc(commercialRiskProfileReturnedBusinessRecordsTable.createdAt),
+      asc(returnedBusinessRecordsTable.businessName),
+    );
+
+  const recordIds = records.map((record) => record.id);
+  const supportingCoiRecords =
+    recordIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: coiRecordsTable.id,
+            returnedBusinessRecordId: coiRecordsTable.returnedBusinessRecordId,
+            insuredName: coiRecordsTable.insuredName,
+            sourceFileId: coiRecordsTable.sourceFileId,
+            certificateIssueDate: coiRecordsTable.certificateIssueDate,
+            sourceLocation: coiRecordsTable.sourceLocation,
+          })
+          .from(coiRecordsTable)
+          .where(inArray(coiRecordsTable.returnedBusinessRecordId, recordIds))
+          .orderBy(asc(coiRecordsTable.createdAt));
+
+  const coiByRecord = new Map<string, typeof supportingCoiRecords>();
+  for (const coiRecord of supportingCoiRecords) {
+    const current =
+      coiByRecord.get(coiRecord.returnedBusinessRecordId) ?? [];
+    current.push(coiRecord);
+    coiByRecord.set(coiRecord.returnedBusinessRecordId, current);
+  }
+
+  const returnedBusinessRecords = records.map((record) => ({
+    ...normalizeJoinedRecord(record),
+    companyId: record.companyId ?? profile.companyId,
+    coiRecords: (coiByRecord.get(record.id) ?? []).map(
+      ({ returnedBusinessRecordId: _returnedBusinessRecordId, ...coiRecord }) =>
+        coiRecord,
+    ),
+  }));
+
+  const coiRecords = await db
+    .select(coiRecordSelection)
+    .from(commercialRiskProfileCoiRecordsTable)
+    .innerJoin(
+      coiRecordsTable,
+      eq(
+        commercialRiskProfileCoiRecordsTable.coiRecordId,
+        coiRecordsTable.id,
+      ),
+    )
+    .innerJoin(
+      returnedBusinessRecordsTable,
+      eq(
+        coiRecordsTable.returnedBusinessRecordId,
+        returnedBusinessRecordsTable.id,
+      ),
+    )
+    .innerJoin(
+      deliverySourceFilesTable,
+      eq(coiRecordsTable.sourceFileId, deliverySourceFilesTable.id),
+    )
+    .where(eq(commercialRiskProfileCoiRecordsTable.profileId, id))
+    .orderBy(
+      asc(commercialRiskProfileCoiRecordsTable.createdAt),
+      asc(coiRecordsTable.insuredName),
+    );
+
+  const { company: _company, ...profileFields } = profile;
+  return {
+    ...profileFields,
+    companyName: profile.company.legalName,
+    company: {
+      ...profile.company,
+      returnedBusinessRecordCount: companyRecords.length,
+    },
+    returnedBusinessRecords,
+    coiRecords,
+    returnedBusinessRecordCount: returnedBusinessRecords.length,
+    coiRecordCount: coiRecords.length,
+  };
+}
+
+async function findProfileOrRespond(id: string, res: Response) {
+  const profile = await findProfile(id);
+  if (!profile) {
+    res.status(404).json({ error: "Commercial risk profile not found" });
+    return undefined;
+  }
+  return profile;
+}
+
+async function findCompany(id: string) {
+  const [company] = await db
+    .select(companySelection)
+    .from(companiesTable)
+    .where(eq(companiesTable.id, id));
+  return company;
+}
+
+router.get("/commercial-risk-profiles", async (_req, res): Promise<void> => {
+  const [profiles, returnedLinks, coiLinks] = await Promise.all([
+    db
+      .select({
+        id: commercialRiskProfilesTable.id,
+        companyId: commercialRiskProfilesTable.companyId,
+        companyName: companiesTable.legalName,
+        profileVersion: commercialRiskProfilesTable.profileVersion,
+        schemaVersion: commercialRiskProfilesTable.schemaVersion,
+        profileStatus: commercialRiskProfilesTable.profileStatus,
+        lastVerifiedDate: commercialRiskProfilesTable.lastVerifiedDate,
+        internalNotes: commercialRiskProfilesTable.internalNotes,
+        createdAt: commercialRiskProfilesTable.createdAt,
+        updatedAt: commercialRiskProfilesTable.updatedAt,
+      })
+      .from(commercialRiskProfilesTable)
+      .innerJoin(
+        companiesTable,
+        eq(commercialRiskProfilesTable.companyId, companiesTable.id),
+      )
+      .orderBy(
+        desc(commercialRiskProfilesTable.updatedAt),
+        asc(companiesTable.legalName),
+      ),
+    db
+      .select({
+        profileId:
+          commercialRiskProfileReturnedBusinessRecordsTable.profileId,
+      })
+      .from(commercialRiskProfileReturnedBusinessRecordsTable),
+    db
+      .select({ profileId: commercialRiskProfileCoiRecordsTable.profileId })
+      .from(commercialRiskProfileCoiRecordsTable),
+  ]);
+
+  const returnedCounts = new Map<string, number>();
+  for (const link of returnedLinks) {
+    returnedCounts.set(
+      link.profileId,
+      (returnedCounts.get(link.profileId) ?? 0) + 1,
+    );
+  }
+  const coiCounts = new Map<string, number>();
+  for (const link of coiLinks) {
+    coiCounts.set(link.profileId, (coiCounts.get(link.profileId) ?? 0) + 1);
+  }
+
+  res.json(
+    ListCommercialRiskProfilesResponse.parse(
+      profiles.map((profile) => ({
+        ...profile,
+        returnedBusinessRecordCount: returnedCounts.get(profile.id) ?? 0,
+        coiRecordCount: coiCounts.get(profile.id) ?? 0,
+      })),
+    ),
+  );
+});
+
+router.post("/commercial-risk-profiles", async (req, res): Promise<void> => {
+  const parsed = CreateCommercialRiskProfileBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const company = await findCompany(parsed.data.companyId);
+  if (!company) {
+    res.status(404).json({ error: "Company not found" });
+    return;
+  }
+
+  const [existingProfile] = await db
+    .select({ id: commercialRiskProfilesTable.id })
+    .from(commercialRiskProfilesTable)
+    .where(eq(commercialRiskProfilesTable.companyId, company.id));
+  if (existingProfile) {
+    res.status(409).json({ error: "Company already has a commercial risk profile" });
+    return;
+  }
+
+  const [created] = await db
+    .insert(commercialRiskProfilesTable)
+    .values({
+      id: permanentId(),
+      companyId: company.id,
+      profileStatus: parsed.data.profileStatus ?? "Draft",
+      lastVerifiedDate: normalizeDate(parsed.data.lastVerifiedDate) ?? null,
+      internalNotes: normalizeOptional(parsed.data.internalNotes) ?? null,
+    })
+    .onConflictDoNothing({
+      target: commercialRiskProfilesTable.companyId,
+    })
+    .returning({ id: commercialRiskProfilesTable.id });
+  if (!created) {
+    res.status(409).json({ error: "Company already has a commercial risk profile" });
+    return;
+  }
+
+  const profile = await findProfileOrRespond(created.id, res);
+  if (!profile) return;
+  res.status(201).json(CreateCommercialRiskProfileResponse.parse(profile));
+});
+
+router.get("/commercial-risk-profiles/:id", async (req, res): Promise<void> => {
+  const params = GetCommercialRiskProfileParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const profile = await findProfileOrRespond(params.data.id, res);
+  if (!profile) return;
+  res.json(GetCommercialRiskProfileResponse.parse(profile));
+});
+
+router.patch("/commercial-risk-profiles/:id", async (req, res): Promise<void> => {
+  const params = UpdateCommercialRiskProfileParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const parsed = UpdateCommercialRiskProfileBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (Object.keys(parsed.data).length === 0) {
+    res.status(400).json({ error: "At least one field is required" });
+    return;
+  }
+
+  const [existing] = await db
+    .select({ id: commercialRiskProfilesTable.id })
+    .from(commercialRiskProfilesTable)
+    .where(eq(commercialRiskProfilesTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "Commercial risk profile not found" });
+    return;
+  }
+
+  await db
+    .update(commercialRiskProfilesTable)
+    .set({
+      ...(parsed.data.profileStatus === undefined
+        ? {}
+        : { profileStatus: parsed.data.profileStatus }),
+      ...(parsed.data.lastVerifiedDate === undefined
+        ? {}
+        : { lastVerifiedDate: normalizeDate(parsed.data.lastVerifiedDate) ?? null }),
+      ...(parsed.data.internalNotes === undefined
+        ? {}
+        : { internalNotes: normalizeOptional(parsed.data.internalNotes) }),
+    })
+    .where(eq(commercialRiskProfilesTable.id, params.data.id));
+
+  const profile = await findProfileOrRespond(params.data.id, res);
+  if (!profile) return;
+  res.json(UpdateCommercialRiskProfileResponse.parse(profile));
+});
+
+router.post(
+  "/commercial-risk-profiles/:id/returned-business-records",
+  async (req, res): Promise<void> => {
+    const params =
+      LinkCommercialRiskProfileReturnedBusinessRecordParams.safeParse(
+        req.params,
+      );
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed =
+      LinkCommercialRiskProfileReturnedBusinessRecordBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const [profile] = await db
+      .select({
+        id: commercialRiskProfilesTable.id,
+        companyId: commercialRiskProfilesTable.companyId,
+      })
+      .from(commercialRiskProfilesTable)
+      .where(eq(commercialRiskProfilesTable.id, params.data.id));
+    if (!profile) {
+      res.status(404).json({ error: "Commercial risk profile not found" });
+      return;
+    }
+
+    const [record] = await db
+      .select({
+        id: returnedBusinessRecordsTable.id,
+        companyId: returnedBusinessRecordsTable.companyId,
+      })
+      .from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.id, parsed.data.returnedBusinessRecordId));
+    if (!record) {
+      res.status(404).json({ error: "Returned business record not found" });
+      return;
+    }
+    if (record.companyId !== profile.companyId) {
+      res.status(409).json({
+        error: "Returned business record must belong to the profile company",
+      });
+      return;
+    }
+
+    const [created] = await db
+      .insert(commercialRiskProfileReturnedBusinessRecordsTable)
+      .values({
+        profileId: profile.id,
+        returnedBusinessRecordId: record.id,
+      })
+      .onConflictDoNothing()
+      .returning({ profileId: commercialRiskProfileReturnedBusinessRecordsTable.profileId });
+    if (!created) {
+      res.status(409).json({ error: "Returned business record is already linked to this profile" });
+      return;
+    }
+
+    const updated = await findProfileOrRespond(profile.id, res);
+    if (!updated) return;
+    res.json(LinkCommercialRiskProfileReturnedBusinessRecordResponse.parse(updated));
+  },
+);
+
+router.delete(
+  "/commercial-risk-profiles/:id/returned-business-records/:returnedBusinessRecordId",
+  async (req, res): Promise<void> => {
+    const params =
+      UnlinkCommercialRiskProfileReturnedBusinessRecordParams.safeParse(
+        req.params,
+      );
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const [deleted] = await db
+      .delete(commercialRiskProfileReturnedBusinessRecordsTable)
+      .where(
+        and(
+          eq(
+            commercialRiskProfileReturnedBusinessRecordsTable.profileId,
+            params.data.id,
+          ),
+          eq(
+            commercialRiskProfileReturnedBusinessRecordsTable.returnedBusinessRecordId,
+            params.data.returnedBusinessRecordId,
+          ),
+        ),
+      )
+      .returning({
+        profileId: commercialRiskProfileReturnedBusinessRecordsTable.profileId,
+      });
+    if (!deleted) {
+      res.status(404).json({ error: "Returned business record link not found" });
+      return;
+    }
+
+    const profile = await findProfileOrRespond(deleted.profileId, res);
+    if (!profile) return;
+    res.json(
+      UnlinkCommercialRiskProfileReturnedBusinessRecordResponse.parse(profile),
+    );
+  },
+);
+
+router.post(
+  "/commercial-risk-profiles/:id/coi-records",
+  async (req, res): Promise<void> => {
+    const params = LinkCommercialRiskProfileCoiRecordParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = LinkCommercialRiskProfileCoiRecordBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const [profile] = await db
+      .select({
+        id: commercialRiskProfilesTable.id,
+        companyId: commercialRiskProfilesTable.companyId,
+      })
+      .from(commercialRiskProfilesTable)
+      .where(eq(commercialRiskProfilesTable.id, params.data.id));
+    if (!profile) {
+      res.status(404).json({ error: "Commercial risk profile not found" });
+      return;
+    }
+
+    const [record] = await db
+      .select({
+        id: coiRecordsTable.id,
+        returnedBusinessRecordId: coiRecordsTable.returnedBusinessRecordId,
+        companyId: returnedBusinessRecordsTable.companyId,
+      })
+      .from(coiRecordsTable)
+      .innerJoin(
+        returnedBusinessRecordsTable,
+        eq(
+          coiRecordsTable.returnedBusinessRecordId,
+          returnedBusinessRecordsTable.id,
+        ),
+      )
+      .where(eq(coiRecordsTable.id, parsed.data.coiRecordId));
+    if (!record) {
+      res.status(404).json({ error: "COI record not found" });
+      return;
+    }
+    if (record.companyId !== profile.companyId) {
+      res.status(409).json({
+        error: "COI record must belong to the profile company",
+      });
+      return;
+    }
+
+    const [created] = await db
+      .insert(commercialRiskProfileCoiRecordsTable)
+      .values({ profileId: profile.id, coiRecordId: record.id })
+      .onConflictDoNothing()
+      .returning({
+        profileId: commercialRiskProfileCoiRecordsTable.profileId,
+      });
+    if (!created) {
+      res.status(409).json({ error: "COI record is already linked to this profile" });
+      return;
+    }
+
+    const updated = await findProfileOrRespond(profile.id, res);
+    if (!updated) return;
+    res.json(LinkCommercialRiskProfileCoiRecordResponse.parse(updated));
+  },
+);
+
+router.delete(
+  "/commercial-risk-profiles/:id/coi-records/:coiRecordId",
+  async (req, res): Promise<void> => {
+    const params = UnlinkCommercialRiskProfileCoiRecordParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const [deleted] = await db
+      .delete(commercialRiskProfileCoiRecordsTable)
+      .where(
+        and(
+          eq(commercialRiskProfileCoiRecordsTable.profileId, params.data.id),
+          eq(commercialRiskProfileCoiRecordsTable.coiRecordId, params.data.coiRecordId),
+        ),
+      )
+      .returning({ profileId: commercialRiskProfileCoiRecordsTable.profileId });
+    if (!deleted) {
+      res.status(404).json({ error: "COI record link not found" });
+      return;
+    }
+
+    const profile = await findProfileOrRespond(deleted.profileId, res);
+    if (!profile) return;
+    res.json(UnlinkCommercialRiskProfileCoiRecordResponse.parse(profile));
+  },
+);
+
+export default router;

@@ -638,6 +638,34 @@ export interface CompanyConnectionInput {
   returnedBusinessRecordId: string;
 }
 
+export type CommercialRiskProfileSummaryProfileStatus = typeof CommercialRiskProfileSummaryProfileStatus[keyof typeof CommercialRiskProfileSummaryProfileStatus];
+
+
+export const CommercialRiskProfileSummaryProfileStatus = {
+  Draft: 'Draft',
+  Current: 'Current',
+  Stale: 'Stale',
+  Archived: 'Archived',
+} as const;
+
+export interface CommercialRiskProfileSummary {
+  /** Permanent commercial risk profile ID */
+  id: string;
+  companyId: string;
+  companyName: string;
+  profileVersion: number;
+  schemaVersion: string;
+  profileStatus: CommercialRiskProfileSummaryProfileStatus;
+  /** @nullable */
+  lastVerifiedDate: string | null;
+  /** @nullable */
+  internalNotes: string | null;
+  returnedBusinessRecordCount: number;
+  coiRecordCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CoiRecordReturnedBusinessReference {
   id: string;
   businessName: string;
@@ -674,6 +702,60 @@ export interface CoiRecord {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type CommercialRiskProfile = CommercialRiskProfileSummary & {
+  company: CompanySummary;
+  returnedBusinessRecords: CompanyReturnedBusinessRecord[];
+  coiRecords: CoiRecord[];
+};
+
+export type CommercialRiskProfileInputProfileStatus = typeof CommercialRiskProfileInputProfileStatus[keyof typeof CommercialRiskProfileInputProfileStatus];
+
+
+export const CommercialRiskProfileInputProfileStatus = {
+  Draft: 'Draft',
+  Current: 'Current',
+  Stale: 'Stale',
+  Archived: 'Archived',
+} as const;
+
+export interface CommercialRiskProfileInput {
+  /** @minLength 1 */
+  companyId: string;
+  profileStatus?: CommercialRiskProfileInputProfileStatus;
+  /** @nullable */
+  lastVerifiedDate?: string | null;
+  /** @nullable */
+  internalNotes?: string | null;
+}
+
+export type CommercialRiskProfileUpdateProfileStatus = typeof CommercialRiskProfileUpdateProfileStatus[keyof typeof CommercialRiskProfileUpdateProfileStatus];
+
+
+export const CommercialRiskProfileUpdateProfileStatus = {
+  Draft: 'Draft',
+  Current: 'Current',
+  Stale: 'Stale',
+  Archived: 'Archived',
+} as const;
+
+export interface CommercialRiskProfileUpdate {
+  profileStatus?: CommercialRiskProfileUpdateProfileStatus;
+  /** @nullable */
+  lastVerifiedDate?: string | null;
+  /** @nullable */
+  internalNotes?: string | null;
+}
+
+export interface ProfileReturnedBusinessRecordConnectionInput {
+  /** @minLength 1 */
+  returnedBusinessRecordId: string;
+}
+
+export interface ProfileCoiRecordConnectionInput {
+  /** @minLength 1 */
+  coiRecordId: string;
 }
 
 export interface CoiRecordInput {

@@ -9,6 +9,7 @@ import gmailRepliesRouter from "./gmail-replies";
 import returnedBusinessRecordsRouter from "./returned-business-records";
 import coiRecordsRouter from "./coi-records";
 import companiesRouter from "./companies";
+import commercialRiskProfilesRouter from "./commercial-risk-profiles";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(gmailRepliesRouter);
 router.use(returnedBusinessRecordsRouter);
 router.use(coiRecordsRouter);
 router.use(companiesRouter);
+router.use(commercialRiskProfilesRouter);
 
 export default router;

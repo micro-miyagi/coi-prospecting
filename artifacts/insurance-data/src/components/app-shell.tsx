@@ -1,4 +1,4 @@
-import { Building2, BriefcaseBusiness, ChevronRight, ClipboardList, FileArchive, LockKeyhole, ShieldCheck, BadgeCheck } from 'lucide-react';
+import { Building2, BriefcaseBusiness, ChevronRight, ClipboardCheck, ClipboardList, FileArchive, ShieldCheck, BadgeCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
@@ -9,6 +9,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isReturnedBusinessRecords = location.startsWith('/returned-business-records');
   const isCoiRecords = location.startsWith('/coi-records');
   const isCompanies = location.startsWith('/companies');
+  const isRiskProfiles = location.startsWith('/commercial-risk-profiles');
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
@@ -73,11 +74,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="flex-1">COI records</span>
               {isCoiRecords && <ChevronRight size={14} className="text-sidebar-primary" />}
             </Link>
-            <div className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm text-sidebar-foreground/30" data-testid="nav-risk-profiles">
-              <ShieldCheck size={17} strokeWidth={1.8} />
+            <Link
+              href="/commercial-risk-profiles"
+              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isRiskProfiles ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
+              data-testid="nav-risk-profiles"
+            >
+              <ClipboardCheck size={17} strokeWidth={1.8} />
               <span className="flex-1">Risk profiles</span>
-              <LockKeyhole size={12} />
-            </div>
+              {isRiskProfiles && <ChevronRight size={14} className="text-sidebar-primary" />}
+            </Link>
           </nav>
         </div>
 

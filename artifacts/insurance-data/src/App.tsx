@@ -22,6 +22,9 @@ import CoiRecordDetail from '@/pages/coi-record-detail';
 import CompaniesList from '@/pages/companies-list';
 import CompanyNew from '@/pages/company-new';
 import CompanyDetail from '@/pages/company-detail';
+import CommercialRiskProfilesList from '@/pages/commercial-risk-profiles-list';
+import CommercialRiskProfileNew from '@/pages/commercial-risk-profile-new';
+import CommercialRiskProfileDetail from '@/pages/commercial-risk-profile-detail';
 import {
   Route,
   Switch,
@@ -54,6 +57,9 @@ function Router() {
           <Route path="/companies" component={CompaniesList} />
           <Route path="/companies/new" component={CompanyNew} />
           <Route path="/companies/:id" component={CompanyDetail} />
+          <Route path="/commercial-risk-profiles" component={CommercialRiskProfilesList} />
+          <Route path="/commercial-risk-profiles/new" component={CommercialRiskProfileNew} />
+          <Route path="/commercial-risk-profiles/:id" component={CommercialRiskProfileDetail} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
