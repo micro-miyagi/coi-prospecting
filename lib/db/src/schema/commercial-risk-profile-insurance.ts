@@ -1,12 +1,16 @@
 import { createInsertSchema } from "drizzle-zod";
 import {
+  date,
   index,
+  numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
+import { coiRecordsTable } from "./coi-records";
 import { commercialRiskProfilesTable } from "./commercial-risk-profiles";
 
 export const commercialRiskProfileInsuranceInformationTable = pgTable(
@@ -139,6 +143,83 @@ export const commercialRiskProfileInsuranceProducerEmailsTable = pgTable(
   }),
 );
 
+export const commercialRiskProfilePolicyRecordsTable = pgTable(
+  "commercial_risk_profile_policy_records",
+  {
+    id: text("id").primaryKey(),
+    insuranceInformationId: text("insurance_information_id")
+      .notNull()
+      .references(() => commercialRiskProfileInsuranceInformationTable.id, {
+        onDelete: "cascade",
+      }),
+    coverage: text("coverage").notNull(),
+    carrier: text("carrier").notNull(),
+    carrierIdentifier: text("carrier_identifier").notNull(),
+    policyNumber: text("policy_number").notNull(),
+    effectiveDate: date("effective_date", { mode: "string" }),
+    expirationDate: date("expiration_date", { mode: "string" }),
+    policyFormBasis: text("policy_form_basis"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    informationIndex: index(
+      "commercial_risk_profile_policy_records_information_idx",
+    ).on(table.insuranceInformationId, table.createdAt),
+  }),
+);
+
+export const commercialRiskProfilePolicyDeductiblesTable = pgTable(
+  "commercial_risk_profile_policy_deductibles",
+  {
+    id: text("id").primaryKey(),
+    policyRecordId: text("policy_record_id")
+      .notNull()
+      .references(() => commercialRiskProfilePolicyRecordsTable.id, {
+        onDelete: "cascade",
+      }),
+    amount: numeric("amount", { precision: 14, scale: 2, mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    policyIndex: index(
+      "commercial_risk_profile_policy_deductibles_policy_idx",
+    ).on(table.policyRecordId, table.createdAt),
+  }),
+);
+
+export const commercialRiskProfilePolicyCoiRecordsTable = pgTable(
+  "commercial_risk_profile_policy_coi_records",
+  {
+    policyRecordId: text("policy_record_id")
+      .notNull()
+      .references(() => commercialRiskProfilePolicyRecordsTable.id, {
+        onDelete: "cascade",
+      }),
+    coiRecordId: text("coi_record_id")
+      .notNull()
+      .references(() => coiRecordsTable.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    primaryKey: primaryKey({
+      columns: [table.policyRecordId, table.coiRecordId],
+    }),
+    coiIndex: index("commercial_risk_profile_policy_coi_records_coi_idx").on(
+      table.coiRecordId,
+    ),
+  }),
+);
+
 export const insertCommercialRiskProfileInsuranceInformationSchema =
   createInsertSchema(commercialRiskProfileInsuranceInformationTable).omit({
     createdAt: true,
@@ -150,3 +231,5 @@ export type InsertCommercialRiskProfileInsuranceInformation = z.infer<
 >;
 export type CommercialRiskProfileInsuranceInformation =
   typeof commercialRiskProfileInsuranceInformationTable.$inferSelect;
+export type CommercialRiskProfilePolicyRecord =
+  typeof commercialRiskProfilePolicyRecordsTable.$inferSelect;

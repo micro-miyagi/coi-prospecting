@@ -16,6 +16,7 @@ export type CommercialRiskProfileFormValues = {
   companyId: string;
   profileStatus: ProfileStatus;
   lastVerifiedDate: string;
+  dataAsOfDate: string;
   internalNotes: string;
 };
 
@@ -44,6 +45,7 @@ export function CommercialRiskProfileForm({
     companyId: '',
     profileStatus: 'Draft',
     lastVerifiedDate: '',
+    dataAsOfDate: '',
     internalNotes: '',
   });
 
@@ -53,6 +55,7 @@ export function CommercialRiskProfileForm({
         companyId: profile.companyId,
         profileStatus: profile.profileStatus,
         lastVerifiedDate: dateInputValue(profile.lastVerifiedDate),
+        dataAsOfDate: dateInputValue(profile.dataAsOfDate),
         internalNotes: profile.internalNotes ?? '',
       });
     }
@@ -92,8 +95,8 @@ export function CommercialRiskProfileForm({
           </div>
         )}
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <label className="space-y-2 md:col-span-2">
+        <div className="grid gap-5 md:grid-cols-3">
+          <label className="space-y-2 md:col-span-3">
             <span className="text-xs font-semibold text-foreground">Company <span className="text-destructive">*</span></span>
             {profile ? (
               <div className={`${inputClass} flex items-center border text-sm text-foreground/80`}>
@@ -131,6 +134,18 @@ export function CommercialRiskProfileForm({
           </label>
 
           <label className="space-y-2">
+            <span className="text-xs font-semibold text-foreground">Data as-of date</span>
+            <Input
+              type="date"
+              value={values.dataAsOfDate}
+              onChange={(event) => update('dataAsOfDate', event.target.value)}
+              className={inputClass}
+              data-testid="input-commercial-risk-profile-data-as-of-date"
+            />
+            <p className="text-[11px] leading-5 text-muted-foreground">The date the underlying data was last refreshed.</p>
+          </label>
+
+          <label className="space-y-2">
             <span className="text-xs font-semibold text-foreground">Last verified date</span>
             <Input
               type="date"
@@ -142,7 +157,7 @@ export function CommercialRiskProfileForm({
             <p className="text-[11px] leading-5 text-muted-foreground">The latest date an operator checked the profile against source records.</p>
           </label>
 
-          <label className="space-y-2 md:col-span-2">
+          <label className="space-y-2 md:col-span-3">
             <span className="text-xs font-semibold text-foreground">Internal notes</span>
             <Textarea
               value={values.internalNotes}

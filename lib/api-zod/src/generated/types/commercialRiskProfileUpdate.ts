@@ -12,5 +12,7 @@ export interface CommercialRiskProfileUpdate {
   /** @nullable */
   lastVerifiedDate?: Date | null;
   /** @nullable */
+  dataAsOfDate?: Date | null;
+  /** @nullable */
   internalNotes?: string | null;
 }

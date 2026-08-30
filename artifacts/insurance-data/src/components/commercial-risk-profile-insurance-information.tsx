@@ -31,6 +31,7 @@ import type {
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { CommercialRiskProfilePolicyRecords } from './commercial-risk-profile-policy-records';
 
 type ArrayField =
   | 'namedInsureds'
@@ -450,6 +451,9 @@ export function CommercialRiskProfileInsuranceInformation({
           <EvidenceList profile={profile} />
         </form>
       )}
+      <div className="border-t border-border/75 p-6 sm:p-7">
+        <CommercialRiskProfilePolicyRecords profile={profile} />
+      </div>
       </section>
     </Form>
   );

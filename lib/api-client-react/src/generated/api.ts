@@ -26,6 +26,7 @@ import type {
   CommercialRiskProfile,
   CommercialRiskProfileInput,
   CommercialRiskProfileInsuranceInformationInput,
+  CommercialRiskProfilePolicyRecordInput,
   CommercialRiskProfileSummary,
   CommercialRiskProfileUpdate,
   Company,
@@ -2706,6 +2707,375 @@ export const useUpsertCommercialRiskProfileInsuranceInformation = <TError = Erro
         TContext
       > => {
       return useMutation(getUpsertCommercialRiskProfileInsuranceInformationMutationOptions(options));
+    }
+
+export const getCreateCommercialRiskProfilePolicyRecordUrl = (id: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records`
+}
+
+/**
+ * @summary Add a Policy Record
+ */
+export const createCommercialRiskProfilePolicyRecord = async (id: string,
+    commercialRiskProfilePolicyRecordInput: CommercialRiskProfilePolicyRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getCreateCommercialRiskProfilePolicyRecordUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(commercialRiskProfilePolicyRecordInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCommercialRiskProfilePolicyRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyRecord>>, TError,{id: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyRecord>>, TError,{id: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}, TContext> => {
+
+const mutationKey = ['createCommercialRiskProfilePolicyRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyRecord>>, {id: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createCommercialRiskProfilePolicyRecord(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCommercialRiskProfilePolicyRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyRecord>>>
+    export type CreateCommercialRiskProfilePolicyRecordMutationBody = BodyType<CommercialRiskProfilePolicyRecordInput>
+    export type CreateCommercialRiskProfilePolicyRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a Policy Record
+ */
+export const useCreateCommercialRiskProfilePolicyRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyRecord>>, TError,{id: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCommercialRiskProfilePolicyRecord>>,
+        TError,
+        {id: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCommercialRiskProfilePolicyRecordMutationOptions(options));
+    }
+
+export const getUpdateCommercialRiskProfilePolicyRecordUrl = (id: string,
+    policyRecordId: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records/${policyRecordId}`
+}
+
+/**
+ * @summary Edit a Policy Record
+ */
+export const updateCommercialRiskProfilePolicyRecord = async (id: string,
+    policyRecordId: string,
+    commercialRiskProfilePolicyRecordInput: CommercialRiskProfilePolicyRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getUpdateCommercialRiskProfilePolicyRecordUrl(id,policyRecordId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(commercialRiskProfilePolicyRecordInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCommercialRiskProfilePolicyRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}, TContext> => {
+
+const mutationKey = ['updateCommercialRiskProfilePolicyRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyRecord>>, {id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}> = (props) => {
+          const {id,policyRecordId,data} = props ?? {};
+
+          return  updateCommercialRiskProfilePolicyRecord(id,policyRecordId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCommercialRiskProfilePolicyRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyRecord>>>
+    export type UpdateCommercialRiskProfilePolicyRecordMutationBody = BodyType<CommercialRiskProfilePolicyRecordInput>
+    export type UpdateCommercialRiskProfilePolicyRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Edit a Policy Record
+ */
+export const useUpdateCommercialRiskProfilePolicyRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyRecord>>,
+        TError,
+        {id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyRecordInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCommercialRiskProfilePolicyRecordMutationOptions(options));
+    }
+
+export const getDeleteCommercialRiskProfilePolicyRecordUrl = (id: string,
+    policyRecordId: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records/${policyRecordId}`
+}
+
+/**
+ * Removes only the Policy Record and its child relationships; profile and source evidence remain.
+ * @summary Remove a Policy Record
+ */
+export const deleteCommercialRiskProfilePolicyRecord = async (id: string,
+    policyRecordId: string, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getDeleteCommercialRiskProfilePolicyRecordUrl(id,policyRecordId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCommercialRiskProfilePolicyRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyRecord>>, TError,{id: string;policyRecordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyRecord>>, TError,{id: string;policyRecordId: string}, TContext> => {
+
+const mutationKey = ['deleteCommercialRiskProfilePolicyRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyRecord>>, {id: string;policyRecordId: string}> = (props) => {
+          const {id,policyRecordId} = props ?? {};
+
+          return  deleteCommercialRiskProfilePolicyRecord(id,policyRecordId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCommercialRiskProfilePolicyRecordMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyRecord>>>
+
+    export type DeleteCommercialRiskProfilePolicyRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Remove a Policy Record
+ */
+export const useDeleteCommercialRiskProfilePolicyRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyRecord>>, TError,{id: string;policyRecordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyRecord>>,
+        TError,
+        {id: string;policyRecordId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCommercialRiskProfilePolicyRecordMutationOptions(options));
+    }
+
+export const getLinkCommercialRiskProfilePolicyRecordCoiRecordUrl = (id: string,
+    policyRecordId: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records/${policyRecordId}/coi-records`
+}
+
+/**
+ * @summary Connect supporting COI evidence to a Policy Record
+ */
+export const linkCommercialRiskProfilePolicyRecordCoiRecord = async (id: string,
+    policyRecordId: string,
+    profileCoiRecordConnectionInput: ProfileCoiRecordConnectionInput, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getLinkCommercialRiskProfilePolicyRecordCoiRecordUrl(id,policyRecordId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(profileCoiRecordConnectionInput)
+  }
+);}
+
+
+
+
+
+export const getLinkCommercialRiskProfilePolicyRecordCoiRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkCommercialRiskProfilePolicyRecordCoiRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<ProfileCoiRecordConnectionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkCommercialRiskProfilePolicyRecordCoiRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<ProfileCoiRecordConnectionInput>}, TContext> => {
+
+const mutationKey = ['linkCommercialRiskProfilePolicyRecordCoiRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkCommercialRiskProfilePolicyRecordCoiRecord>>, {id: string;policyRecordId: string;data: BodyType<ProfileCoiRecordConnectionInput>}> = (props) => {
+          const {id,policyRecordId,data} = props ?? {};
+
+          return  linkCommercialRiskProfilePolicyRecordCoiRecord(id,policyRecordId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkCommercialRiskProfilePolicyRecordCoiRecordMutationResult = NonNullable<Awaited<ReturnType<typeof linkCommercialRiskProfilePolicyRecordCoiRecord>>>
+    export type LinkCommercialRiskProfilePolicyRecordCoiRecordMutationBody = BodyType<ProfileCoiRecordConnectionInput>
+    export type LinkCommercialRiskProfilePolicyRecordCoiRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Connect supporting COI evidence to a Policy Record
+ */
+export const useLinkCommercialRiskProfilePolicyRecordCoiRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkCommercialRiskProfilePolicyRecordCoiRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<ProfileCoiRecordConnectionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof linkCommercialRiskProfilePolicyRecordCoiRecord>>,
+        TError,
+        {id: string;policyRecordId: string;data: BodyType<ProfileCoiRecordConnectionInput>},
+        TContext
+      > => {
+      return useMutation(getLinkCommercialRiskProfilePolicyRecordCoiRecordMutationOptions(options));
+    }
+
+export const getUnlinkCommercialRiskProfilePolicyRecordCoiRecordUrl = (id: string,
+    policyRecordId: string,
+    coiRecordId: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records/${policyRecordId}/coi-records/${coiRecordId}`
+}
+
+/**
+ * @summary Disconnect supporting COI evidence from a Policy Record
+ */
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecord = async (id: string,
+    policyRecordId: string,
+    coiRecordId: string, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getUnlinkCommercialRiskProfilePolicyRecordCoiRecordUrl(id,policyRecordId,coiRecordId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnlinkCommercialRiskProfilePolicyRecordCoiRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkCommercialRiskProfilePolicyRecordCoiRecord>>, TError,{id: string;policyRecordId: string;coiRecordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlinkCommercialRiskProfilePolicyRecordCoiRecord>>, TError,{id: string;policyRecordId: string;coiRecordId: string}, TContext> => {
+
+const mutationKey = ['unlinkCommercialRiskProfilePolicyRecordCoiRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkCommercialRiskProfilePolicyRecordCoiRecord>>, {id: string;policyRecordId: string;coiRecordId: string}> = (props) => {
+          const {id,policyRecordId,coiRecordId} = props ?? {};
+
+          return  unlinkCommercialRiskProfilePolicyRecordCoiRecord(id,policyRecordId,coiRecordId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlinkCommercialRiskProfilePolicyRecordCoiRecordMutationResult = NonNullable<Awaited<ReturnType<typeof unlinkCommercialRiskProfilePolicyRecordCoiRecord>>>
+
+    export type UnlinkCommercialRiskProfilePolicyRecordCoiRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Disconnect supporting COI evidence from a Policy Record
+ */
+export const useUnlinkCommercialRiskProfilePolicyRecordCoiRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkCommercialRiskProfilePolicyRecordCoiRecord>>, TError,{id: string;policyRecordId: string;coiRecordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unlinkCommercialRiskProfilePolicyRecordCoiRecord>>,
+        TError,
+        {id: string;policyRecordId: string;coiRecordId: string},
+        TContext
+      > => {
+      return useMutation(getUnlinkCommercialRiskProfilePolicyRecordCoiRecordMutationOptions(options));
     }
 
 export const getLinkCommercialRiskProfileReturnedBusinessRecordUrl = (id: string,) => {

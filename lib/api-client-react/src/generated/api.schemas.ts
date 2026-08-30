@@ -659,6 +659,8 @@ export interface CommercialRiskProfileSummary {
   /** @nullable */
   lastVerifiedDate: string | null;
   /** @nullable */
+  dataAsOfDate: string | null;
+  /** @nullable */
   internalNotes: string | null;
   returnedBusinessRecordCount: number;
   coiRecordCount: number;
@@ -704,6 +706,52 @@ export interface CoiRecord {
   updatedAt: string;
 }
 
+export type PolicyCoverage = typeof PolicyCoverage[keyof typeof PolicyCoverage];
+
+
+export const PolicyCoverage = {
+  General_liability: 'General liability',
+  Commercial_auto: 'Commercial auto',
+  'Umbrella_/_excess': 'Umbrella / excess',
+  Workers_compensation: 'Workers compensation',
+  'Employers_liability_/_stop-gap': 'Employers liability / stop-gap',
+  'Property_/_equipment': 'Property / equipment',
+} as const;
+
+export type CommercialRiskProfilePolicyRecordPolicyStatus = typeof CommercialRiskProfilePolicyRecordPolicyStatus[keyof typeof CommercialRiskProfilePolicyRecordPolicyStatus];
+
+
+export const CommercialRiskProfilePolicyRecordPolicyStatus = {
+  Current: 'Current',
+  Expired: 'Expired',
+  Future: 'Future',
+  Unknown: 'Unknown',
+} as const;
+
+export interface CommercialRiskProfilePolicyRecord {
+  /** @pattern ^POL-[0-9]{6}$ */
+  id: string;
+  coverage: PolicyCoverage;
+  carrier: string;
+  carrierIdentifier: string;
+  policyNumber: string;
+  /** @nullable */
+  effectiveDate: string | null;
+  /**
+     * X-Date
+     * @nullable
+     */
+  expirationDate: string | null;
+  /** @nullable */
+  policyFormBasis: string | null;
+  readonly policyStatus: CommercialRiskProfilePolicyRecordPolicyStatus;
+  /** @items.minimum 0 */
+  deductibleAmounts: number[];
+  coiRecords: CoiRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CommercialRiskProfileInsuranceInformation {
   /** Permanent group-level insurance information ID */
   id: string;
@@ -725,6 +773,7 @@ export interface CommercialRiskProfileInsuranceInformation {
   producerPhoneNumbers: string[];
   /** @items.minLength 1 */
   producerEmailAddresses: string[];
+  policyRecords: CommercialRiskProfilePolicyRecord[];
   createdAt: string;
   updatedAt: string;
 }
@@ -753,6 +802,8 @@ export interface CommercialRiskProfileInput {
   /** @nullable */
   lastVerifiedDate?: string | null;
   /** @nullable */
+  dataAsOfDate?: string | null;
+  /** @nullable */
   internalNotes?: string | null;
 }
 
@@ -770,6 +821,8 @@ export interface CommercialRiskProfileUpdate {
   profileStatus?: CommercialRiskProfileUpdateProfileStatus;
   /** @nullable */
   lastVerifiedDate?: string | null;
+  /** @nullable */
+  dataAsOfDate?: string | null;
   /** @nullable */
   internalNotes?: string | null;
 }
@@ -791,6 +844,27 @@ export interface CommercialRiskProfileInsuranceInformationInput {
   producerPhoneNumbers: string[];
   /** @items.minLength 1 */
   producerEmailAddresses: string[];
+}
+
+export interface CommercialRiskProfilePolicyRecordInput {
+  coverage: PolicyCoverage;
+  /** @minLength 1 */
+  carrier: string;
+  /** @minLength 1 */
+  carrierIdentifier: string;
+  /** @minLength 1 */
+  policyNumber: string;
+  /** @nullable */
+  effectiveDate?: string | null;
+  /**
+     * X-Date
+     * @nullable
+     */
+  expirationDate?: string | null;
+  /** @nullable */
+  policyFormBasis?: string | null;
+  /** @items.minimum 0 */
+  deductibleAmounts: number[];
 }
 
 export interface ProfileReturnedBusinessRecordConnectionInput {

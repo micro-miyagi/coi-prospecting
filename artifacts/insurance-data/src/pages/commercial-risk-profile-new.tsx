@@ -21,6 +21,7 @@ function profilePayload(values: CommercialRiskProfileFormValues): CommercialRisk
     companyId: values.companyId,
     profileStatus: values.profileStatus,
     lastVerifiedDate: nullable(values.lastVerifiedDate),
+    dataAsOfDate: nullable(values.dataAsOfDate),
     internalNotes: nullable(values.internalNotes),
   };
 }

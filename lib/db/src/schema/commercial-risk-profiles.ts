@@ -25,6 +25,7 @@ export const commercialRiskProfilesTable = pgTable(
     schemaVersion: text("schema_version").notNull().default("0.1"),
     profileStatus: text("profile_status").notNull().default("Draft"),
     lastVerifiedDate: date("last_verified_date", { mode: "string" }),
+    dataAsOfDate: date("data_as_of_date", { mode: "string" }),
     internalNotes: text("internal_notes"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

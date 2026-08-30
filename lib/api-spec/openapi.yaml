@@ -974,6 +974,186 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+    post:
+      operationId: createCommercialRiskProfilePolicyRecord
+      tags: [commercial-risk-profiles]
+      summary: Add a Policy Record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfilePolicyRecordInput"
+      responses:
+        "201":
+          description: Profile with the created Policy Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid Policy Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Commercial risk profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records/{policyRecordId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: policyRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+    patch:
+      operationId: updateCommercialRiskProfilePolicyRecord
+      tags: [commercial-risk-profiles]
+      summary: Edit a Policy Record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfilePolicyRecordInput"
+      responses:
+        "200":
+          description: Profile with the updated Policy Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid Policy Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile or Policy Record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCommercialRiskProfilePolicyRecord
+      tags: [commercial-risk-profiles]
+      summary: Remove a Policy Record
+      description: Removes only the Policy Record and its child relationships; profile and source evidence remain.
+      responses:
+        "200":
+          description: Profile without the removed Policy Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "404":
+          description: Profile or Policy Record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/coi-records:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: policyRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+    post:
+      operationId: linkCommercialRiskProfilePolicyRecordCoiRecord
+      tags: [commercial-risk-profiles]
+      summary: Connect supporting COI evidence to a Policy Record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileCoiRecordConnectionInput"
+      responses:
+        "200":
+          description: Profile with the connected Policy Record evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile, Policy Record, or COI Record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: COI belongs to another company, is not linked to the profile, or is already connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/coi-records/{coiRecordId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: policyRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+      - name: coiRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: unlinkCommercialRiskProfilePolicyRecordCoiRecord
+      tags: [commercial-risk-profiles]
+      summary: Disconnect supporting COI evidence from a Policy Record
+      responses:
+        "200":
+          description: Profile without the disconnected Policy Record evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "404":
+          description: Profile, Policy Record, COI Record, or connection not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /commercial-risk-profiles/{id}/returned-business-records:
     parameters:
       - name: id
@@ -2279,6 +2459,9 @@ components:
         lastVerifiedDate:
           type: ["string", "null"]
           format: date
+        dataAsOfDate:
+          type: ["string", "null"]
+          format: date
         internalNotes:
           type: ["string", "null"]
         returnedBusinessRecordCount:
@@ -2299,6 +2482,7 @@ components:
         - schemaVersion
         - profileStatus
         - lastVerifiedDate
+        - dataAsOfDate
         - internalNotes
         - returnedBusinessRecordCount
         - coiRecordCount
@@ -2340,6 +2524,9 @@ components:
         lastVerifiedDate:
           type: ["string", "null"]
           format: date
+        dataAsOfDate:
+          type: ["string", "null"]
+          format: date
         internalNotes:
           type: ["string", "null"]
       required:
@@ -2351,6 +2538,9 @@ components:
           type: string
           enum: [Draft, Current, Stale, Archived]
         lastVerifiedDate:
+          type: ["string", "null"]
+          format: date
+        dataAsOfDate:
           type: ["string", "null"]
           format: date
         internalNotes:
@@ -2395,6 +2585,10 @@ components:
           items:
             type: string
             minLength: 1
+        policyRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommercialRiskProfilePolicyRecord"
         createdAt:
           type: string
           format: date-time
@@ -2412,6 +2606,7 @@ components:
         - incumbentProducer
         - producerPhoneNumbers
         - producerEmailAddresses
+        - policyRecords
         - createdAt
         - updatedAt
     CommercialRiskProfileInsuranceInformationInput:
@@ -2454,6 +2649,105 @@ components:
         - agencyEmailAddresses
         - producerPhoneNumbers
         - producerEmailAddresses
+    CommercialRiskProfilePolicyRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+        coverage:
+          $ref: "#/components/schemas/PolicyCoverage"
+        carrier:
+          type: string
+        carrierIdentifier:
+          type: string
+        policyNumber:
+          type: string
+        effectiveDate:
+          type: ["string", "null"]
+          format: date
+        expirationDate:
+          type: ["string", "null"]
+          format: date
+          description: X-Date
+        policyFormBasis:
+          type: ["string", "null"]
+        policyStatus:
+          type: string
+          enum: [Current, Expired, Future, Unknown]
+          readOnly: true
+        deductibleAmounts:
+          type: array
+          items:
+            type: number
+            minimum: 0
+        coiRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoiRecord"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - coverage
+        - carrier
+        - carrierIdentifier
+        - policyNumber
+        - effectiveDate
+        - expirationDate
+        - policyFormBasis
+        - policyStatus
+        - deductibleAmounts
+        - coiRecords
+        - createdAt
+        - updatedAt
+    CommercialRiskProfilePolicyRecordInput:
+      type: object
+      properties:
+        coverage:
+          $ref: "#/components/schemas/PolicyCoverage"
+        carrier:
+          type: string
+          minLength: 1
+        carrierIdentifier:
+          type: string
+          minLength: 1
+        policyNumber:
+          type: string
+          minLength: 1
+        effectiveDate:
+          type: ["string", "null"]
+          format: date
+        expirationDate:
+          type: ["string", "null"]
+          format: date
+          description: X-Date
+        policyFormBasis:
+          type: ["string", "null"]
+        deductibleAmounts:
+          type: array
+          items:
+            type: number
+            minimum: 0
+      required:
+        - coverage
+        - carrier
+        - carrierIdentifier
+        - policyNumber
+        - deductibleAmounts
+    PolicyCoverage:
+      type: string
+      enum:
+        - General liability
+        - Commercial auto
+        - Umbrella / excess
+        - Workers compensation
+        - Employers liability / stop-gap
+        - Property / equipment
     ProfileReturnedBusinessRecordConnectionInput:
       type: object
       properties:

@@ -18,6 +18,8 @@ export interface CommercialRiskProfileSummary {
   /** @nullable */
   lastVerifiedDate: Date | null;
   /** @nullable */
+  dataAsOfDate: Date | null;
+  /** @nullable */
   internalNotes: string | null;
   returnedBusinessRecordCount: number;
   coiRecordCount: number;

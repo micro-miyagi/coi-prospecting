@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CommercialRiskProfilePolicyRecord } from './commercialRiskProfilePolicyRecord';
 
 export interface CommercialRiskProfileInsuranceInformation {
   /** Permanent group-level insurance information ID */
@@ -27,6 +28,7 @@ export interface CommercialRiskProfileInsuranceInformation {
   producerPhoneNumbers: string[];
   /** @items.minLength 1 */
   producerEmailAddresses: string[];
+  policyRecords: CommercialRiskProfilePolicyRecord[];
   createdAt: Date;
   updatedAt: Date;
 }
