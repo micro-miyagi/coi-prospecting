@@ -2660,9 +2660,9 @@ components:
         carrier:
           type: string
         carrierIdentifier:
-          type: string
+          type: ["string", "null"]
         policyNumber:
-          type: string
+          type: ["string", "null"]
         effectiveDate:
           type: ["string", "null"]
           format: date
@@ -2714,11 +2714,9 @@ components:
           type: string
           minLength: 1
         carrierIdentifier:
-          type: string
-          minLength: 1
+          type: ["string", "null"]
         policyNumber:
-          type: string
-          minLength: 1
+          type: ["string", "null"]
         effectiveDate:
           type: ["string", "null"]
           format: date
@@ -2736,8 +2734,6 @@ components:
       required:
         - coverage
         - carrier
-        - carrierIdentifier
-        - policyNumber
         - deductibleAmounts
     PolicyCoverage:
       type: string

@@ -108,8 +108,8 @@ function PolicyRecordForm({
       expirationDate: values.expirationDate || null,
       policyFormBasis: values.policyFormBasis?.trim() || null,
       carrier: values.carrier.trim(),
-      carrierIdentifier: values.carrierIdentifier.trim(),
-      policyNumber: values.policyNumber.trim(),
+      carrierIdentifier: values.carrierIdentifier?.trim() || null,
+      policyNumber: values.policyNumber?.trim() || null,
       deductibleAmounts: values.deductibleAmounts.filter(Number.isFinite),
     };
 
@@ -121,7 +121,7 @@ function PolicyRecordForm({
       }
     };
 
-    if (!payload.carrier || !payload.carrierIdentifier || !payload.policyNumber) return;
+    if (!payload.carrier) return;
     if (policy) {
       updatePolicy.mutate({ id: profileId, policyRecordId: policy.id, data: payload }, options);
     } else {
@@ -148,12 +148,12 @@ function PolicyRecordForm({
           <Input value={values.carrier} onChange={e => update('carrier', e.target.value)} required className="h-8 text-xs bg-card" data-testid="input-policy-carrier" />
         </label>
         <label className="space-y-1.5">
-          <span className="text-[11px] font-semibold text-foreground">Carrier Identifier <span className="text-destructive">*</span></span>
-          <Input value={values.carrierIdentifier} onChange={e => update('carrierIdentifier', e.target.value)} required className="h-8 text-xs bg-card" data-testid="input-policy-carrier-id" />
+           <span className="text-[11px] font-semibold text-foreground">Carrier Identifier</span>
+           <Input value={values.carrierIdentifier || ''} onChange={e => update('carrierIdentifier', e.target.value)} className="h-8 text-xs bg-card" data-testid="input-policy-carrier-id" />
         </label>
         <label className="space-y-1.5">
-          <span className="text-[11px] font-semibold text-foreground">Policy Number <span className="text-destructive">*</span></span>
-          <Input value={values.policyNumber} onChange={e => update('policyNumber', e.target.value)} required className="h-8 text-xs bg-card" data-testid="input-policy-number" />
+           <span className="text-[11px] font-semibold text-foreground">Policy Number</span>
+           <Input value={values.policyNumber || ''} onChange={e => update('policyNumber', e.target.value)} className="h-8 text-xs bg-card" data-testid="input-policy-number" />
         </label>
         <label className="space-y-1.5">
           <span className="text-[11px] font-semibold text-foreground">Form Basis</span>
@@ -254,11 +254,11 @@ function PolicyCard({ profile, policy }: { profile: CommercialRiskProfile, polic
          <div>
             <span className="font-semibold uppercase tracking-[0.05em] text-muted-foreground">Carrier</span>
              <p className="mt-0.5 text-sm font-medium text-foreground break-words leading-tight" data-testid={`text-policy-carrier-${policy.id}`}>{policy.carrier}</p>
-            <p className="font-mono text-[9px] text-muted-foreground mt-0.5">{policy.carrierIdentifier}</p>
+             <p className="font-mono text-[9px] text-muted-foreground mt-0.5">{policy.carrierIdentifier || 'Identifier not recorded'}</p>
          </div>
          <div>
             <span className="font-semibold uppercase tracking-[0.05em] text-muted-foreground">Policy #</span>
-             <p className="mt-0.5 font-mono text-xs font-medium text-foreground break-words" data-testid={`text-policy-number-${policy.id}`}>{policy.policyNumber}</p>
+             <p className="mt-0.5 font-mono text-xs font-medium text-foreground break-words" data-testid={`text-policy-number-${policy.id}`}>{policy.policyNumber || 'Not recorded'}</p>
          </div>
          <div>
             <span className="font-semibold uppercase tracking-[0.05em] text-muted-foreground">Form Basis</span>

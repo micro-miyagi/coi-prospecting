@@ -14,8 +14,10 @@ export interface CommercialRiskProfilePolicyRecord {
   id: string;
   coverage: PolicyCoverage;
   carrier: string;
-  carrierIdentifier: string;
-  policyNumber: string;
+  /** @nullable */
+  carrierIdentifier: string | null;
+  /** @nullable */
+  policyNumber: string | null;
   /** @nullable */
   effectiveDate: Date | null;
   /**
