@@ -19,6 +19,9 @@ import ReturnedBusinessRecordDetail from '@/pages/returned-business-record-detai
 import CoiRecordsList from '@/pages/coi-records-list';
 import CoiRecordNew from '@/pages/coi-record-new';
 import CoiRecordDetail from '@/pages/coi-record-detail';
+import CompaniesList from '@/pages/companies-list';
+import CompanyNew from '@/pages/company-new';
+import CompanyDetail from '@/pages/company-detail';
 import {
   Route,
   Switch,
@@ -48,6 +51,9 @@ function Router() {
           <Route path="/coi-records" component={CoiRecordsList} />
           <Route path="/coi-records/new" component={CoiRecordNew} />
           <Route path="/coi-records/:id" component={CoiRecordDetail} />
+          <Route path="/companies" component={CompaniesList} />
+          <Route path="/companies/new" component={CompanyNew} />
+          <Route path="/companies/:id" component={CompanyDetail} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

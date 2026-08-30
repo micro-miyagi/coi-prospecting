@@ -11,6 +11,7 @@ import { publicEntitiesTable } from "./public-entities";
 import { recordsRequestsTable } from "./records-requests";
 import { deliveriesTable } from "./deliveries";
 import { deliverySourceFilesTable } from "./delivery-source-files";
+import { companiesTable } from "./companies";
 
 export const returnedBusinessRecordsTable = pgTable(
   "returned_business_records",
@@ -29,6 +30,9 @@ export const returnedBusinessRecordsTable = pgTable(
       () => deliverySourceFilesTable.id,
       { onDelete: "set null" },
     ),
+    companyId: text("company_id").references(() => companiesTable.id, {
+      onDelete: "set null",
+    }),
     businessName: text("business_name").notNull(),
     vendorNumber: text("vendor_number"),
     contractOrOrderNumber: text("contract_or_order_number"),
@@ -58,6 +62,9 @@ export const returnedBusinessRecordsTable = pgTable(
     ),
     sourceFileIndex: index("returned_business_records_source_file_idx").on(
       table.sourceFileId,
+    ),
+    companyIndex: index("returned_business_records_company_idx").on(
+      table.companyId,
     ),
   }),
 );

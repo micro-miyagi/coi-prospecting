@@ -22,6 +22,8 @@ tags:
     description: Businesses and sole proprietors exactly as they appeared in returned public records
   - name: coi-records
     description: Evidence records connecting returned businesses to certificates of insurance
+  - name: companies
+    description: Normalized business identities connected manually to returned source evidence
 paths:
   /healthz:
     get:
@@ -652,6 +654,176 @@ paths:
                   $ref: "#/components/schemas/ReturnedBusinessRecord"
         "404":
           description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [companies]
+      summary: List companies
+      description: Returns normalized companies ordered by legal name.
+      responses:
+        "200":
+          description: Companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanySummary"
+    post:
+      operationId: createCompany
+      tags: [companies]
+      summary: Add a company
+      description: Creates a normalized company identity without matching or importing source evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyInput"
+      responses:
+        "201":
+          description: Created company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+    get:
+      operationId: getCompany
+      tags: [companies]
+      summary: Get a company
+      responses:
+        "200":
+          description: Company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateCompany
+      tags: [companies]
+      summary: Update a company
+      description: Updates normalized company details without changing its permanent ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyUpdate"
+      responses:
+        "200":
+          description: Updated company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/returned-business-records:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+    post:
+      operationId: connectCompanyReturnedBusinessRecord
+      tags: [companies]
+      summary: Connect a returned business record to a company
+      description: Manually connects one returned business record to a company without changing its source evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyConnectionInput"
+      responses:
+        "200":
+          description: Company with the connected returned business record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or returned business record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Returned business record is already connected to a company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/returned-business-records/{returnedBusinessRecordId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: returnedBusinessRecordId
+        in: path
+        required: true
+        description: Permanent returned business record ID
+        schema:
+          type: string
+    delete:
+      operationId: disconnectCompanyReturnedBusinessRecord
+      tags: [companies]
+      summary: Disconnect a returned business record from a company
+      description: Removes only the manual Company connection and preserves the returned record and all source evidence.
+      responses:
+        "200":
+          description: Company without the disconnected returned business record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Company, returned business record, or connection not found
           content:
             application/json:
               schema:
@@ -1487,6 +1659,8 @@ components:
             - type: "null"
         sourceFileId:
           type: ["string", "null"]
+        companyId:
+          type: ["string", "null"]
         sourceFile:
           anyOf:
             - $ref: "#/components/schemas/ReturnedSourceFileReference"
@@ -1515,6 +1689,7 @@ components:
         - delivery
         - sourceFileId
         - sourceFile
+        - companyId
         - createdAt
         - updatedAt
     ReturnedBusinessRecordInput:
@@ -1581,6 +1756,211 @@ components:
           type: ["string", "null"]
         sourceFileId:
           type: ["string", "null"]
+    CompanyCoiRecordReference:
+      type: object
+      properties:
+        id:
+          type: string
+        insuredName:
+          type: string
+        sourceFileId:
+          type: string
+        certificateIssueDate:
+          type: ["string", "null"]
+        sourceLocation:
+          type: ["string", "null"]
+      required:
+        - id
+        - insuredName
+        - sourceFileId
+        - certificateIssueDate
+        - sourceLocation
+    CompanyReturnedBusinessRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent returned business record ID
+        companyId:
+          type: string
+        businessName:
+          type: string
+        publicEntityId:
+          type: string
+        publicEntity:
+          $ref: "#/components/schemas/PublicEntityReference"
+        recordsRequestId:
+          type: string
+        recordsRequest:
+          $ref: "#/components/schemas/RecordsRequestReference"
+        deliveryId:
+          type: ["string", "null"]
+        delivery:
+          anyOf:
+            - $ref: "#/components/schemas/ReturnedDeliveryReference"
+            - type: "null"
+        sourceFileId:
+          type: ["string", "null"]
+        sourceFile:
+          anyOf:
+            - $ref: "#/components/schemas/ReturnedSourceFileReference"
+            - type: "null"
+        coiRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyCoiRecordReference"
+      required:
+        - id
+        - companyId
+        - businessName
+        - publicEntityId
+        - publicEntity
+        - recordsRequestId
+        - recordsRequest
+        - deliveryId
+        - delivery
+        - sourceFileId
+        - sourceFile
+        - coiRecords
+    CompanySummary:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent company ID
+        legalName:
+          type: string
+        dbaName:
+          type: ["string", "null"]
+        streetAddress:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        state:
+          type: ["string", "null"]
+        zipCode:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        contactName:
+          type: ["string", "null"]
+        naicsCode:
+          type: ["string", "null"]
+        naicsDescription:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        returnedBusinessRecordCount:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - legalName
+        - dbaName
+        - streetAddress
+        - city
+        - state
+        - zipCode
+        - phone
+        - email
+        - website
+        - contactName
+        - naicsCode
+        - naicsDescription
+        - notes
+        - returnedBusinessRecordCount
+        - createdAt
+        - updatedAt
+    Company:
+      allOf:
+        - $ref: "#/components/schemas/CompanySummary"
+        - type: object
+          properties:
+            returnedBusinessRecords:
+              type: array
+              items:
+                $ref: "#/components/schemas/CompanyReturnedBusinessRecord"
+          required:
+            - returnedBusinessRecords
+    CompanyInput:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+        dbaName:
+          type: ["string", "null"]
+        streetAddress:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        state:
+          type: ["string", "null"]
+        zipCode:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        contactName:
+          type: ["string", "null"]
+        naicsCode:
+          type: ["string", "null"]
+        naicsDescription:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required:
+        - legalName
+    CompanyUpdate:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+        dbaName:
+          type: ["string", "null"]
+        streetAddress:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        state:
+          type: ["string", "null"]
+        zipCode:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        contactName:
+          type: ["string", "null"]
+        naicsCode:
+          type: ["string", "null"]
+        naicsDescription:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+    CompanyConnectionInput:
+      type: object
+      properties:
+        returnedBusinessRecordId:
+          type: string
+          minLength: 1
+      required:
+        - returnedBusinessRecordId
     CoiRecordReturnedBusinessReference:
       type: object
       properties:

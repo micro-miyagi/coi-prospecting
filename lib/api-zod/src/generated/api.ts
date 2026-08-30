@@ -565,6 +565,7 @@ export const ListReturnedBusinessRecordsResponseItem = zod.object({
   "shortSummary": zod.string()
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
+  "companyId": zod.string().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -637,6 +638,7 @@ export const CreateReturnedBusinessRecordResponse = zod.object({
   "shortSummary": zod.string()
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
+  "companyId": zod.string().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -691,6 +693,7 @@ export const GetReturnedBusinessRecordResponse = zod.object({
   "shortSummary": zod.string()
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
+  "companyId": zod.string().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -766,6 +769,7 @@ export const UpdateReturnedBusinessRecordResponse = zod.object({
   "shortSummary": zod.string()
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
+  "companyId": zod.string().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -1027,6 +1031,7 @@ export const ListRecordsRequestReturnedBusinessRecordsResponseItem = zod.object(
   "shortSummary": zod.string()
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
+  "companyId": zod.string().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -1040,6 +1045,443 @@ export const ListRecordsRequestReturnedBusinessRecordsResponseItem = zod.object(
   "updatedAt": zod.coerce.date()
 })
 export const ListRecordsRequestReturnedBusinessRecordsResponse = zod.array(ListRecordsRequestReturnedBusinessRecordsResponseItem)
+
+
+/**
+ * Returns normalized companies ordered by legal name.
+ * @summary List companies
+ */
+export const ListCompaniesResponseItem = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
+
+
+/**
+ * Creates a normalized company identity without matching or importing source evidence.
+ * @summary Add a company
+ */
+
+
+
+export const CreateCompanyBody = zod.object({
+  "legalName": zod.string().min(1),
+  "dbaName": zod.string().nullish(),
+  "streetAddress": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "state": zod.string().nullish(),
+  "zipCode": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "website": zod.string().nullish(),
+  "contactName": zod.string().nullish(),
+  "naicsCode": zod.string().nullish(),
+  "naicsDescription": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const CreateCompanyResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Get a company
+ */
+export const GetCompanyParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+export const GetCompanyResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Updates normalized company details without changing its permanent ID.
+ * @summary Update a company
+ */
+export const UpdateCompanyParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+
+
+
+export const UpdateCompanyBody = zod.object({
+  "legalName": zod.string().min(1).optional(),
+  "dbaName": zod.string().nullish(),
+  "streetAddress": zod.string().nullish(),
+  "city": zod.string().nullish(),
+  "state": zod.string().nullish(),
+  "zipCode": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "website": zod.string().nullish(),
+  "contactName": zod.string().nullish(),
+  "naicsCode": zod.string().nullish(),
+  "naicsDescription": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const UpdateCompanyResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Manually connects one returned business record to a company without changing its source evidence.
+ * @summary Connect a returned business record to a company
+ */
+export const ConnectCompanyReturnedBusinessRecordParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+
+
+
+export const ConnectCompanyReturnedBusinessRecordBody = zod.object({
+  "returnedBusinessRecordId": zod.string().min(1)
+})
+
+export const ConnectCompanyReturnedBusinessRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Removes only the manual Company connection and preserves the returned record and all source evidence.
+ * @summary Disconnect a returned business record from a company
+ */
+export const DisconnectCompanyReturnedBusinessRecordParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "returnedBusinessRecordId": zod.coerce.string().describe('Permanent returned business record ID')
+})
+
+export const DisconnectCompanyReturnedBusinessRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
 
 
 /**

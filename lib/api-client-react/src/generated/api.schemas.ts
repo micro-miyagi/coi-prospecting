@@ -449,6 +449,8 @@ export interface ReturnedBusinessRecord {
   delivery: ReturnedDeliveryReference | null;
   /** @nullable */
   sourceFileId: string | null;
+  /** @nullable */
+  companyId: string | null;
   sourceFile: ReturnedSourceFileReference | null;
   createdAt: string;
   updatedAt: string;
@@ -506,6 +508,134 @@ export interface ReturnedBusinessRecordUpdate {
   deliveryId?: string | null;
   /** @nullable */
   sourceFileId?: string | null;
+}
+
+export interface CompanyCoiRecordReference {
+  id: string;
+  insuredName: string;
+  sourceFileId: string;
+  /** @nullable */
+  certificateIssueDate: string | null;
+  /** @nullable */
+  sourceLocation: string | null;
+}
+
+export interface CompanyReturnedBusinessRecord {
+  /** Permanent returned business record ID */
+  id: string;
+  companyId: string;
+  businessName: string;
+  publicEntityId: string;
+  publicEntity: PublicEntityReference;
+  recordsRequestId: string;
+  recordsRequest: RecordsRequestReference;
+  /** @nullable */
+  deliveryId: string | null;
+  delivery: ReturnedDeliveryReference | null;
+  /** @nullable */
+  sourceFileId: string | null;
+  sourceFile: ReturnedSourceFileReference | null;
+  coiRecords: CompanyCoiRecordReference[];
+}
+
+export interface CompanySummary {
+  /** Permanent company ID */
+  id: string;
+  legalName: string;
+  /** @nullable */
+  dbaName: string | null;
+  /** @nullable */
+  streetAddress: string | null;
+  /** @nullable */
+  city: string | null;
+  /** @nullable */
+  state: string | null;
+  /** @nullable */
+  zipCode: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  website: string | null;
+  /** @nullable */
+  contactName: string | null;
+  /** @nullable */
+  naicsCode: string | null;
+  /** @nullable */
+  naicsDescription: string | null;
+  /** @nullable */
+  notes: string | null;
+  returnedBusinessRecordCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type Company = CompanySummary & {
+  returnedBusinessRecords: CompanyReturnedBusinessRecord[];
+};
+
+export interface CompanyInput {
+  /** @minLength 1 */
+  legalName: string;
+  /** @nullable */
+  dbaName?: string | null;
+  /** @nullable */
+  streetAddress?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  zipCode?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  website?: string | null;
+  /** @nullable */
+  contactName?: string | null;
+  /** @nullable */
+  naicsCode?: string | null;
+  /** @nullable */
+  naicsDescription?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface CompanyUpdate {
+  /** @minLength 1 */
+  legalName?: string;
+  /** @nullable */
+  dbaName?: string | null;
+  /** @nullable */
+  streetAddress?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  zipCode?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  website?: string | null;
+  /** @nullable */
+  contactName?: string | null;
+  /** @nullable */
+  naicsCode?: string | null;
+  /** @nullable */
+  naicsDescription?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface CompanyConnectionInput {
+  /** @minLength 1 */
+  returnedBusinessRecordId: string;
 }
 
 export interface CoiRecordReturnedBusinessReference {

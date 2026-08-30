@@ -1,4 +1,4 @@
-import { Building2, ChevronRight, ClipboardList, FileArchive, LockKeyhole, ShieldCheck, BadgeCheck } from 'lucide-react';
+import { Building2, BriefcaseBusiness, ChevronRight, ClipboardList, FileArchive, LockKeyhole, ShieldCheck, BadgeCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 
@@ -8,6 +8,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isRecordsRequests = location.startsWith('/records-requests');
   const isReturnedBusinessRecords = location.startsWith('/returned-business-records');
   const isCoiRecords = location.startsWith('/coi-records');
+  const isCompanies = location.startsWith('/companies');
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
@@ -44,6 +45,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ClipboardList size={17} strokeWidth={1.8} />
               <span className="flex-1">Records requests</span>
               {isRecordsRequests && <ChevronRight size={14} className="text-sidebar-primary" />}
+            </Link>
+            <Link
+              href="/companies"
+              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isCompanies ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
+              data-testid="link-companies"
+            >
+              <BriefcaseBusiness size={17} strokeWidth={1.8} />
+              <span className="flex-1">Companies</span>
+              {isCompanies && <ChevronRight size={14} className="text-sidebar-primary" />}
             </Link>
             <Link
               href="/returned-business-records"

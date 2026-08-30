@@ -38,6 +38,8 @@ export interface ReturnedBusinessRecord {
   delivery: ReturnedDeliveryReference | null;
   /** @nullable */
   sourceFileId: string | null;
+  /** @nullable */
+  companyId: string | null;
   sourceFile: ReturnedSourceFileReference | null;
   createdAt: Date;
   updatedAt: Date;

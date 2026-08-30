@@ -8,6 +8,7 @@ import storageRouter from "./storage";
 import gmailRepliesRouter from "./gmail-replies";
 import returnedBusinessRecordsRouter from "./returned-business-records";
 import coiRecordsRouter from "./coi-records";
+import companiesRouter from "./companies";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(storageRouter);
 router.use(gmailRepliesRouter);
 router.use(returnedBusinessRecordsRouter);
 router.use(coiRecordsRouter);
+router.use(companiesRouter);
 
 export default router;

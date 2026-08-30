@@ -61,6 +61,7 @@ const returnedBusinessRecordSelection = {
     shortSummary: deliveriesTable.shortSummary,
   },
   sourceFileId: returnedBusinessRecordsTable.sourceFileId,
+  companyId: returnedBusinessRecordsTable.companyId,
   sourceFile: {
     id: deliverySourceFilesTable.id,
     deliveryId: deliverySourceFilesTable.deliveryId,
