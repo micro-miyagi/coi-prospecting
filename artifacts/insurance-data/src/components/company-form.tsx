@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
 const companySchema = z.object({
-  legalName: z.string().trim().min(1, 'Legal name is required.'),
+  legalName: z.string().trim().min(1, 'Company name is required.'),
   streetAddress: z.string().trim().optional(),
   city: z.string().trim().optional(),
   state: z.string().trim().length(2, 'Use the two-letter state abbreviation.').transform((value) => value.toUpperCase()).or(z.literal('')),
@@ -88,7 +88,7 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
           <div className="grid gap-5 md:grid-cols-2">
             <FormField control={form.control} name="legalName" render={({ field }) => (
               <FormItem className="md:col-span-2">
-                <FormLabel className="text-xs font-semibold text-foreground">Company / legal name <span className="text-destructive">*</span></FormLabel>
+                <FormLabel className="text-xs font-semibold text-foreground">Company Name <span className="text-destructive">*</span></FormLabel>
                 <FormControl><Input {...field} className={inputClass} placeholder="e.g. Acme Construction, Inc." data-testid="input-company-legal-name" /></FormControl>
                 <FormMessage />
               </FormItem>
