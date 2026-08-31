@@ -3438,13 +3438,7 @@ components:
         legalName:
           type: string
           minLength: 1
-        phone:
-          type: ["string", "null"]
-        email:
-          type: ["string", "null"]
         website:
-          type: ["string", "null"]
-        contactName:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]

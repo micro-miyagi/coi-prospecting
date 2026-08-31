@@ -61,6 +61,39 @@ after(async () => {
   await pool.end();
 });
 
+test("Company creation ignores legacy flat contact fields", async () => {
+  const response = await api("/companies", {
+    method: "POST",
+    body: JSON.stringify({
+      legalName: "Legacy Contact Create Test",
+      contactName: "Must not be saved",
+      phone: "Must not be saved",
+      email: "must-not-be-saved@example.com",
+    }),
+  });
+  assert.equal(response.status, 201);
+  const created = (await response.json()) as Company;
+  companyIds.push(created.id);
+  assert.equal(created.contactName, null);
+  assert.equal(created.phone, null);
+  assert.equal(created.email, null);
+  assert.equal(created.contacts.length, 0);
+
+  const [stored] = await db
+    .select({
+      contactName: companiesTable.contactName,
+      phone: companiesTable.phone,
+      email: companiesTable.email,
+    })
+    .from(companiesTable)
+    .where(eq(companiesTable.id, created.id));
+  assert.deepEqual(stored, {
+    contactName: null,
+    phone: null,
+    email: null,
+  });
+});
+
 test("company-scoped business classification CRUD preserves values and enforces ownership", async () => {
   const companyId = `TEST-${randomUUID()}`;
   const otherCompanyId = `TEST-${randomUUID()}`;

@@ -222,10 +222,7 @@ function valuesFromInput(input: {
   city?: string | null;
   state?: string | null;
   zipCode?: string | null;
-  phone?: string | null;
-  email?: string | null;
   website?: string | null;
-  contactName?: string | null;
   notes?: string | null;
 }) {
   return {
@@ -234,10 +231,7 @@ function valuesFromInput(input: {
     city: normalizeOptional(input.city),
     state: normalizeOptional(input.state)?.toUpperCase() ?? null,
     zipCode: normalizeOptional(input.zipCode),
-    phone: normalizeOptional(input.phone),
-    email: normalizeOptional(input.email),
     website: normalizeOptional(input.website),
-    contactName: normalizeOptional(input.contactName),
     notes: normalizeOptional(input.notes),
   };
 }

@@ -1133,10 +1133,7 @@ export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
 
 export const CreateCompanyBody = zod.object({
   "legalName": zod.string().min(1),
-  "phone": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "website": zod.string().nullish(),
-  "contactName": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
