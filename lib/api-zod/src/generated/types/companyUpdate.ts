@@ -10,13 +10,7 @@ export interface CompanyUpdate {
   /** @minLength 1 */
   legalName?: string;
   /** @nullable */
-  phone?: string | null;
-  /** @nullable */
-  email?: string | null;
-  /** @nullable */
   website?: string | null;
-  /** @nullable */
-  contactName?: string | null;
   /** @nullable */
   notes?: string | null;
 }

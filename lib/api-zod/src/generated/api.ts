@@ -1084,6 +1084,28 @@ export const ListCompaniesResponseItem = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1148,6 +1170,28 @@ export const CreateCompanyResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1253,6 +1297,28 @@ export const GetCompanyResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1328,10 +1394,7 @@ export const UpdateCompanyParams = zod.object({
 
 export const UpdateCompanyBody = zod.object({
   "legalName": zod.string().min(1).optional(),
-  "phone": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "website": zod.string().nullish(),
-  "contactName": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -1365,6 +1428,28 @@ export const UpdateCompanyResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1504,6 +1589,28 @@ export const CreateCompanyAddressResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1618,6 +1725,28 @@ export const UpdateCompanyAddressResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1719,6 +1848,28 @@ export const DeleteCompanyAddressResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1858,6 +2009,28 @@ export const CreateCompanyBusinessClassificationResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1976,6 +2149,28 @@ export const UpdateCompanyBusinessClassificationResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2077,6 +2272,968 @@ export const DeleteCompanyBusinessClassificationResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary List a company's contact records
+ */
+export const ListCompanyContactsParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+export const ListCompanyContactsResponseItem = zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListCompanyContactsResponse = zod.array(ListCompanyContactsResponseItem)
+
+
+/**
+ * Adds a contact record when at least one representative, title, phone, or email value is supplied.
+ * @summary Add a contact record to a company
+ */
+export const CreateCompanyContactParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+
+
+
+
+export const CreateCompanyContactBody = zod.object({
+  "companyRepresentative": zod.string().nullish(),
+  "representativeTitle": zod.string().nullish(),
+  "phones": zod.array(zod.string().min(1)).optional(),
+  "emails": zod.array(zod.string().min(1)).optional()
+}).describe('At least one representative, title, phone, or email value must be supplied.')
+
+export const CreateCompanyContactResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Updates a contact record without changing its internal ID or Company relationship.
+ * @summary Edit a company's contact record
+ */
+export const UpdateCompanyContactParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "contactId": zod.coerce.string().describe('Internal contact record ID')
+})
+
+export const UpdateCompanyContactBody = zod.object({
+  "companyRepresentative": zod.string().nullish(),
+  "representativeTitle": zod.string().nullish()
+})
+
+export const UpdateCompanyContactResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Delete a company's contact record
+ */
+export const DeleteCompanyContactParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "contactId": zod.coerce.string().describe('Internal contact record ID')
+})
+
+export const DeleteCompanyContactResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Add a phone value to a company contact
+ */
+export const AddCompanyContactPhoneParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "contactId": zod.coerce.string().describe('Internal contact record ID')
+})
+
+
+
+
+export const AddCompanyContactPhoneBody = zod.object({
+  "value": zod.string().min(1)
+})
+
+export const AddCompanyContactPhoneResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Remove a phone value from a company contact
+ */
+export const DeleteCompanyContactPhoneParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "contactId": zod.coerce.string().describe('Internal contact record ID'),
+  "phoneId": zod.coerce.string().describe('Internal contact phone value ID')
+})
+
+export const DeleteCompanyContactPhoneResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Add an email value to a company contact
+ */
+export const AddCompanyContactEmailParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "contactId": zod.coerce.string().describe('Internal contact record ID')
+})
+
+
+
+
+export const AddCompanyContactEmailBody = zod.object({
+  "value": zod.string().min(1)
+})
+
+export const AddCompanyContactEmailResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Remove an email value from a company contact
+ */
+export const DeleteCompanyContactEmailParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "contactId": zod.coerce.string().describe('Internal contact record ID'),
+  "emailId": zod.coerce.string().describe('Internal contact email value ID')
+})
+
+export const DeleteCompanyContactEmailResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2206,6 +3363,28 @@ export const CreateCompanyAlternateNameResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2316,6 +3495,28 @@ export const UpdateCompanyAlternateNameResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2416,6 +3617,28 @@ export const DeleteCompanyAlternateNameResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2529,6 +3752,28 @@ export const ConnectCompanyReturnedBusinessRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2630,6 +3875,28 @@ export const DisconnectCompanyReturnedBusinessRecordResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2790,6 +4057,28 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3012,6 +4301,28 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3242,6 +4553,28 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3486,6 +4819,28 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3721,6 +5076,28 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3966,6 +5343,28 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4190,6 +5589,28 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4427,6 +5848,28 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4669,6 +6112,28 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4895,6 +6360,28 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5131,6 +6618,28 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -5355,6 +6864,28 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5588,6 +7119,28 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -5809,6 +7362,28 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -6042,6 +7617,28 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -6263,6 +7860,28 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "state": zod.string().nullable(),
   "zipCode": zod.string().nullable(),
   "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),

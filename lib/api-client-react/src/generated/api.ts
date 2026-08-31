@@ -39,6 +39,10 @@ import type {
   CompanyBusinessClassificationRecord,
   CompanyBusinessClassificationRecordInput,
   CompanyConnectionInput,
+  CompanyContactRecord,
+  CompanyContactRecordInput,
+  CompanyContactRecordUpdate,
+  CompanyContactValueInput,
   CompanyInput,
   CompanySummary,
   CompanyUpdate,
@@ -2793,6 +2797,602 @@ export const useDeleteCompanyBusinessClassification = <TError = ErrorType<Error>
         TContext
       > => {
       return useMutation(getDeleteCompanyBusinessClassificationMutationOptions(options));
+    }
+
+export const getListCompanyContactsUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts`
+}
+
+/**
+ * @summary List a company's contact records
+ */
+export const listCompanyContacts = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CompanyContactRecord[]> => {
+
+  return customFetch<CompanyContactRecord[]>(getListCompanyContactsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCompanyContactsQueryKey = (id: string,) => {
+    return [
+    `/api/companies/${id}/contacts`
+    ] as const;
+    }
+
+
+export const getListCompanyContactsQueryOptions = <TData = Awaited<ReturnType<typeof listCompanyContacts>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyContacts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCompanyContactsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompanyContacts>>> = ({ signal }) => listCompanyContacts(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompanyContacts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCompanyContactsQueryResult = NonNullable<Awaited<ReturnType<typeof listCompanyContacts>>>
+export type ListCompanyContactsQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List a company's contact records
+ */
+
+export function useListCompanyContacts<TData = Awaited<ReturnType<typeof listCompanyContacts>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyContacts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCompanyContactsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCompanyContactUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts`
+}
+
+/**
+ * Adds a contact record when at least one representative, title, phone, or email value is supplied.
+ * @summary Add a contact record to a company
+ */
+export const createCompanyContact = async (id: string,
+    companyContactRecordInput: CompanyContactRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getCreateCompanyContactUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyContactRecordInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCompanyContactMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyContact>>, TError,{id: string;data: BodyType<CompanyContactRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCompanyContact>>, TError,{id: string;data: BodyType<CompanyContactRecordInput>}, TContext> => {
+
+const mutationKey = ['createCompanyContact'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCompanyContact>>, {id: string;data: BodyType<CompanyContactRecordInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createCompanyContact(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCompanyContactMutationResult = NonNullable<Awaited<ReturnType<typeof createCompanyContact>>>
+    export type CreateCompanyContactMutationBody = BodyType<CompanyContactRecordInput>
+    export type CreateCompanyContactMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a contact record to a company
+ */
+export const useCreateCompanyContact = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyContact>>, TError,{id: string;data: BodyType<CompanyContactRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCompanyContact>>,
+        TError,
+        {id: string;data: BodyType<CompanyContactRecordInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCompanyContactMutationOptions(options));
+    }
+
+export const getUpdateCompanyContactUrl = (id: string,
+    contactId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts/${contactId}`
+}
+
+/**
+ * Updates a contact record without changing its internal ID or Company relationship.
+ * @summary Edit a company's contact record
+ */
+export const updateCompanyContact = async (id: string,
+    contactId: string,
+    companyContactRecordUpdate: CompanyContactRecordUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getUpdateCompanyContactUrl(id,contactId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyContactRecordUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyContactMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyContact>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactRecordUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompanyContact>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactRecordUpdate>}, TContext> => {
+
+const mutationKey = ['updateCompanyContact'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompanyContact>>, {id: string;contactId: string;data: BodyType<CompanyContactRecordUpdate>}> = (props) => {
+          const {id,contactId,data} = props ?? {};
+
+          return  updateCompanyContact(id,contactId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyContactMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompanyContact>>>
+    export type UpdateCompanyContactMutationBody = BodyType<CompanyContactRecordUpdate>
+    export type UpdateCompanyContactMutationError = ErrorType<Error>
+
+    /**
+ * @summary Edit a company's contact record
+ */
+export const useUpdateCompanyContact = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyContact>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactRecordUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompanyContact>>,
+        TError,
+        {id: string;contactId: string;data: BodyType<CompanyContactRecordUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyContactMutationOptions(options));
+    }
+
+export const getDeleteCompanyContactUrl = (id: string,
+    contactId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts/${contactId}`
+}
+
+/**
+ * @summary Delete a company's contact record
+ */
+export const deleteCompanyContact = async (id: string,
+    contactId: string, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getDeleteCompanyContactUrl(id,contactId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCompanyContactMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContact>>, TError,{id: string;contactId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContact>>, TError,{id: string;contactId: string}, TContext> => {
+
+const mutationKey = ['deleteCompanyContact'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompanyContact>>, {id: string;contactId: string}> = (props) => {
+          const {id,contactId} = props ?? {};
+
+          return  deleteCompanyContact(id,contactId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCompanyContactMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCompanyContact>>>
+
+    export type DeleteCompanyContactMutationError = ErrorType<Error>
+
+    /**
+ * @summary Delete a company's contact record
+ */
+export const useDeleteCompanyContact = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContact>>, TError,{id: string;contactId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCompanyContact>>,
+        TError,
+        {id: string;contactId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCompanyContactMutationOptions(options));
+    }
+
+export const getAddCompanyContactPhoneUrl = (id: string,
+    contactId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts/${contactId}/phones`
+}
+
+/**
+ * @summary Add a phone value to a company contact
+ */
+export const addCompanyContactPhone = async (id: string,
+    contactId: string,
+    companyContactValueInput: CompanyContactValueInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getAddCompanyContactPhoneUrl(id,contactId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyContactValueInput)
+  }
+);}
+
+
+
+
+
+export const getAddCompanyContactPhoneMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompanyContactPhone>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactValueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCompanyContactPhone>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactValueInput>}, TContext> => {
+
+const mutationKey = ['addCompanyContactPhone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCompanyContactPhone>>, {id: string;contactId: string;data: BodyType<CompanyContactValueInput>}> = (props) => {
+          const {id,contactId,data} = props ?? {};
+
+          return  addCompanyContactPhone(id,contactId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCompanyContactPhoneMutationResult = NonNullable<Awaited<ReturnType<typeof addCompanyContactPhone>>>
+    export type AddCompanyContactPhoneMutationBody = BodyType<CompanyContactValueInput>
+    export type AddCompanyContactPhoneMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a phone value to a company contact
+ */
+export const useAddCompanyContactPhone = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompanyContactPhone>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactValueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCompanyContactPhone>>,
+        TError,
+        {id: string;contactId: string;data: BodyType<CompanyContactValueInput>},
+        TContext
+      > => {
+      return useMutation(getAddCompanyContactPhoneMutationOptions(options));
+    }
+
+export const getDeleteCompanyContactPhoneUrl = (id: string,
+    contactId: string,
+    phoneId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts/${contactId}/phones/${phoneId}`
+}
+
+/**
+ * @summary Remove a phone value from a company contact
+ */
+export const deleteCompanyContactPhone = async (id: string,
+    contactId: string,
+    phoneId: string, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getDeleteCompanyContactPhoneUrl(id,contactId,phoneId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCompanyContactPhoneMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContactPhone>>, TError,{id: string;contactId: string;phoneId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContactPhone>>, TError,{id: string;contactId: string;phoneId: string}, TContext> => {
+
+const mutationKey = ['deleteCompanyContactPhone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompanyContactPhone>>, {id: string;contactId: string;phoneId: string}> = (props) => {
+          const {id,contactId,phoneId} = props ?? {};
+
+          return  deleteCompanyContactPhone(id,contactId,phoneId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCompanyContactPhoneMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCompanyContactPhone>>>
+
+    export type DeleteCompanyContactPhoneMutationError = ErrorType<Error>
+
+    /**
+ * @summary Remove a phone value from a company contact
+ */
+export const useDeleteCompanyContactPhone = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContactPhone>>, TError,{id: string;contactId: string;phoneId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCompanyContactPhone>>,
+        TError,
+        {id: string;contactId: string;phoneId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCompanyContactPhoneMutationOptions(options));
+    }
+
+export const getAddCompanyContactEmailUrl = (id: string,
+    contactId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts/${contactId}/emails`
+}
+
+/**
+ * @summary Add an email value to a company contact
+ */
+export const addCompanyContactEmail = async (id: string,
+    contactId: string,
+    companyContactValueInput: CompanyContactValueInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getAddCompanyContactEmailUrl(id,contactId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyContactValueInput)
+  }
+);}
+
+
+
+
+
+export const getAddCompanyContactEmailMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompanyContactEmail>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactValueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCompanyContactEmail>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactValueInput>}, TContext> => {
+
+const mutationKey = ['addCompanyContactEmail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCompanyContactEmail>>, {id: string;contactId: string;data: BodyType<CompanyContactValueInput>}> = (props) => {
+          const {id,contactId,data} = props ?? {};
+
+          return  addCompanyContactEmail(id,contactId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCompanyContactEmailMutationResult = NonNullable<Awaited<ReturnType<typeof addCompanyContactEmail>>>
+    export type AddCompanyContactEmailMutationBody = BodyType<CompanyContactValueInput>
+    export type AddCompanyContactEmailMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add an email value to a company contact
+ */
+export const useAddCompanyContactEmail = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompanyContactEmail>>, TError,{id: string;contactId: string;data: BodyType<CompanyContactValueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCompanyContactEmail>>,
+        TError,
+        {id: string;contactId: string;data: BodyType<CompanyContactValueInput>},
+        TContext
+      > => {
+      return useMutation(getAddCompanyContactEmailMutationOptions(options));
+    }
+
+export const getDeleteCompanyContactEmailUrl = (id: string,
+    contactId: string,
+    emailId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/contacts/${contactId}/emails/${emailId}`
+}
+
+/**
+ * @summary Remove an email value from a company contact
+ */
+export const deleteCompanyContactEmail = async (id: string,
+    contactId: string,
+    emailId: string, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getDeleteCompanyContactEmailUrl(id,contactId,emailId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCompanyContactEmailMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContactEmail>>, TError,{id: string;contactId: string;emailId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContactEmail>>, TError,{id: string;contactId: string;emailId: string}, TContext> => {
+
+const mutationKey = ['deleteCompanyContactEmail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompanyContactEmail>>, {id: string;contactId: string;emailId: string}> = (props) => {
+          const {id,contactId,emailId} = props ?? {};
+
+          return  deleteCompanyContactEmail(id,contactId,emailId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCompanyContactEmailMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCompanyContactEmail>>>
+
+    export type DeleteCompanyContactEmailMutationError = ErrorType<Error>
+
+    /**
+ * @summary Remove an email value from a company contact
+ */
+export const useDeleteCompanyContactEmail = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyContactEmail>>, TError,{id: string;contactId: string;emailId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCompanyContactEmail>>,
+        TError,
+        {id: string;contactId: string;emailId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCompanyContactEmailMutationOptions(options));
     }
 
 export const getListCompanyAlternateNamesUrl = (id: string,) => {

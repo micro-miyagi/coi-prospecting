@@ -63,6 +63,9 @@ import {
   companyAlternateNamesTable,
   companyAddressRecordsTable,
   companyBusinessClassificationRecordsTable,
+  companyContactEmailsTable,
+  companyContactPhonesTable,
+  companyContactRecordsTable,
   companiesTable,
   db,
   deliveriesTable,
@@ -106,6 +109,91 @@ const addressSelection = {
   createdAt: companyAddressRecordsTable.createdAt,
   updatedAt: companyAddressRecordsTable.updatedAt,
 };
+
+const contactSelection = {
+  id: companyContactRecordsTable.id,
+  companyId: companyContactRecordsTable.companyId,
+  companyRepresentative: companyContactRecordsTable.companyRepresentative,
+  representativeTitle: companyContactRecordsTable.representativeTitle,
+  createdAt: companyContactRecordsTable.createdAt,
+  updatedAt: companyContactRecordsTable.updatedAt,
+};
+
+const contactPhoneSelection = {
+  id: companyContactPhonesTable.id,
+  contactRecordId: companyContactPhonesTable.contactRecordId,
+  value: companyContactPhonesTable.value,
+  createdAt: companyContactPhonesTable.createdAt,
+  updatedAt: companyContactPhonesTable.updatedAt,
+};
+
+const contactEmailSelection = {
+  id: companyContactEmailsTable.id,
+  contactRecordId: companyContactEmailsTable.contactRecordId,
+  value: companyContactEmailsTable.value,
+  createdAt: companyContactEmailsTable.createdAt,
+  updatedAt: companyContactEmailsTable.updatedAt,
+};
+
+async function listCompanyContacts(companyId: string) {
+  const [contacts, phones, emails] = await Promise.all([
+    db
+      .select(contactSelection)
+      .from(companyContactRecordsTable)
+      .where(eq(companyContactRecordsTable.companyId, companyId))
+      .orderBy(
+        asc(companyContactRecordsTable.createdAt),
+        asc(companyContactRecordsTable.companyRepresentative),
+      ),
+    db
+      .select(contactPhoneSelection)
+      .from(companyContactPhonesTable)
+      .innerJoin(
+        companyContactRecordsTable,
+        eq(
+          companyContactPhonesTable.contactRecordId,
+          companyContactRecordsTable.id,
+        ),
+      )
+      .where(eq(companyContactRecordsTable.companyId, companyId))
+      .orderBy(
+        asc(companyContactPhonesTable.createdAt),
+        asc(companyContactPhonesTable.value),
+      ),
+    db
+      .select(contactEmailSelection)
+      .from(companyContactEmailsTable)
+      .innerJoin(
+        companyContactRecordsTable,
+        eq(
+          companyContactEmailsTable.contactRecordId,
+          companyContactRecordsTable.id,
+        ),
+      )
+      .where(eq(companyContactRecordsTable.companyId, companyId))
+      .orderBy(
+        asc(companyContactEmailsTable.createdAt),
+        asc(companyContactEmailsTable.value),
+      ),
+  ]);
+  const phonesByContact = new Map<string, typeof phones>();
+  for (const phone of phones) {
+    const values = phonesByContact.get(phone.contactRecordId) ?? [];
+    values.push(phone);
+    phonesByContact.set(phone.contactRecordId, values);
+  }
+  const emailsByContact = new Map<string, typeof emails>();
+  for (const email of emails) {
+    const values = emailsByContact.get(email.contactRecordId) ?? [];
+    values.push(email);
+    emailsByContact.set(email.contactRecordId, values);
+  }
+  return contacts.map((contact) => ({
+    ...contact,
+    phones: phonesByContact.get(contact.id) ?? [],
+    emails: emailsByContact.get(contact.id) ?? [],
+  }));
+}
 
 const returnedBusinessRecordSelection = {
   id: returnedBusinessRecordsTable.id,
@@ -179,7 +267,8 @@ function permanentId(): string {
 
 function policyRecordId(): string {
   const value =
-    Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 8), 16) % 1_000_000;
+    Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 8), 16) %
+    1_000_000;
   return `POL-${value.toString().padStart(6, "0")}`;
 }
 
@@ -265,7 +354,8 @@ async function findInsuranceInformation(
     .select({
       id: commercialRiskProfileInsuranceInformationTable.id,
       profileId: commercialRiskProfileInsuranceInformationTable.profileId,
-      incumbentAgency: commercialRiskProfileInsuranceInformationTable.incumbentAgency,
+      incumbentAgency:
+        commercialRiskProfileInsuranceInformationTable.incumbentAgency,
       incumbentAgencyAddress:
         commercialRiskProfileInsuranceInformationTable.incumbentAgencyAddress,
       incumbentProducer:
@@ -300,9 +390,7 @@ async function findInsuranceInformation(
           information.id,
         ),
       )
-      .orderBy(
-        asc(commercialRiskProfileInsuranceNamedInsuredsTable.createdAt),
-      ),
+      .orderBy(asc(commercialRiskProfileInsuranceNamedInsuredsTable.createdAt)),
     db
       .select({
         value: commercialRiskProfileInsuranceAgencyPhonesTable.phoneNumber,
@@ -374,13 +462,19 @@ async function findInsuranceInformation(
       : db
           .select()
           .from(commercialRiskProfilePolicyDeductiblesTable)
-          .where(inArray(commercialRiskProfilePolicyDeductiblesTable.policyRecordId, policyIds))
+          .where(
+            inArray(
+              commercialRiskProfilePolicyDeductiblesTable.policyRecordId,
+              policyIds,
+            ),
+          )
           .orderBy(asc(commercialRiskProfilePolicyDeductiblesTable.createdAt)),
     policyIds.length === 0
       ? []
       : db
           .select({
-            policyRecordId: commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+            policyRecordId:
+              commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
             ...coiRecordSelection,
           })
           .from(commercialRiskProfilePolicyCoiRecordsTable)
@@ -420,9 +514,7 @@ async function findInsuranceInformation(
               policyIds,
             ),
           )
-          .orderBy(
-            asc(commercialRiskProfilePolicyLimitRecordsTable.createdAt),
-          ),
+          .orderBy(asc(commercialRiskProfilePolicyLimitRecordsTable.createdAt)),
   ]);
   const deductiblesByPolicy = new Map<string, number[]>();
   for (const deductible of deductibles) {
@@ -528,8 +620,13 @@ async function findProfile(id: string) {
 
   if (!profile) return undefined;
 
-  const [companyRecords, alternateNames, businessClassifications, addresses] =
-    await Promise.all([
+  const [
+    companyRecords,
+    alternateNames,
+    businessClassifications,
+    addresses,
+    contacts,
+  ] = await Promise.all([
     db
       .select({ id: returnedBusinessRecordsTable.id })
       .from(returnedBusinessRecordsTable)
@@ -581,6 +678,7 @@ async function findProfile(id: string) {
         asc(companyAddressRecordsTable.addressType),
         asc(companyAddressRecordsTable.addressLine1),
       ),
+    listCompanyContacts(profile.companyId),
   ]);
 
   const records = await db
@@ -599,7 +697,10 @@ async function findProfile(id: string) {
     )
     .innerJoin(
       recordsRequestsTable,
-      eq(returnedBusinessRecordsTable.recordsRequestId, recordsRequestsTable.id),
+      eq(
+        returnedBusinessRecordsTable.recordsRequestId,
+        recordsRequestsTable.id,
+      ),
     )
     .leftJoin(
       deliveriesTable,
@@ -607,14 +708,12 @@ async function findProfile(id: string) {
     )
     .leftJoin(
       deliverySourceFilesTable,
-      eq(returnedBusinessRecordsTable.sourceFileId, deliverySourceFilesTable.id),
-    )
-    .where(
       eq(
-        commercialRiskProfileReturnedBusinessRecordsTable.profileId,
-        id,
+        returnedBusinessRecordsTable.sourceFileId,
+        deliverySourceFilesTable.id,
       ),
     )
+    .where(eq(commercialRiskProfileReturnedBusinessRecordsTable.profileId, id))
     .orderBy(
       asc(commercialRiskProfileReturnedBusinessRecordsTable.createdAt),
       asc(returnedBusinessRecordsTable.businessName),
@@ -639,8 +738,7 @@ async function findProfile(id: string) {
 
   const coiByRecord = new Map<string, typeof supportingCoiRecords>();
   for (const coiRecord of supportingCoiRecords) {
-    const current =
-      coiByRecord.get(coiRecord.returnedBusinessRecordId) ?? [];
+    const current = coiByRecord.get(coiRecord.returnedBusinessRecordId) ?? [];
     current.push(coiRecord);
     coiByRecord.set(coiRecord.returnedBusinessRecordId, current);
   }
@@ -659,10 +757,7 @@ async function findProfile(id: string) {
     .from(commercialRiskProfileCoiRecordsTable)
     .innerJoin(
       coiRecordsTable,
-      eq(
-        commercialRiskProfileCoiRecordsTable.coiRecordId,
-        coiRecordsTable.id,
-      ),
+      eq(commercialRiskProfileCoiRecordsTable.coiRecordId, coiRecordsTable.id),
     )
     .innerJoin(
       returnedBusinessRecordsTable,
@@ -694,6 +789,7 @@ async function findProfile(id: string) {
       alternateNames,
       businessClassifications,
       addresses,
+      contacts,
       returnedBusinessRecordCount: companyRecords.length,
     },
     returnedBusinessRecords,
@@ -764,7 +860,8 @@ async function findPolicyLimitRecordForProfile(
   const [record] = await db
     .select({
       id: commercialRiskProfilePolicyLimitRecordsTable.id,
-      policyRecordId: commercialRiskProfilePolicyLimitRecordsTable.policyRecordId,
+      policyRecordId:
+        commercialRiskProfilePolicyLimitRecordsTable.policyRecordId,
     })
     .from(commercialRiskProfilePolicyLimitRecordsTable)
     .innerJoin(
@@ -791,14 +888,8 @@ async function findPolicyLimitRecordForProfile(
     .where(
       and(
         eq(commercialRiskProfilesTable.id, profileId),
-        eq(
-          commercialRiskProfilePolicyRecordsTable.id,
-          policyRecordIdValue,
-        ),
-        eq(
-          commercialRiskProfilePolicyLimitRecordsTable.id,
-          limitRecordIdValue,
-        ),
+        eq(commercialRiskProfilePolicyRecordsTable.id, policyRecordIdValue),
+        eq(commercialRiskProfilePolicyLimitRecordsTable.id, limitRecordIdValue),
       ),
     );
   return record;
@@ -831,8 +922,7 @@ router.get("/commercial-risk-profiles", async (_req, res): Promise<void> => {
       ),
     db
       .select({
-        profileId:
-          commercialRiskProfileReturnedBusinessRecordsTable.profileId,
+        profileId: commercialRiskProfileReturnedBusinessRecordsTable.profileId,
       })
       .from(commercialRiskProfileReturnedBusinessRecordsTable),
     db
@@ -881,7 +971,9 @@ router.post("/commercial-risk-profiles", async (req, res): Promise<void> => {
     .from(commercialRiskProfilesTable)
     .where(eq(commercialRiskProfilesTable.companyId, company.id));
   if (existingProfile) {
-    res.status(409).json({ error: "Company already has a commercial risk profile" });
+    res
+      .status(409)
+      .json({ error: "Company already has a commercial risk profile" });
     return;
   }
 
@@ -900,7 +992,9 @@ router.post("/commercial-risk-profiles", async (req, res): Promise<void> => {
     })
     .returning({ id: commercialRiskProfilesTable.id });
   if (!created) {
-    res.status(409).json({ error: "Company already has a commercial risk profile" });
+    res
+      .status(409)
+      .json({ error: "Company already has a commercial risk profile" });
     return;
   }
 
@@ -920,53 +1014,59 @@ router.get("/commercial-risk-profiles/:id", async (req, res): Promise<void> => {
   res.json(GetCommercialRiskProfileResponse.parse(profile));
 });
 
-router.patch("/commercial-risk-profiles/:id", async (req, res): Promise<void> => {
-  const params = UpdateCommercialRiskProfileParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: params.error.message });
-    return;
-  }
-  const parsed = UpdateCommercialRiskProfileBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-  if (Object.keys(parsed.data).length === 0) {
-    res.status(400).json({ error: "At least one field is required" });
-    return;
-  }
+router.patch(
+  "/commercial-risk-profiles/:id",
+  async (req, res): Promise<void> => {
+    const params = UpdateCommercialRiskProfileParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpdateCommercialRiskProfileBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    if (Object.keys(parsed.data).length === 0) {
+      res.status(400).json({ error: "At least one field is required" });
+      return;
+    }
 
-  const [existing] = await db
-    .select({ id: commercialRiskProfilesTable.id })
-    .from(commercialRiskProfilesTable)
-    .where(eq(commercialRiskProfilesTable.id, params.data.id));
-  if (!existing) {
-    res.status(404).json({ error: "Commercial risk profile not found" });
-    return;
-  }
+    const [existing] = await db
+      .select({ id: commercialRiskProfilesTable.id })
+      .from(commercialRiskProfilesTable)
+      .where(eq(commercialRiskProfilesTable.id, params.data.id));
+    if (!existing) {
+      res.status(404).json({ error: "Commercial risk profile not found" });
+      return;
+    }
 
-  await db
-    .update(commercialRiskProfilesTable)
-    .set({
-      ...(parsed.data.profileStatus === undefined
-        ? {}
-        : { profileStatus: parsed.data.profileStatus }),
-      ...(parsed.data.lastVerifiedDate === undefined
-        ? {}
-        : { lastVerifiedDate: normalizeDate(parsed.data.lastVerifiedDate) ?? null }),
-      ...(parsed.data.dataAsOfDate === undefined
-        ? {}
-        : { dataAsOfDate: normalizeDate(parsed.data.dataAsOfDate) ?? null }),
-      ...(parsed.data.internalNotes === undefined
-        ? {}
-        : { internalNotes: normalizeOptional(parsed.data.internalNotes) }),
-    })
-    .where(eq(commercialRiskProfilesTable.id, params.data.id));
+    await db
+      .update(commercialRiskProfilesTable)
+      .set({
+        ...(parsed.data.profileStatus === undefined
+          ? {}
+          : { profileStatus: parsed.data.profileStatus }),
+        ...(parsed.data.lastVerifiedDate === undefined
+          ? {}
+          : {
+              lastVerifiedDate:
+                normalizeDate(parsed.data.lastVerifiedDate) ?? null,
+            }),
+        ...(parsed.data.dataAsOfDate === undefined
+          ? {}
+          : { dataAsOfDate: normalizeDate(parsed.data.dataAsOfDate) ?? null }),
+        ...(parsed.data.internalNotes === undefined
+          ? {}
+          : { internalNotes: normalizeOptional(parsed.data.internalNotes) }),
+      })
+      .where(eq(commercialRiskProfilesTable.id, params.data.id));
 
-  const profile = await findProfileOrRespond(params.data.id, res);
-  if (!profile) return;
-  res.json(UpdateCommercialRiskProfileResponse.parse(profile));
-});
+    const profile = await findProfileOrRespond(params.data.id, res);
+    if (!profile) return;
+    res.json(UpdateCommercialRiskProfileResponse.parse(profile));
+  },
+);
 
 router.put(
   "/commercial-risk-profiles/:id/insurance-information",
@@ -976,9 +1076,8 @@ router.put(
       res.status(400).json({ error: params.error.message });
       return;
     }
-    const parsed = UpsertCommercialRiskProfileInsuranceInformationBody.safeParse(
-      req.body,
-    );
+    const parsed =
+      UpsertCommercialRiskProfileInsuranceInformationBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.message });
       return;
@@ -995,8 +1094,12 @@ router.put(
 
     const namedInsureds = normalizeList(parsed.data.namedInsureds);
     const agencyPhoneNumbers = normalizeList(parsed.data.agencyPhoneNumbers);
-    const agencyEmailAddresses = normalizeList(parsed.data.agencyEmailAddresses);
-    const producerPhoneNumbers = normalizeList(parsed.data.producerPhoneNumbers);
+    const agencyEmailAddresses = normalizeList(
+      parsed.data.agencyEmailAddresses,
+    );
+    const producerPhoneNumbers = normalizeList(
+      parsed.data.producerPhoneNumbers,
+    );
     const producerEmailAddresses = normalizeList(
       parsed.data.producerEmailAddresses,
     );
@@ -1080,13 +1183,15 @@ router.put(
         );
 
       if (namedInsureds.length > 0) {
-        await tx.insert(commercialRiskProfileInsuranceNamedInsuredsTable).values(
-          namedInsureds.map((namedInsuredAsShown) => ({
-            id: `CRI-${randomUUID().toUpperCase()}`,
-            insuranceInformationId: id,
-            namedInsuredAsShown,
-          })),
-        );
+        await tx
+          .insert(commercialRiskProfileInsuranceNamedInsuredsTable)
+          .values(
+            namedInsureds.map((namedInsuredAsShown) => ({
+              id: `CRI-${randomUUID().toUpperCase()}`,
+              insuranceInformationId: id,
+              namedInsuredAsShown,
+            })),
+          );
       }
       if (agencyPhoneNumbers.length > 0) {
         await tx.insert(commercialRiskProfileInsuranceAgencyPhonesTable).values(
@@ -1134,7 +1239,9 @@ router.put(
 
     const updated = await findProfileOrRespond(profile.id, res);
     if (!updated) return;
-    res.json(UpsertCommercialRiskProfileInsuranceInformationResponse.parse(updated));
+    res.json(
+      UpsertCommercialRiskProfileInsuranceInformationResponse.parse(updated),
+    );
   },
 );
 
@@ -1144,7 +1251,9 @@ router.post(
     const params = CreateCommercialRiskProfilePolicyRecordParams.safeParse(
       req.params,
     );
-    const parsed = CreateCommercialRiskProfilePolicyRecordBody.safeParse(req.body);
+    const parsed = CreateCommercialRiskProfilePolicyRecordBody.safeParse(
+      req.body,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1230,7 +1339,9 @@ router.patch(
     const params = UpdateCommercialRiskProfilePolicyRecordParams.safeParse(
       req.params,
     );
-    const parsed = UpdateCommercialRiskProfilePolicyRecordBody.safeParse(req.body);
+    const parsed = UpdateCommercialRiskProfilePolicyRecordBody.safeParse(
+      req.body,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1244,7 +1355,9 @@ router.patch(
       params.data.policyRecordId,
     );
     if (!record) {
-      res.status(404).json({ error: "Policy Record not found for this profile" });
+      res
+        .status(404)
+        .json({ error: "Policy Record not found for this profile" });
       return;
     }
 
@@ -1301,7 +1414,9 @@ router.delete(
       params.data.policyRecordId,
     );
     if (!record) {
-      res.status(404).json({ error: "Policy Record not found for this profile" });
+      res
+        .status(404)
+        .json({ error: "Policy Record not found for this profile" });
       return;
     }
     await db
@@ -1316,10 +1431,12 @@ router.delete(
 router.post(
   "/commercial-risk-profiles/:id/policy-records/:policyRecordId/limit-records",
   async (req, res): Promise<void> => {
-    const params =
-      CreateCommercialRiskProfilePolicyLimitRecordParams.safeParse(req.params);
-    const parsed =
-      CreateCommercialRiskProfilePolicyLimitRecordBody.safeParse(req.body);
+    const params = CreateCommercialRiskProfilePolicyLimitRecordParams.safeParse(
+      req.params,
+    );
+    const parsed = CreateCommercialRiskProfilePolicyLimitRecordBody.safeParse(
+      req.body,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1339,7 +1456,9 @@ router.post(
       params.data.policyRecordId,
     );
     if (!policyRecord) {
-      res.status(404).json({ error: "Policy Record not found for this profile" });
+      res
+        .status(404)
+        .json({ error: "Policy Record not found for this profile" });
       return;
     }
 
@@ -1370,16 +1489,14 @@ router.post(
       const candidate = `LIMIT-${(allocation.nextValue - 1)
         .toString()
         .padStart(6, "0")}`;
-      await tx
-        .insert(commercialRiskProfilePolicyLimitRecordsTable)
-        .values({
-          id: candidate,
-          policyRecordId: policyRecord.id,
-          limitType: normalized.limitType,
-          limitAmount: normalized.limitAmount,
-          statedLimitValue: normalized.statedLimitValue,
-          currency: normalized.currency,
-        });
+      await tx.insert(commercialRiskProfilePolicyLimitRecordsTable).values({
+        id: candidate,
+        policyRecordId: policyRecord.id,
+        limitType: normalized.limitType,
+        limitAmount: normalized.limitAmount,
+        statedLimitValue: normalized.statedLimitValue,
+        currency: normalized.currency,
+      });
       return candidate;
     });
     if (!createdId) {
@@ -1391,17 +1508,21 @@ router.post(
     if (!updated) return;
     res
       .status(201)
-      .json(CreateCommercialRiskProfilePolicyLimitRecordResponse.parse(updated));
+      .json(
+        CreateCommercialRiskProfilePolicyLimitRecordResponse.parse(updated),
+      );
   },
 );
 
 router.patch(
   "/commercial-risk-profiles/:id/policy-records/:policyRecordId/limit-records/:limitRecordId",
   async (req, res): Promise<void> => {
-    const params =
-      UpdateCommercialRiskProfilePolicyLimitRecordParams.safeParse(req.params);
-    const parsed =
-      UpdateCommercialRiskProfilePolicyLimitRecordBody.safeParse(req.body);
+    const params = UpdateCommercialRiskProfilePolicyLimitRecordParams.safeParse(
+      req.params,
+    );
+    const parsed = UpdateCommercialRiskProfilePolicyLimitRecordBody.safeParse(
+      req.body,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1422,7 +1543,9 @@ router.patch(
       params.data.limitRecordId,
     );
     if (!record) {
-      res.status(404).json({ error: "Limit Record not found for this Policy Record" });
+      res
+        .status(404)
+        .json({ error: "Limit Record not found for this Policy Record" });
       return;
     }
 
@@ -1438,16 +1561,18 @@ router.patch(
 
     const updated = await findProfileOrRespond(params.data.id, res);
     if (!updated) return;
-    res
-      .json(UpdateCommercialRiskProfilePolicyLimitRecordResponse.parse(updated));
+    res.json(
+      UpdateCommercialRiskProfilePolicyLimitRecordResponse.parse(updated),
+    );
   },
 );
 
 router.delete(
   "/commercial-risk-profiles/:id/policy-records/:policyRecordId/limit-records/:limitRecordId",
   async (req, res): Promise<void> => {
-    const params =
-      DeleteCommercialRiskProfilePolicyLimitRecordParams.safeParse(req.params);
+    const params = DeleteCommercialRiskProfilePolicyLimitRecordParams.safeParse(
+      req.params,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1459,7 +1584,9 @@ router.delete(
       params.data.limitRecordId,
     );
     if (!record) {
-      res.status(404).json({ error: "Limit Record not found for this Policy Record" });
+      res
+        .status(404)
+        .json({ error: "Limit Record not found for this Policy Record" });
       return;
     }
 
@@ -1469,8 +1596,9 @@ router.delete(
 
     const updated = await findProfileOrRespond(params.data.id, res);
     if (!updated) return;
-    res
-      .json(DeleteCommercialRiskProfilePolicyLimitRecordResponse.parse(updated));
+    res.json(
+      DeleteCommercialRiskProfilePolicyLimitRecordResponse.parse(updated),
+    );
   },
 );
 
@@ -1478,9 +1606,12 @@ router.post(
   "/commercial-risk-profiles/:id/policy-records/:policyRecordId/coi-records",
   async (req, res): Promise<void> => {
     const params =
-      LinkCommercialRiskProfilePolicyRecordCoiRecordParams.safeParse(req.params);
-    const parsed =
-      LinkCommercialRiskProfilePolicyRecordCoiRecordBody.safeParse(req.body);
+      LinkCommercialRiskProfilePolicyRecordCoiRecordParams.safeParse(
+        req.params,
+      );
+    const parsed = LinkCommercialRiskProfilePolicyRecordCoiRecordBody.safeParse(
+      req.body,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1494,7 +1625,9 @@ router.post(
       params.data.policyRecordId,
     );
     if (!policyRecord) {
-      res.status(404).json({ error: "Policy Record not found for this profile" });
+      res
+        .status(404)
+        .json({ error: "Policy Record not found for this profile" });
       return;
     }
     const [coiRecord] = await db
@@ -1577,7 +1710,9 @@ router.delete(
       params.data.policyRecordId,
     );
     if (!policyRecord) {
-      res.status(404).json({ error: "Policy Record not found for this profile" });
+      res
+        .status(404)
+        .json({ error: "Policy Record not found for this profile" });
       return;
     }
     const [deleted] = await db
@@ -1646,7 +1781,12 @@ router.post(
         companyId: returnedBusinessRecordsTable.companyId,
       })
       .from(returnedBusinessRecordsTable)
-      .where(eq(returnedBusinessRecordsTable.id, parsed.data.returnedBusinessRecordId));
+      .where(
+        eq(
+          returnedBusinessRecordsTable.id,
+          parsed.data.returnedBusinessRecordId,
+        ),
+      );
     if (!record) {
       res.status(404).json({ error: "Returned business record not found" });
       return;
@@ -1665,15 +1805,23 @@ router.post(
         returnedBusinessRecordId: record.id,
       })
       .onConflictDoNothing()
-      .returning({ profileId: commercialRiskProfileReturnedBusinessRecordsTable.profileId });
+      .returning({
+        profileId: commercialRiskProfileReturnedBusinessRecordsTable.profileId,
+      });
     if (!created) {
-      res.status(409).json({ error: "Returned business record is already linked to this profile" });
+      res
+        .status(409)
+        .json({
+          error: "Returned business record is already linked to this profile",
+        });
       return;
     }
 
     const updated = await findProfileOrRespond(profile.id, res);
     if (!updated) return;
-    res.json(LinkCommercialRiskProfileReturnedBusinessRecordResponse.parse(updated));
+    res.json(
+      LinkCommercialRiskProfileReturnedBusinessRecordResponse.parse(updated),
+    );
   },
 );
 
@@ -1707,7 +1855,9 @@ router.delete(
         profileId: commercialRiskProfileReturnedBusinessRecordsTable.profileId,
       });
     if (!deleted) {
-      res.status(404).json({ error: "Returned business record link not found" });
+      res
+        .status(404)
+        .json({ error: "Returned business record link not found" });
       return;
     }
 
@@ -1722,7 +1872,9 @@ router.delete(
 router.post(
   "/commercial-risk-profiles/:id/coi-records",
   async (req, res): Promise<void> => {
-    const params = LinkCommercialRiskProfileCoiRecordParams.safeParse(req.params);
+    const params = LinkCommercialRiskProfileCoiRecordParams.safeParse(
+      req.params,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1779,7 +1931,9 @@ router.post(
         profileId: commercialRiskProfileCoiRecordsTable.profileId,
       });
     if (!created) {
-      res.status(409).json({ error: "COI record is already linked to this profile" });
+      res
+        .status(409)
+        .json({ error: "COI record is already linked to this profile" });
       return;
     }
 
@@ -1792,7 +1946,9 @@ router.post(
 router.delete(
   "/commercial-risk-profiles/:id/coi-records/:coiRecordId",
   async (req, res): Promise<void> => {
-    const params = UnlinkCommercialRiskProfileCoiRecordParams.safeParse(req.params);
+    const params = UnlinkCommercialRiskProfileCoiRecordParams.safeParse(
+      req.params,
+    );
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1804,10 +1960,15 @@ router.delete(
         .where(
           and(
             eq(commercialRiskProfileCoiRecordsTable.profileId, params.data.id),
-            eq(commercialRiskProfileCoiRecordsTable.coiRecordId, params.data.coiRecordId),
+            eq(
+              commercialRiskProfileCoiRecordsTable.coiRecordId,
+              params.data.coiRecordId,
+            ),
           ),
         )
-        .returning({ profileId: commercialRiskProfileCoiRecordsTable.profileId });
+        .returning({
+          profileId: commercialRiskProfileCoiRecordsTable.profileId,
+        });
 
       if (!profileLink) return undefined;
 
@@ -1822,24 +1983,25 @@ router.delete(
           ),
         )
         .where(
-          eq(commercialRiskProfileInsuranceInformationTable.profileId, params.data.id),
+          eq(
+            commercialRiskProfileInsuranceInformationTable.profileId,
+            params.data.id,
+          ),
         );
 
       if (policyRecords.length > 0) {
-        await tx
-          .delete(commercialRiskProfilePolicyCoiRecordsTable)
-          .where(
-            and(
-              eq(
-                commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
-                params.data.coiRecordId,
-              ),
-              inArray(
-                commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
-                policyRecords.map((record) => record.id),
-              ),
+        await tx.delete(commercialRiskProfilePolicyCoiRecordsTable).where(
+          and(
+            eq(
+              commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
+              params.data.coiRecordId,
             ),
-          );
+            inArray(
+              commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+              policyRecords.map((record) => record.id),
+            ),
+          ),
+        );
       }
 
       return profileLink;

@@ -992,6 +992,296 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /companies/{id}/contacts:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+    get:
+      operationId: listCompanyContacts
+      tags: [companies]
+      summary: List a company's contact records
+      responses:
+        "200":
+          description: Contact records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanyContactRecord"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createCompanyContact
+      tags: [companies]
+      summary: Add a contact record to a company
+      description: Adds a contact record when at least one representative, title, phone, or email value is supplied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyContactRecordInput"
+      responses:
+        "201":
+          description: Company with the new contact record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid contact record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/contacts/{contactId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        description: Internal contact record ID
+        schema:
+          type: string
+    patch:
+      operationId: updateCompanyContact
+      tags: [companies]
+      summary: Edit a company's contact record
+      description: Updates a contact record without changing its internal ID or Company relationship.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyContactRecordUpdate"
+      responses:
+        "200":
+          description: Company with the updated contact record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid contact record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or contact record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCompanyContact
+      tags: [companies]
+      summary: Delete a company's contact record
+      responses:
+        "200":
+          description: Company without the deleted contact record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Company or contact record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/contacts/{contactId}/phones:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        description: Internal contact record ID
+        schema:
+          type: string
+    post:
+      operationId: addCompanyContactPhone
+      tags: [companies]
+      summary: Add a phone value to a company contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyContactValueInput"
+      responses:
+        "201":
+          description: Company with the added phone value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid phone value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or contact record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/contacts/{contactId}/phones/{phoneId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        description: Internal contact record ID
+        schema:
+          type: string
+      - name: phoneId
+        in: path
+        required: true
+        description: Internal contact phone value ID
+        schema:
+          type: string
+    delete:
+      operationId: deleteCompanyContactPhone
+      tags: [companies]
+      summary: Remove a phone value from a company contact
+      responses:
+        "200":
+          description: Company without the removed phone value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Removing this value would leave the contact record completely blank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company, contact, or phone value not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/contacts/{contactId}/emails:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        description: Internal contact record ID
+        schema:
+          type: string
+    post:
+      operationId: addCompanyContactEmail
+      tags: [companies]
+      summary: Add an email value to a company contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyContactValueInput"
+      responses:
+        "201":
+          description: Company with the added email value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid email value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or contact record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/contacts/{contactId}/emails/{emailId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        description: Internal contact record ID
+        schema:
+          type: string
+      - name: emailId
+        in: path
+        required: true
+        description: Internal contact email value ID
+        schema:
+          type: string
+    delete:
+      operationId: deleteCompanyContactEmail
+      tags: [companies]
+      summary: Remove an email value from a company contact
+      responses:
+        "200":
+          description: Company without the removed email value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Removing this value would leave the contact record completely blank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company, contact, or email value not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /companies/{id}/alternate-names:
     parameters:
       - name: id
@@ -2286,7 +2576,20 @@ components:
           type: array
           items: { type: string }
         requiresExplicitRequestSelection: { type: boolean }
-      required: [messageId, threadId, receivedAt, senderName, senderEmail, subject, snippet, attachments, reasons, matchedRequestIds, requiresExplicitRequestSelection]
+      required:
+        [
+          messageId,
+          threadId,
+          receivedAt,
+          senderName,
+          senderEmail,
+          subject,
+          snippet,
+          attachments,
+          reasons,
+          matchedRequestIds,
+          requiresExplicitRequestSelection,
+        ]
     GmailReplyImportInput:
       type: object
       properties:
@@ -2295,7 +2598,14 @@ components:
         deliveryType: { $ref: "#/components/schemas/DeliveryType" }
         shortSummary: { type: string, minLength: 1, maxLength: 1000 }
         confirmRequestSelection: { type: boolean }
-      required: [gmailMessageId, recordsRequestId, deliveryType, shortSummary, confirmRequestSelection]
+      required:
+        [
+          gmailMessageId,
+          recordsRequestId,
+          deliveryType,
+          shortSummary,
+          confirmRequestSelection,
+        ]
     DeliveryType:
       type: string
       enum:
@@ -2918,6 +3228,121 @@ components:
           type: ["string", "null"]
         country:
           type: ["string", "null"]
+    CompanyContactPhone:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Internal contact phone value ID
+        contactRecordId:
+          type: string
+          description: Internal contact record ID
+        value:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - contactRecordId
+        - value
+        - createdAt
+        - updatedAt
+    CompanyContactEmail:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Internal contact email value ID
+        contactRecordId:
+          type: string
+          description: Internal contact record ID
+        value:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - contactRecordId
+        - value
+        - createdAt
+        - updatedAt
+    CompanyContactRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Internal contact record ID
+        companyId:
+          type: string
+          description: Permanent company ID
+        companyRepresentative:
+          type: ["string", "null"]
+        representativeTitle:
+          type: ["string", "null"]
+        phones:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyContactPhone"
+        emails:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyContactEmail"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - companyId
+        - companyRepresentative
+        - representativeTitle
+        - phones
+        - emails
+        - createdAt
+        - updatedAt
+    CompanyContactRecordInput:
+      type: object
+      description: At least one representative, title, phone, or email value must be supplied.
+      properties:
+        companyRepresentative:
+          type: ["string", "null"]
+        representativeTitle:
+          type: ["string", "null"]
+        phones:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        emails:
+          type: array
+          items:
+            type: string
+            minLength: 1
+    CompanyContactRecordUpdate:
+      type: object
+      properties:
+        companyRepresentative:
+          type: ["string", "null"]
+        representativeTitle:
+          type: ["string", "null"]
+    CompanyContactValueInput:
+      type: object
+      properties:
+        value:
+          type: string
+          minLength: 1
+      required:
+        - value
     CompanySummary:
       type: object
       properties:
@@ -2940,6 +3365,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompanyAddressRecord"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyContactRecord"
         streetAddress:
           type: ["string", "null"]
         city:
@@ -2977,6 +3406,7 @@ components:
         - alternateNames
         - businessClassifications
         - addresses
+        - contacts
         - streetAddress
         - city
         - state
@@ -3026,13 +3456,7 @@ components:
         legalName:
           type: string
           minLength: 1
-        phone:
-          type: ["string", "null"]
-        email:
-          type: ["string", "null"]
         website:
-          type: ["string", "null"]
-        contactName:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
@@ -3562,4 +3986,3 @@ components:
           type: string
       required:
         - error
-

@@ -678,6 +678,67 @@ export interface CompanyAddressRecordInput {
   country?: string | null;
 }
 
+export interface CompanyContactPhone {
+  /** Internal contact phone value ID */
+  id: string;
+  /** Internal contact record ID */
+  contactRecordId: string;
+  value: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyContactEmail {
+  /** Internal contact email value ID */
+  id: string;
+  /** Internal contact record ID */
+  contactRecordId: string;
+  value: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyContactRecord {
+  /** Internal contact record ID */
+  id: string;
+  /** Permanent company ID */
+  companyId: string;
+  /** @nullable */
+  companyRepresentative: string | null;
+  /** @nullable */
+  representativeTitle: string | null;
+  phones: CompanyContactPhone[];
+  emails: CompanyContactEmail[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * At least one representative, title, phone, or email value must be supplied.
+ */
+export interface CompanyContactRecordInput {
+  /** @nullable */
+  companyRepresentative?: string | null;
+  /** @nullable */
+  representativeTitle?: string | null;
+  /** @items.minLength 1 */
+  phones?: string[];
+  /** @items.minLength 1 */
+  emails?: string[];
+}
+
+export interface CompanyContactRecordUpdate {
+  /** @nullable */
+  companyRepresentative?: string | null;
+  /** @nullable */
+  representativeTitle?: string | null;
+}
+
+export interface CompanyContactValueInput {
+  /** @minLength 1 */
+  value: string;
+}
+
 export interface CompanySummary {
   /** Permanent company ID */
   id: string;
@@ -687,6 +748,7 @@ export interface CompanySummary {
   alternateNames: CompanyAlternateName[];
   businessClassifications: CompanyBusinessClassificationRecord[];
   addresses: CompanyAddressRecord[];
+  contacts: CompanyContactRecord[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */
@@ -737,13 +799,7 @@ export interface CompanyUpdate {
   /** @minLength 1 */
   legalName?: string;
   /** @nullable */
-  phone?: string | null;
-  /** @nullable */
-  email?: string | null;
-  /** @nullable */
   website?: string | null;
-  /** @nullable */
-  contactName?: string | null;
   /** @nullable */
   notes?: string | null;
 }

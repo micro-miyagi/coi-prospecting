@@ -16,6 +16,7 @@ import type {
   CompanyAlternateName,
   CompanyAddressRecord,
   CompanyBusinessClassificationRecord,
+  CompanyContactRecord,
 } from "@workspace/api-zod";
 import app from "../app";
 
@@ -42,12 +43,17 @@ after(async () => {
     await db
       .delete(companyBusinessClassificationRecordsTable)
       .where(
-        inArray(companyBusinessClassificationRecordsTable.companyId, companyIds),
+        inArray(
+          companyBusinessClassificationRecordsTable.companyId,
+          companyIds,
+        ),
       );
     await db
       .delete(companyAlternateNamesTable)
       .where(inArray(companyAlternateNamesTable.companyId, companyIds));
-    await db.delete(companiesTable).where(inArray(companiesTable.id, companyIds));
+    await db
+      .delete(companiesTable)
+      .where(inArray(companiesTable.id, companyIds));
   }
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
@@ -128,7 +134,10 @@ test("company-scoped business classification CRUD preserves values and enforces 
     withCode.businessClassifications[0].classificationSystem,
     "NAICS",
   );
-  assert.equal(withCode.businessClassifications[0].classificationCode, "023620");
+  assert.equal(
+    withCode.businessClassifications[0].classificationCode,
+    "023620",
+  );
   assert.equal(
     withCode.businessClassifications[0].classificationDescription,
     null,
@@ -157,9 +166,7 @@ test("company-scoped business classification CRUD preserves values and enforces 
     "Specialty Trade Contractors, Inc.",
   );
 
-  const list = await api(
-    `/companies/${companyId}/business-classifications`,
-  );
+  const list = await api(`/companies/${companyId}/business-classifications`);
   assert.equal(list.status, 200);
   assert.equal(
     ((await list.json()) as CompanyBusinessClassificationRecord[]).length,
@@ -522,5 +529,258 @@ test("company-scoped address CRUD normalizes values and enforces ownership", asy
     city: "Legacy City",
     state: "OR",
     zipCode: "97000",
+  });
+});
+
+test("company-scoped Contact CRUD stores repeatable values and enforces ownership", async () => {
+  const companyId = `TEST-${randomUUID()}`;
+  const otherCompanyId = `TEST-${randomUUID()}`;
+  companyIds.push(companyId, otherCompanyId);
+  await db.insert(companiesTable).values([
+    {
+      id: companyId,
+      legalName: "Contact API Test",
+      contactName: "Legacy Representative",
+      phone: "Legacy Phone",
+      email: "Legacy Email",
+    },
+    {
+      id: otherCompanyId,
+      legalName: "Other Contact Company",
+    },
+  ]);
+
+  const blank = await api(`/companies/${companyId}/contacts`, {
+    method: "POST",
+    body: JSON.stringify({
+      companyRepresentative: " ",
+      representativeTitle: "",
+      phones: ["  "],
+      emails: [],
+    }),
+  });
+  assert.equal(blank.status, 400);
+
+  const create = await api(`/companies/${companyId}/contacts`, {
+    method: "POST",
+    body: JSON.stringify({
+      companyRepresentative: "  Jordan Lee  ",
+      representativeTitle: "  Risk Manager  ",
+      phones: ["  +1 (203) 555-0100 ext. 8  ", "  "],
+      emails: ["  Jordan.Lee+insurance@example.com  "],
+    }),
+  });
+  assert.equal(create.status, 201);
+  const withContact = (await create.json()) as Company;
+  assert.equal(withContact.contacts.length, 1);
+  const contact = withContact.contacts[0];
+  assert.equal(contact.companyRepresentative, "Jordan Lee");
+  assert.equal(contact.representativeTitle, "Risk Manager");
+  assert.deepEqual(
+    contact.phones.map((value) => value.value),
+    ["+1 (203) 555-0100 ext. 8"],
+  );
+  assert.deepEqual(
+    contact.emails.map((value) => value.value),
+    ["Jordan.Lee+insurance@example.com"],
+  );
+
+  const list = await api(`/companies/${companyId}/contacts`);
+  assert.equal(list.status, 200);
+  assert.equal(((await list.json()) as CompanyContactRecord[]).length, 1);
+
+  const crossCompanyUpdate = await api(
+    `/companies/${otherCompanyId}/contacts/${contact.id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ representativeTitle: "Wrong owner" }),
+    },
+  );
+  assert.equal(crossCompanyUpdate.status, 404);
+
+  const update = await api(`/companies/${companyId}/contacts/${contact.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      companyRepresentative: null,
+      representativeTitle: "  Senior Risk Manager  ",
+    }),
+  });
+  assert.equal(update.status, 200);
+  const updatedContact = ((await update.json()) as Company).contacts[0];
+  assert.equal(updatedContact.companyRepresentative, null);
+  assert.equal(updatedContact.representativeTitle, "Senior Risk Manager");
+
+  const addPhone = await api(
+    `/companies/${companyId}/contacts/${contact.id}/phones`,
+    {
+      method: "POST",
+      body: JSON.stringify({ value: "  x42 / 203.555.0199  " }),
+    },
+  );
+  assert.equal(addPhone.status, 201);
+  assert.deepEqual(
+    ((await addPhone.json()) as Company).contacts[0].phones.map(
+      (value) => value.value,
+    ),
+    ["+1 (203) 555-0100 ext. 8", "x42 / 203.555.0199"],
+  );
+
+  const addEmail = await api(
+    `/companies/${companyId}/contacts/${contact.id}/emails`,
+    {
+      method: "POST",
+      body: JSON.stringify({ value: "  dispatch@example  " }),
+    },
+  );
+  assert.equal(addEmail.status, 201);
+  const withExtraEmail = (await addEmail.json()) as Company;
+  assert.deepEqual(
+    withExtraEmail.contacts[0].emails.map((value) => value.value),
+    ["Jordan.Lee+insurance@example.com", "dispatch@example"],
+  );
+  const secondEmailId = withExtraEmail.contacts[0].emails[1].id;
+
+  const crossCompanyPhoneDelete = await api(
+    `/companies/${otherCompanyId}/contacts/${contact.id}/phones/${contact.phones[0].id}`,
+    { method: "DELETE" },
+  );
+  assert.equal(crossCompanyPhoneDelete.status, 404);
+
+  const removeEmail = await api(
+    `/companies/${companyId}/contacts/${contact.id}/emails/${secondEmailId}`,
+    { method: "DELETE" },
+  );
+  assert.equal(removeEmail.status, 200);
+  assert.equal(
+    ((await removeEmail.json()) as Company).contacts[0].emails.length,
+    1,
+  );
+
+  const phoneOnlyCreate = await api(`/companies/${companyId}/contacts`, {
+    method: "POST",
+    body: JSON.stringify({ phones: ["Phone only"] }),
+  });
+  assert.equal(phoneOnlyCreate.status, 201);
+  const phoneOnlyContact = (
+    (await phoneOnlyCreate.json()) as Company
+  ).contacts.find((value) =>
+    value.phones.some((phone) => phone.value === "Phone only"),
+  );
+  assert.ok(phoneOnlyContact);
+  const rejectLastValueDelete = await api(
+    `/companies/${companyId}/contacts/${phoneOnlyContact.id}/phones/${phoneOnlyContact.phones[0].id}`,
+    { method: "DELETE" },
+  );
+  assert.equal(rejectLastValueDelete.status, 400);
+
+  const concurrentCreate = await api(`/companies/${companyId}/contacts`, {
+    method: "POST",
+    body: JSON.stringify({
+      phones: ["Concurrent Phone"],
+      emails: ["Concurrent Email"],
+    }),
+  });
+  assert.equal(concurrentCreate.status, 201);
+  const concurrentContact = (
+    (await concurrentCreate.json()) as Company
+  ).contacts.find((value) =>
+    value.phones.some((phone) => phone.value === "Concurrent Phone"),
+  );
+  assert.ok(concurrentContact);
+  const concurrentDeletes = await Promise.all([
+    api(
+      `/companies/${companyId}/contacts/${concurrentContact.id}/phones/${concurrentContact.phones[0].id}`,
+      { method: "DELETE" },
+    ),
+    api(
+      `/companies/${companyId}/contacts/${concurrentContact.id}/emails/${concurrentContact.emails[0].id}`,
+      { method: "DELETE" },
+    ),
+  ]);
+  assert.deepEqual(
+    concurrentDeletes.map((response) => response.status).sort(),
+    [200, 400],
+  );
+  const afterConcurrentDeletes = (await (
+    await api(`/companies/${companyId}/contacts`)
+  ).json()) as CompanyContactRecord[];
+  const protectedContact = afterConcurrentDeletes.find(
+    (value) => value.id === concurrentContact.id,
+  );
+  assert.ok(protectedContact);
+  assert.equal(
+    protectedContact.phones.length + protectedContact.emails.length,
+    1,
+  );
+
+  const updateRaceCreate = await api(`/companies/${companyId}/contacts`, {
+    method: "POST",
+    body: JSON.stringify({
+      companyRepresentative: "Concurrent Representative",
+      phones: ["Concurrent Update Phone"],
+    }),
+  });
+  assert.equal(updateRaceCreate.status, 201);
+  const updateRaceContact = (
+    (await updateRaceCreate.json()) as Company
+  ).contacts.find(
+    (value) => value.companyRepresentative === "Concurrent Representative",
+  );
+  assert.ok(updateRaceContact);
+  const updateRaceResults = await Promise.all([
+    api(`/companies/${companyId}/contacts/${updateRaceContact.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ companyRepresentative: null }),
+    }),
+    api(
+      `/companies/${companyId}/contacts/${updateRaceContact.id}/phones/${updateRaceContact.phones[0].id}`,
+      { method: "DELETE" },
+    ),
+  ]);
+  assert.deepEqual(
+    updateRaceResults.map((response) => response.status).sort(),
+    [200, 400],
+  );
+  const afterUpdateRace = (await (
+    await api(`/companies/${companyId}/contacts`)
+  ).json()) as CompanyContactRecord[];
+  const validUpdateRaceContact = afterUpdateRace.find(
+    (value) => value.id === updateRaceContact.id,
+  );
+  assert.ok(validUpdateRaceContact);
+  assert.equal(
+    Boolean(validUpdateRaceContact.companyRepresentative) ||
+      validUpdateRaceContact.phones.length > 0,
+    true,
+  );
+
+  const crossCompanyDelete = await api(
+    `/companies/${otherCompanyId}/contacts/${contact.id}`,
+    { method: "DELETE" },
+  );
+  assert.equal(crossCompanyDelete.status, 404);
+  const remove = await api(`/companies/${companyId}/contacts/${contact.id}`, {
+    method: "DELETE",
+  });
+  assert.equal(remove.status, 200);
+  assert.equal(
+    ((await remove.json()) as Company).contacts.some(
+      (value) => value.id === contact.id,
+    ),
+    false,
+  );
+
+  const [preservedLegacy] = await db
+    .select({
+      contactName: companiesTable.contactName,
+      phone: companiesTable.phone,
+      email: companiesTable.email,
+    })
+    .from(companiesTable)
+    .where(eq(companiesTable.id, companyId));
+  assert.deepEqual(preservedLegacy, {
+    contactName: "Legacy Representative",
+    phone: "Legacy Phone",
+    email: "Legacy Email",
   });
 });
