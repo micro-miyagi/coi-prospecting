@@ -1,0 +1,62 @@
+Build only Company Address Records.
+
+One Company may have multiple Address Records. Follow the existing patterns for Alternate Names and Business Classifications.
+
+Each Address Record contains:
+
+* Address Type: optional
+* Address Line 1
+* Address Line 2: optional
+* City
+* State
+* ZIP Code
+* Country: optional
+
+Address Type must use only:
+
+* Insured
+* Business
+* Mailing
+* Other
+
+Rules:
+
+* Keep every address connected to its Company.
+* Keep all values for one address together.
+* Store ZIP Code as text so leading zeros are preserved.
+* Use a two-letter uppercase state code when State is provided.
+* Do not automatically set Country.
+* Store blank optional values as `NULL`.
+* Do not allow a completely blank Address Record.
+* Do not invent a permanent Address Record ID. Use an internal technical ID only.
+* Do not add a primary-address field or address-selection rule.
+* Do not add publication-readiness validation yet.
+
+Use an additive schema change. Preserve the existing flat Company address fields and their data. Backfill each Company’s existing address data into one Address Record when any address value exists. Leave Address Type and Country blank unless the existing data supports them. Make the backfill safe to run more than once without creating duplicates.
+
+After backfilling, use Address Records for new operator edits. Do not delete the old database columns.
+
+Add a simple Addresses section to the Company detail page where an operator can:
+
+* View all addresses
+* Add an address
+* Edit an address
+* Delete an address
+
+Remove the old single-address inputs from normal Company editing. Keep the API and internal Commercial Risk Profile Company data consistent with the current Alternate Names and Business Classifications patterns.
+
+Test:
+
+* Multiple addresses for one Company
+* Address values remain with the correct record and Company
+* ZIP Codes retain leading zeros
+* Create, edit, and delete
+* Existing flat address data is preserved and backfilled once
+* Records persist after a full application restart
+* Temporary test data is removed
+
+Do not build Contacts, Websites, Source References, review status, readiness validation, authentication, buyer views, preview-address selection, or Operations Information.
+
+Run typechecks and the production build. Use development data only. Do not access production.
+
+Remove any task-prompt text file created in `attached_assets`. Do not remove legitimate assets. Create one focused commit, push it to `github/main`, confirm the working tree is clean and synchronized, and stop without publishing.
