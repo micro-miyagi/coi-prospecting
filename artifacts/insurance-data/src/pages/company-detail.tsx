@@ -39,6 +39,7 @@ import {
 } from '@workspace/api-client-react';
 import type { Company, CompanyAlternateName } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { CompanyBusinessClassifications } from '@/components/company-business-classifications';
 import { CompanyForm, type CompanyFormValues } from '@/components/company-form';
 import { Input } from '@/components/ui/input';
 
@@ -64,8 +65,6 @@ function companyPayload(values: CompanyFormValues) {
     email: nullable(values.email),
     website: nullable(values.website),
     contactName: nullable(values.contactName),
-    naicsCode: nullable(values.naicsCode),
-    naicsDescription: nullable(values.naicsDescription),
     notes: nullable(values.notes),
   };
 }
@@ -119,7 +118,6 @@ function CompanyOverview({ company, onEdit }: { company: Company; onEdit: () => 
           <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Permanent ID</p><p className="mt-2 break-all font-mono text-xs text-foreground" data-testid="text-company-permanent-id">{company.id}</p></div>
           <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Added</p><p className="mt-2 flex items-center gap-2 text-sm" data-testid="text-company-created-at"><CalendarDays size={14} className="text-primary/70" />{dateLabel(company.createdAt)}</p></div>
           {company.contactName && <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Contact name</p><p className="mt-2 text-sm">{company.contactName}</p></div>}
-          {(company.naicsCode || company.naicsDescription) && <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">NAICS</p><p className="mt-2 text-sm">{[company.naicsCode, company.naicsDescription].filter(Boolean).join(' · ')}</p></div>}
           <div className="sm:col-span-2"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Website</p>{company.website ? <a href={company.website} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 break-all text-sm text-primary underline-offset-4 hover:underline" data-testid="link-company-website">{company.website}<ExternalLink size={13} /></a> : <p className="mt-2 text-sm italic text-muted-foreground">No website listed</p>}</div>
           {company.notes && <div className="sm:col-span-2"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Internal notes</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground/80" data-testid="text-company-notes">{company.notes}</p></div>}
         </div>
@@ -364,7 +362,7 @@ export default function CompanyDetail() {
               <p className="mt-3 max-w-[720px] text-sm leading-6 text-muted-foreground">{editing ? 'Update the normalized identity details. Existing source evidence connections are preserved.' : `Permanent record · ${company.id}`}</p>
             </div>
             <div className="mt-8">
-              {editing ? <div className="max-w-[980px]"><CompanyForm company={company} isSaving={updateCompany.isPending} onSubmit={handleSubmit} />{updateCompany.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-company">We couldn’t save these changes. Please try again.</p>}</div> : <><CompanyOverview company={company} onEdit={() => setEditing(true)} /><div className="mt-5"><AlternateNames company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><ConnectedRecords company={company} companyId={id} onDisconnected={applyCompanyUpdate} /></div></>}
+              {editing ? <div className="max-w-[980px]"><CompanyForm company={company} isSaving={updateCompany.isPending} onSubmit={handleSubmit} />{updateCompany.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-company">We couldn’t save these changes. Please try again.</p>}</div> : <><CompanyOverview company={company} onEdit={() => setEditing(true)} /><div className="mt-5"><AlternateNames company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><CompanyBusinessClassifications company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><ConnectedRecords company={company} companyId={id} onDisconnected={applyCompanyUpdate} /></div></>}
             </div>
           </>
         )}

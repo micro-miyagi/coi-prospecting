@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "backfill-company-business-classifications": "tsx ./src/backfill-company-business-classification-records.ts",
     "backfill-company-alternate-names": "tsx ./src/backfill-company-alternate-names.ts",
     "hello": "tsx ./src/hello.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"

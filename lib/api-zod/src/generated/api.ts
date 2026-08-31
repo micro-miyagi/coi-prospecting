@@ -1062,6 +1062,15 @@ export const ListCompaniesResponseItem = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1097,8 +1106,6 @@ export const CreateCompanyBody = zod.object({
   "email": zod.string().nullish(),
   "website": zod.string().nullish(),
   "contactName": zod.string().nullish(),
-  "naicsCode": zod.string().nullish(),
-  "naicsDescription": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -1110,6 +1117,15 @@ export const CreateCompanyResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1190,6 +1206,15 @@ export const GetCompanyResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1276,8 +1301,6 @@ export const UpdateCompanyBody = zod.object({
   "email": zod.string().nullish(),
   "website": zod.string().nullish(),
   "contactName": zod.string().nullish(),
-  "naicsCode": zod.string().nullish(),
-  "naicsDescription": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -1289,6 +1312,334 @@ export const UpdateCompanyResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary List a company's business classifications
+ */
+export const ListCompanyBusinessClassificationsParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+export const ListCompanyBusinessClassificationsResponseItem = zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListCompanyBusinessClassificationsResponse = zod.array(ListCompanyBusinessClassificationsResponseItem)
+
+
+/**
+ * Adds one NAICS classification to a normalized company identity.
+ * @summary Add a business classification to a company
+ */
+export const CreateCompanyBusinessClassificationParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+
+
+
+
+export const CreateCompanyBusinessClassificationBody = zod.union([zod.object({
+  "classificationCode": zod.string().min(1)
+}),zod.object({
+  "classificationDescription": zod.string().min(1)
+})]).and(zod.object({
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullish(),
+  "classificationDescription": zod.string().nullish()
+}))
+
+export const CreateCompanyBusinessClassificationResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Updates one business classification without changing its internal ID or Company relationship.
+ * @summary Edit a company's business classification
+ */
+export const UpdateCompanyBusinessClassificationParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "businessClassificationId": zod.coerce.string().describe('Internal business classification record ID')
+})
+
+
+
+
+
+export const UpdateCompanyBusinessClassificationBody = zod.union([zod.object({
+  "classificationCode": zod.string().min(1)
+}),zod.object({
+  "classificationDescription": zod.string().min(1)
+})]).and(zod.object({
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullish(),
+  "classificationDescription": zod.string().nullish()
+}))
+
+export const UpdateCompanyBusinessClassificationResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Removes only the selected business classification; the Company and sibling records remain.
+ * @summary Delete a company's business classification
+ */
+export const DeleteCompanyBusinessClassificationParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "businessClassificationId": zod.coerce.string().describe('Internal business classification record ID')
+})
+
+export const DeleteCompanyBusinessClassificationResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1396,6 +1747,15 @@ export const CreateCompanyAlternateNameResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1484,6 +1844,15 @@ export const UpdateCompanyAlternateNameResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1562,6 +1931,15 @@ export const DeleteCompanyAlternateNameResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1653,6 +2031,15 @@ export const ConnectCompanyReturnedBusinessRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1732,6 +2119,15 @@ export const DisconnectCompanyReturnedBusinessRecordResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1870,6 +2266,15 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2070,6 +2475,15 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2278,6 +2692,15 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2500,6 +2923,15 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2713,6 +3145,15 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2936,6 +3377,15 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3138,6 +3588,15 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3353,6 +3812,15 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3573,6 +4041,15 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3777,6 +4254,15 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3991,6 +4477,15 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4193,6 +4688,15 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4404,6 +4908,15 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4603,6 +5116,15 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4814,6 +5336,15 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -5013,6 +5544,15 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "id": zod.string().describe('Internal alternate name record ID'),
   "companyId": zod.string().describe('Permanent company ID'),
   "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),

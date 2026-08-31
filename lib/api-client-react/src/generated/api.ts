@@ -34,6 +34,8 @@ import type {
   CompanyAlternateName,
   CompanyAlternateNameInput,
   CompanyAlternateNameUpdate,
+  CompanyBusinessClassificationRecord,
+  CompanyBusinessClassificationRecordInput,
   CompanyConnectionInput,
   CompanyInput,
   CompanySummary,
@@ -2191,6 +2193,305 @@ export const useUpdateCompany = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getUpdateCompanyMutationOptions(options));
+    }
+
+export const getListCompanyBusinessClassificationsUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/business-classifications`
+}
+
+/**
+ * @summary List a company's business classifications
+ */
+export const listCompanyBusinessClassifications = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CompanyBusinessClassificationRecord[]> => {
+
+  return customFetch<CompanyBusinessClassificationRecord[]>(getListCompanyBusinessClassificationsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCompanyBusinessClassificationsQueryKey = (id: string,) => {
+    return [
+    `/api/companies/${id}/business-classifications`
+    ] as const;
+    }
+
+
+export const getListCompanyBusinessClassificationsQueryOptions = <TData = Awaited<ReturnType<typeof listCompanyBusinessClassifications>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyBusinessClassifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCompanyBusinessClassificationsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompanyBusinessClassifications>>> = ({ signal }) => listCompanyBusinessClassifications(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompanyBusinessClassifications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCompanyBusinessClassificationsQueryResult = NonNullable<Awaited<ReturnType<typeof listCompanyBusinessClassifications>>>
+export type ListCompanyBusinessClassificationsQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List a company's business classifications
+ */
+
+export function useListCompanyBusinessClassifications<TData = Awaited<ReturnType<typeof listCompanyBusinessClassifications>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyBusinessClassifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCompanyBusinessClassificationsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCompanyBusinessClassificationUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/business-classifications`
+}
+
+/**
+ * Adds one NAICS classification to a normalized company identity.
+ * @summary Add a business classification to a company
+ */
+export const createCompanyBusinessClassification = async (id: string,
+    companyBusinessClassificationRecordInput: CompanyBusinessClassificationRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getCreateCompanyBusinessClassificationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyBusinessClassificationRecordInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCompanyBusinessClassificationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyBusinessClassification>>, TError,{id: string;data: BodyType<CompanyBusinessClassificationRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCompanyBusinessClassification>>, TError,{id: string;data: BodyType<CompanyBusinessClassificationRecordInput>}, TContext> => {
+
+const mutationKey = ['createCompanyBusinessClassification'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCompanyBusinessClassification>>, {id: string;data: BodyType<CompanyBusinessClassificationRecordInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createCompanyBusinessClassification(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCompanyBusinessClassificationMutationResult = NonNullable<Awaited<ReturnType<typeof createCompanyBusinessClassification>>>
+    export type CreateCompanyBusinessClassificationMutationBody = BodyType<CompanyBusinessClassificationRecordInput>
+    export type CreateCompanyBusinessClassificationMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a business classification to a company
+ */
+export const useCreateCompanyBusinessClassification = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyBusinessClassification>>, TError,{id: string;data: BodyType<CompanyBusinessClassificationRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCompanyBusinessClassification>>,
+        TError,
+        {id: string;data: BodyType<CompanyBusinessClassificationRecordInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCompanyBusinessClassificationMutationOptions(options));
+    }
+
+export const getUpdateCompanyBusinessClassificationUrl = (id: string,
+    businessClassificationId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/business-classifications/${businessClassificationId}`
+}
+
+/**
+ * Updates one business classification without changing its internal ID or Company relationship.
+ * @summary Edit a company's business classification
+ */
+export const updateCompanyBusinessClassification = async (id: string,
+    businessClassificationId: string,
+    companyBusinessClassificationRecordInput: CompanyBusinessClassificationRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getUpdateCompanyBusinessClassificationUrl(id,businessClassificationId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyBusinessClassificationRecordInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyBusinessClassificationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyBusinessClassification>>, TError,{id: string;businessClassificationId: string;data: BodyType<CompanyBusinessClassificationRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompanyBusinessClassification>>, TError,{id: string;businessClassificationId: string;data: BodyType<CompanyBusinessClassificationRecordInput>}, TContext> => {
+
+const mutationKey = ['updateCompanyBusinessClassification'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompanyBusinessClassification>>, {id: string;businessClassificationId: string;data: BodyType<CompanyBusinessClassificationRecordInput>}> = (props) => {
+          const {id,businessClassificationId,data} = props ?? {};
+
+          return  updateCompanyBusinessClassification(id,businessClassificationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyBusinessClassificationMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompanyBusinessClassification>>>
+    export type UpdateCompanyBusinessClassificationMutationBody = BodyType<CompanyBusinessClassificationRecordInput>
+    export type UpdateCompanyBusinessClassificationMutationError = ErrorType<Error>
+
+    /**
+ * @summary Edit a company's business classification
+ */
+export const useUpdateCompanyBusinessClassification = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyBusinessClassification>>, TError,{id: string;businessClassificationId: string;data: BodyType<CompanyBusinessClassificationRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompanyBusinessClassification>>,
+        TError,
+        {id: string;businessClassificationId: string;data: BodyType<CompanyBusinessClassificationRecordInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyBusinessClassificationMutationOptions(options));
+    }
+
+export const getDeleteCompanyBusinessClassificationUrl = (id: string,
+    businessClassificationId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/business-classifications/${businessClassificationId}`
+}
+
+/**
+ * Removes only the selected business classification; the Company and sibling records remain.
+ * @summary Delete a company's business classification
+ */
+export const deleteCompanyBusinessClassification = async (id: string,
+    businessClassificationId: string, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getDeleteCompanyBusinessClassificationUrl(id,businessClassificationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCompanyBusinessClassificationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyBusinessClassification>>, TError,{id: string;businessClassificationId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyBusinessClassification>>, TError,{id: string;businessClassificationId: string}, TContext> => {
+
+const mutationKey = ['deleteCompanyBusinessClassification'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompanyBusinessClassification>>, {id: string;businessClassificationId: string}> = (props) => {
+          const {id,businessClassificationId} = props ?? {};
+
+          return  deleteCompanyBusinessClassification(id,businessClassificationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCompanyBusinessClassificationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCompanyBusinessClassification>>>
+
+    export type DeleteCompanyBusinessClassificationMutationError = ErrorType<Error>
+
+    /**
+ * @summary Delete a company's business classification
+ */
+export const useDeleteCompanyBusinessClassification = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyBusinessClassification>>, TError,{id: string;businessClassificationId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCompanyBusinessClassification>>,
+        TError,
+        {id: string;businessClassificationId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCompanyBusinessClassificationMutationOptions(options));
     }
 
 export const getListCompanyAlternateNamesUrl = (id: string,) => {

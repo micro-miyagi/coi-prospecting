@@ -20,8 +20,6 @@ const companySchema = z.object({
   email: z.string().trim().email('Enter a valid email address.').or(z.literal('')).optional(),
   website: z.string().trim().url('Enter a valid URL.').or(z.literal('')).optional(),
   contactName: z.string().trim().optional(),
-  naicsCode: z.string().trim().optional(),
-  naicsDescription: z.string().trim().optional(),
   notes: z.string().trim().optional(),
 });
 
@@ -48,8 +46,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
       email: '',
       website: '',
       contactName: '',
-      naicsCode: '',
-      naicsDescription: '',
       notes: '',
     },
   });
@@ -66,8 +62,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
         email: company.email ?? '',
         website: company.website ?? '',
         contactName: company.contactName ?? '',
-        naicsCode: company.naicsCode ?? '',
-        naicsDescription: company.naicsDescription ?? '',
         notes: company.notes ?? '',
       });
     }
@@ -144,8 +138,8 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
 
         <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
           <div className="mb-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Contact & classification</p>
-            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Reference fields</h2>
+            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Contact information</p>
+            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Communication channels</h2>
           </div>
           <div className="grid gap-5 md:grid-cols-2">
             <FormField control={form.control} name="phone" render={({ field }) => (
@@ -166,20 +160,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
               <FormItem className="md:col-span-2">
                 <FormLabel className="text-xs font-semibold text-foreground">Website</FormLabel>
                 <FormControl><div className="relative"><ExternalLink size={15} className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground" /><Input {...field} value={field.value ?? ''} className={`${inputClass} pl-10`} placeholder="https://www.example.com" data-testid="input-company-website" /></div></FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
-            <FormField control={form.control} name="naicsCode" render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs font-semibold text-foreground">NAICS code</FormLabel>
-                <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="236220" data-testid="input-company-naics-code" /></FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
-            <FormField control={form.control} name="naicsDescription" render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs font-semibold text-foreground">NAICS description</FormLabel>
-                <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="Commercial building construction" data-testid="input-company-naics-description" /></FormControl>
                 <FormMessage />
               </FormItem>
             )} />

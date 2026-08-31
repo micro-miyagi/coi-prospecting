@@ -26,9 +26,5 @@ export interface CompanyUpdate {
   /** @nullable */
   contactName?: string | null;
   /** @nullable */
-  naicsCode?: string | null;
-  /** @nullable */
-  naicsDescription?: string | null;
-  /** @nullable */
   notes?: string | null;
 }

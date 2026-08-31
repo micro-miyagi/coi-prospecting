@@ -61,6 +61,7 @@ import {
   commercialRiskProfileReturnedBusinessRecordsTable,
   commercialRiskProfilesTable,
   companyAlternateNamesTable,
+  companyBusinessClassificationRecordsTable,
   companiesTable,
   db,
   deliveriesTable,
@@ -512,7 +513,8 @@ async function findProfile(id: string) {
 
   if (!profile) return undefined;
 
-  const [companyRecords, alternateNames] = await Promise.all([
+  const [companyRecords, alternateNames, businessClassifications] =
+    await Promise.all([
     db
       .select({ id: returnedBusinessRecordsTable.id })
       .from(returnedBusinessRecordsTable)
@@ -530,6 +532,30 @@ async function findProfile(id: string) {
       .orderBy(
         asc(companyAlternateNamesTable.createdAt),
         asc(companyAlternateNamesTable.name),
+      ),
+    db
+      .select({
+        id: companyBusinessClassificationRecordsTable.id,
+        companyId: companyBusinessClassificationRecordsTable.companyId,
+        classificationSystem:
+          companyBusinessClassificationRecordsTable.classificationSystem,
+        classificationCode:
+          companyBusinessClassificationRecordsTable.classificationCode,
+        classificationDescription:
+          companyBusinessClassificationRecordsTable.classificationDescription,
+        createdAt: companyBusinessClassificationRecordsTable.createdAt,
+        updatedAt: companyBusinessClassificationRecordsTable.updatedAt,
+      })
+      .from(companyBusinessClassificationRecordsTable)
+      .where(
+        eq(
+          companyBusinessClassificationRecordsTable.companyId,
+          profile.companyId,
+        ),
+      )
+      .orderBy(
+        asc(companyBusinessClassificationRecordsTable.createdAt),
+        asc(companyBusinessClassificationRecordsTable.classificationCode),
       ),
   ]);
 
@@ -642,6 +668,7 @@ async function findProfile(id: string) {
     company: {
       ...profile.company,
       alternateNames,
+      businessClassifications,
       returnedBusinessRecordCount: companyRecords.length,
     },
     returnedBusinessRecords,

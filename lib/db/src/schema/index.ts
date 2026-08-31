@@ -6,6 +6,7 @@ export * from "./delivery-source-files";
 export * from "./source-file-upload-intents";
 export * from "./companies";
 export * from "./company-alternate-names";
+export * from "./company-business-classification-records";
 export * from "./returned-business-records";
 export * from "./coi-records";
 export * from "./commercial-risk-profiles";

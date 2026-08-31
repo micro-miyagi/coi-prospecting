@@ -558,6 +558,54 @@ export interface CompanyAlternateNameUpdate {
   name?: string;
 }
 
+export type CompanyBusinessClassificationRecordClassificationSystem = typeof CompanyBusinessClassificationRecordClassificationSystem[keyof typeof CompanyBusinessClassificationRecordClassificationSystem];
+
+
+export const CompanyBusinessClassificationRecordClassificationSystem = {
+  NAICS: 'NAICS',
+} as const;
+
+export interface CompanyBusinessClassificationRecord {
+  /** Internal business classification record ID */
+  id: string;
+  /** Permanent company ID */
+  companyId: string;
+  classificationSystem: CompanyBusinessClassificationRecordClassificationSystem;
+  /** @nullable */
+  classificationCode: string | null;
+  /** @nullable */
+  classificationDescription: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CompanyBusinessClassificationRecordInputClassificationSystem = typeof CompanyBusinessClassificationRecordInputClassificationSystem[keyof typeof CompanyBusinessClassificationRecordInputClassificationSystem];
+
+
+export const CompanyBusinessClassificationRecordInputClassificationSystem = {
+  NAICS: 'NAICS',
+} as const;
+
+export type CompanyBusinessClassificationRecordInput = ({
+  /** @minLength 1 */
+  classificationCode: string;
+} & ({
+  classificationSystem: CompanyBusinessClassificationRecordInputClassificationSystem;
+  /** @nullable */
+  classificationCode?: string | null;
+  /** @nullable */
+  classificationDescription?: string | null;
+})) | ({
+  /** @minLength 1 */
+  classificationDescription: string;
+} & ({
+  classificationSystem: CompanyBusinessClassificationRecordInputClassificationSystem;
+  /** @nullable */
+  classificationCode?: string | null;
+  /** @nullable */
+  classificationDescription?: string | null;
+}));
+
 export interface CompanySummary {
   /** Permanent company ID */
   id: string;
@@ -565,6 +613,7 @@ export interface CompanySummary {
   /** @nullable */
   dbaName: string | null;
   alternateNames: CompanyAlternateName[];
+  businessClassifications: CompanyBusinessClassificationRecord[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */
@@ -616,10 +665,6 @@ export interface CompanyInput {
   /** @nullable */
   contactName?: string | null;
   /** @nullable */
-  naicsCode?: string | null;
-  /** @nullable */
-  naicsDescription?: string | null;
-  /** @nullable */
   notes?: string | null;
 }
 
@@ -642,10 +687,6 @@ export interface CompanyUpdate {
   website?: string | null;
   /** @nullable */
   contactName?: string | null;
-  /** @nullable */
-  naicsCode?: string | null;
-  /** @nullable */
-  naicsDescription?: string | null;
   /** @nullable */
   notes?: string | null;
 }

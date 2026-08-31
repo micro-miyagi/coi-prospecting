@@ -754,6 +754,125 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /companies/{id}/business-classifications:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+    get:
+      operationId: listCompanyBusinessClassifications
+      tags: [companies]
+      summary: List a company's business classifications
+      responses:
+        "200":
+          description: Business classifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanyBusinessClassificationRecord"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createCompanyBusinessClassification
+      tags: [companies]
+      summary: Add a business classification to a company
+      description: Adds one NAICS classification to a normalized company identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyBusinessClassificationRecordInput"
+      responses:
+        "201":
+          description: Company with the new business classification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid business classification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/business-classifications/{businessClassificationId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: businessClassificationId
+        in: path
+        required: true
+        description: Internal business classification record ID
+        schema:
+          type: string
+    patch:
+      operationId: updateCompanyBusinessClassification
+      tags: [companies]
+      summary: Edit a company's business classification
+      description: Updates one business classification without changing its internal ID or Company relationship.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyBusinessClassificationRecordInput"
+      responses:
+        "200":
+          description: Company with the updated business classification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid business classification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or business classification not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCompanyBusinessClassification
+      tags: [companies]
+      summary: Delete a company's business classification
+      description: Removes only the selected business classification; the Company and sibling records remain.
+      responses:
+        "200":
+          description: Company without the deleted business classification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Company or business classification not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /companies/{id}/alternate-names:
     parameters:
       - name: id
@@ -2563,6 +2682,61 @@ components:
         name:
           type: string
           minLength: 1
+    CompanyBusinessClassificationRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Internal business classification record ID
+        companyId:
+          type: string
+          description: Permanent company ID
+        classificationSystem:
+          type: string
+          enum: [NAICS]
+        classificationCode:
+          type: ["string", "null"]
+        classificationDescription:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - companyId
+        - classificationSystem
+        - classificationCode
+        - classificationDescription
+        - createdAt
+        - updatedAt
+    CompanyBusinessClassificationRecordInput:
+      type: object
+      properties:
+        classificationSystem:
+          type: string
+          enum: [NAICS]
+        classificationCode:
+          type: ["string", "null"]
+        classificationDescription:
+          type: ["string", "null"]
+      required:
+        - classificationSystem
+      anyOf:
+        - required:
+            - classificationCode
+          properties:
+            classificationCode:
+              type: string
+              minLength: 1
+        - required:
+            - classificationDescription
+          properties:
+            classificationDescription:
+              type: string
+              minLength: 1
     CompanySummary:
       type: object
       properties:
@@ -2577,6 +2751,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompanyAlternateName"
+        businessClassifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyBusinessClassificationRecord"
         streetAddress:
           type: ["string", "null"]
         city:
@@ -2612,6 +2790,7 @@ components:
         - legalName
         - dbaName
         - alternateNames
+        - businessClassifications
         - streetAddress
         - city
         - state
@@ -2659,10 +2838,6 @@ components:
           type: ["string", "null"]
         contactName:
           type: ["string", "null"]
-        naicsCode:
-          type: ["string", "null"]
-        naicsDescription:
-          type: ["string", "null"]
         notes:
           type: ["string", "null"]
       required:
@@ -2688,10 +2863,6 @@ components:
         website:
           type: ["string", "null"]
         contactName:
-          type: ["string", "null"]
-        naicsCode:
-          type: ["string", "null"]
-        naicsDescription:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]

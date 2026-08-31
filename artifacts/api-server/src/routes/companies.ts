@@ -5,11 +5,16 @@ import {
   ConnectCompanyReturnedBusinessRecordBody,
   ConnectCompanyReturnedBusinessRecordParams,
   ConnectCompanyReturnedBusinessRecordResponse,
+  CreateCompanyBusinessClassificationResponse,
   CreateCompanyAlternateNameBody,
   CreateCompanyAlternateNameParams,
   CreateCompanyAlternateNameResponse,
   CreateCompanyBody,
   CreateCompanyResponse,
+  CreateCompanyBusinessClassificationBody,
+  CreateCompanyBusinessClassificationParams,
+  DeleteCompanyBusinessClassificationParams,
+  DeleteCompanyBusinessClassificationResponse,
   DeleteCompanyAlternateNameParams,
   DeleteCompanyAlternateNameResponse,
   DisconnectCompanyReturnedBusinessRecordParams,
@@ -18,16 +23,22 @@ import {
   GetCompanyResponse,
   ListCompanyAlternateNamesParams,
   ListCompanyAlternateNamesResponse,
+  ListCompanyBusinessClassificationsParams,
+  ListCompanyBusinessClassificationsResponse,
   ListCompaniesResponse,
   UpdateCompanyAlternateNameBody,
   UpdateCompanyAlternateNameParams,
   UpdateCompanyAlternateNameResponse,
   UpdateCompanyBody,
+  UpdateCompanyBusinessClassificationBody,
+  UpdateCompanyBusinessClassificationParams,
+  UpdateCompanyBusinessClassificationResponse,
   UpdateCompanyParams,
   UpdateCompanyResponse,
 } from "@workspace/api-zod";
 import {
   coiRecordsTable,
+  companyBusinessClassificationRecordsTable,
   companyAlternateNamesTable,
   db,
   deliveriesTable,
@@ -65,6 +76,17 @@ const alternateNameSelection = {
   name: companyAlternateNamesTable.name,
   createdAt: companyAlternateNamesTable.createdAt,
   updatedAt: companyAlternateNamesTable.updatedAt,
+};
+
+const businessClassificationSelection = {
+  id: companyBusinessClassificationRecordsTable.id,
+  companyId: companyBusinessClassificationRecordsTable.companyId,
+  classificationSystem: companyBusinessClassificationRecordsTable.classificationSystem,
+  classificationCode: companyBusinessClassificationRecordsTable.classificationCode,
+  classificationDescription:
+    companyBusinessClassificationRecordsTable.classificationDescription,
+  createdAt: companyBusinessClassificationRecordsTable.createdAt,
+  updatedAt: companyBusinessClassificationRecordsTable.updatedAt,
 };
 
 const connectedRecordSelection = {
@@ -129,8 +151,6 @@ function valuesFromInput(input: {
   email?: string | null;
   website?: string | null;
   contactName?: string | null;
-  naicsCode?: string | null;
-  naicsDescription?: string | null;
   notes?: string | null;
 }) {
   return {
@@ -143,8 +163,6 @@ function valuesFromInput(input: {
     email: normalizeOptional(input.email),
     website: normalizeOptional(input.website),
     contactName: normalizeOptional(input.contactName),
-    naicsCode: normalizeOptional(input.naicsCode),
-    naicsDescription: normalizeOptional(input.naicsDescription),
     notes: normalizeOptional(input.notes),
   };
 }
@@ -158,6 +176,35 @@ async function listAlternateNames(companyId: string) {
       asc(companyAlternateNamesTable.createdAt),
       asc(companyAlternateNamesTable.name),
     );
+}
+
+async function listBusinessClassifications(companyId: string) {
+  return db
+    .select(businessClassificationSelection)
+    .from(companyBusinessClassificationRecordsTable)
+    .where(eq(companyBusinessClassificationRecordsTable.companyId, companyId))
+    .orderBy(
+      asc(companyBusinessClassificationRecordsTable.createdAt),
+      asc(companyBusinessClassificationRecordsTable.classificationCode),
+      asc(companyBusinessClassificationRecordsTable.classificationDescription),
+    );
+}
+
+function normalizedBusinessClassification(input: {
+  classificationSystem: "NAICS";
+  classificationCode?: string | null;
+  classificationDescription?: string | null;
+}) {
+  const classificationCode = normalizeOptional(input.classificationCode);
+  const classificationDescription = normalizeOptional(
+    input.classificationDescription,
+  );
+  if (!classificationCode && !classificationDescription) return undefined;
+  return {
+    classificationSystem: input.classificationSystem,
+    classificationCode,
+    classificationDescription,
+  };
 }
 
 function normalizeJoinedRecord<T extends { delivery?: unknown; sourceFile?: unknown }>(
@@ -187,8 +234,9 @@ async function findCompany(id: string) {
     .where(eq(companiesTable.id, id));
   if (!company) return undefined;
 
-  const [alternateNames, records] = await Promise.all([
+  const [alternateNames, businessClassifications, records] = await Promise.all([
     listAlternateNames(id),
+    listBusinessClassifications(id),
     db
       .select(connectedRecordSelection)
       .from(returnedBusinessRecordsTable)
@@ -251,6 +299,7 @@ async function findCompany(id: string) {
   return {
     ...company,
     alternateNames,
+    businessClassifications,
     returnedBusinessRecordCount: returnedBusinessRecords.length,
     returnedBusinessRecords,
   };
@@ -266,7 +315,8 @@ async function findCompanyOrRespond(id: string, res: Response) {
 }
 
 router.get("/companies", async (_req, res): Promise<void> => {
-  const [companies, linkedRecords, alternateNames] = await Promise.all([
+  const [companies, linkedRecords, alternateNames, businessClassifications] =
+    await Promise.all([
     db
       .select(companySummarySelection)
       .from(companiesTable)
@@ -281,6 +331,7 @@ router.get("/companies", async (_req, res): Promise<void> => {
         asc(companyAlternateNamesTable.createdAt),
         asc(companyAlternateNamesTable.name),
       ),
+    listBusinessClassificationsForAllCompanies(),
   ]);
 
   const counts = new Map<string, number>();
@@ -295,17 +346,39 @@ router.get("/companies", async (_req, res): Promise<void> => {
     current.push(alternateName);
     namesByCompany.set(alternateName.companyId, current);
   }
+  const classificationsByCompany = new Map<
+    string,
+    (typeof businessClassifications)[number][]
+  >();
+  for (const classification of businessClassifications) {
+    const current =
+      classificationsByCompany.get(classification.companyId) ?? [];
+    current.push(classification);
+    classificationsByCompany.set(classification.companyId, current);
+  }
 
   res.json(
     ListCompaniesResponse.parse(
       companies.map((company) => ({
         ...company,
         alternateNames: namesByCompany.get(company.id) ?? [],
+        businessClassifications: classificationsByCompany.get(company.id) ?? [],
         returnedBusinessRecordCount: counts.get(company.id) ?? 0,
       })),
     ),
   );
 });
+
+async function listBusinessClassificationsForAllCompanies() {
+  return db
+    .select(businessClassificationSelection)
+    .from(companyBusinessClassificationRecordsTable)
+    .orderBy(
+      asc(companyBusinessClassificationRecordsTable.createdAt),
+      asc(companyBusinessClassificationRecordsTable.classificationCode),
+      asc(companyBusinessClassificationRecordsTable.classificationDescription),
+    );
+}
 
 router.post("/companies", async (req, res): Promise<void> => {
   const parsed = CreateCompanyBody.safeParse(req.body);
@@ -338,6 +411,182 @@ router.get("/companies/:id", async (req, res): Promise<void> => {
   if (!company) return;
   res.json(GetCompanyResponse.parse(company));
 });
+
+router.get(
+  "/companies/:id/business-classifications",
+  async (req, res): Promise<void> => {
+    const params = ListCompanyBusinessClassificationsParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const [company] = await db
+      .select({ id: companiesTable.id })
+      .from(companiesTable)
+      .where(eq(companiesTable.id, params.data.id));
+    if (!company) {
+      res.status(404).json({ error: "Company not found" });
+      return;
+    }
+
+    const classifications = await listBusinessClassifications(params.data.id);
+    res.json(ListCompanyBusinessClassificationsResponse.parse(classifications));
+  },
+);
+
+router.post(
+  "/companies/:id/business-classifications",
+  async (req, res): Promise<void> => {
+    const params = CreateCompanyBusinessClassificationParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = CreateCompanyBusinessClassificationBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const classification = normalizedBusinessClassification(parsed.data);
+    if (!classification) {
+      res.status(400).json({
+        error: "Classification code or description is required",
+      });
+      return;
+    }
+
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+
+    await db.insert(companyBusinessClassificationRecordsTable).values({
+      id: technicalId(),
+      companyId: params.data.id,
+      ...classification,
+    });
+
+    const updatedCompany = await findCompany(params.data.id);
+    res
+      .status(201)
+      .json(CreateCompanyBusinessClassificationResponse.parse(updatedCompany));
+  },
+);
+
+router.patch(
+  "/companies/:id/business-classifications/:businessClassificationId",
+  async (req, res): Promise<void> => {
+    const params = UpdateCompanyBusinessClassificationParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpdateCompanyBusinessClassificationBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const classification = normalizedBusinessClassification(parsed.data);
+    if (!classification) {
+      res.status(400).json({
+        error: "Classification code or description is required",
+      });
+      return;
+    }
+
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+
+    const [existing] = await db
+      .select({
+        id: companyBusinessClassificationRecordsTable.id,
+        companyId: companyBusinessClassificationRecordsTable.companyId,
+      })
+      .from(companyBusinessClassificationRecordsTable)
+      .where(
+        eq(
+          companyBusinessClassificationRecordsTable.id,
+          params.data.businessClassificationId,
+        ),
+      );
+    if (!existing || existing.companyId !== params.data.id) {
+      res.status(404).json({
+        error: "Business classification not found for this company",
+      });
+      return;
+    }
+
+    const [updated] = await db
+      .update(companyBusinessClassificationRecordsTable)
+      .set(classification)
+      .where(
+        and(
+          eq(
+            companyBusinessClassificationRecordsTable.id,
+            params.data.businessClassificationId,
+          ),
+          eq(
+            companyBusinessClassificationRecordsTable.companyId,
+            params.data.id,
+          ),
+        ),
+      )
+      .returning({ id: companyBusinessClassificationRecordsTable.id });
+    if (!updated) {
+      res.status(404).json({
+        error: "Business classification not found for this company",
+      });
+      return;
+    }
+
+    const updatedCompany = await findCompany(params.data.id);
+    res
+      .status(200)
+      .json(UpdateCompanyBusinessClassificationResponse.parse(updatedCompany));
+  },
+);
+
+router.delete(
+  "/companies/:id/business-classifications/:businessClassificationId",
+  async (req, res): Promise<void> => {
+    const params = DeleteCompanyBusinessClassificationParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+
+    const [deleted] = await db
+      .delete(companyBusinessClassificationRecordsTable)
+      .where(
+        and(
+          eq(
+            companyBusinessClassificationRecordsTable.id,
+            params.data.businessClassificationId,
+          ),
+          eq(
+            companyBusinessClassificationRecordsTable.companyId,
+            params.data.id,
+          ),
+        ),
+      )
+      .returning({ id: companyBusinessClassificationRecordsTable.id });
+    if (!deleted) {
+      res.status(404).json({
+        error: "Business classification not found for this company",
+      });
+      return;
+    }
+
+    const updatedCompany = await findCompany(params.data.id);
+    res
+      .status(200)
+      .json(DeleteCompanyBusinessClassificationResponse.parse(updatedCompany));
+  },
+);
 
 router.patch("/companies/:id", async (req, res): Promise<void> => {
   const params = UpdateCompanyParams.safeParse(req.params);

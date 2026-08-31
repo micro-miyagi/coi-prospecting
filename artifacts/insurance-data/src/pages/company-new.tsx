@@ -25,8 +25,6 @@ function companyPayload(values: CompanyFormValues) {
     email: nullable(values.email),
     website: nullable(values.website),
     contactName: nullable(values.contactName),
-    naicsCode: nullable(values.naicsCode),
-    naicsDescription: nullable(values.naicsDescription),
     notes: nullable(values.notes),
   };
 }
