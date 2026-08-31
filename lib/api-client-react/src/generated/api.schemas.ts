@@ -606,6 +606,72 @@ export type CompanyBusinessClassificationRecordInput = ({
   classificationDescription?: string | null;
 }));
 
+/**
+ * @nullable
+ */
+export type CompanyAddressRecordAddressType = typeof CompanyAddressRecordAddressType[keyof typeof CompanyAddressRecordAddressType] | null;
+
+
+export const CompanyAddressRecordAddressType = {
+  Insured: 'Insured',
+  Business: 'Business',
+  Mailing: 'Mailing',
+  Other: 'Other',
+} as const;
+
+export interface CompanyAddressRecord {
+  /** Internal address record ID */
+  id: string;
+  /** Permanent company ID */
+  companyId: string;
+  /** @nullable */
+  addressType: CompanyAddressRecordAddressType;
+  /** @nullable */
+  addressLine1: string | null;
+  /** @nullable */
+  addressLine2: string | null;
+  /** @nullable */
+  city: string | null;
+  /** @nullable */
+  state: string | null;
+  /** @nullable */
+  zipCode: string | null;
+  /** @nullable */
+  country: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * @nullable
+ */
+export type CompanyAddressRecordInputAddressType = typeof CompanyAddressRecordInputAddressType[keyof typeof CompanyAddressRecordInputAddressType] | null;
+
+
+export const CompanyAddressRecordInputAddressType = {
+  Insured: 'Insured',
+  Business: 'Business',
+  Mailing: 'Mailing',
+  Other: 'Other',
+} as const;
+
+export interface CompanyAddressRecordInput {
+  /** @nullable */
+  addressType?: CompanyAddressRecordInputAddressType;
+  /** @minLength 1 */
+  addressLine1: string;
+  /** @nullable */
+  addressLine2?: string | null;
+  /** @minLength 1 */
+  city: string;
+  /** @pattern ^[A-Za-z]{2}$ */
+  state: string;
+  /** @minLength 1 */
+  zipCode: string;
+  /** @nullable */
+  country?: string | null;
+}
+
 export interface CompanySummary {
   /** Permanent company ID */
   id: string;
@@ -614,6 +680,7 @@ export interface CompanySummary {
   dbaName: string | null;
   alternateNames: CompanyAlternateName[];
   businessClassifications: CompanyBusinessClassificationRecord[];
+  addresses: CompanyAddressRecord[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */
@@ -649,14 +716,6 @@ export interface CompanyInput {
   /** @minLength 1 */
   legalName: string;
   /** @nullable */
-  streetAddress?: string | null;
-  /** @nullable */
-  city?: string | null;
-  /** @nullable */
-  state?: string | null;
-  /** @nullable */
-  zipCode?: string | null;
-  /** @nullable */
   phone?: string | null;
   /** @nullable */
   email?: string | null;
@@ -671,14 +730,6 @@ export interface CompanyInput {
 export interface CompanyUpdate {
   /** @minLength 1 */
   legalName?: string;
-  /** @nullable */
-  streetAddress?: string | null;
-  /** @nullable */
-  city?: string | null;
-  /** @nullable */
-  state?: string | null;
-  /** @nullable */
-  zipCode?: string | null;
   /** @nullable */
   phone?: string | null;
   /** @nullable */

@@ -40,6 +40,7 @@ import {
 import type { Company, CompanyAlternateName } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { CompanyBusinessClassifications } from '@/components/company-business-classifications';
+import { CompanyAddresses } from '@/components/company-addresses';
 import { CompanyForm, type CompanyFormValues } from '@/components/company-form';
 import { Input } from '@/components/ui/input';
 
@@ -57,10 +58,6 @@ function nullable(value?: string) {
 function companyPayload(values: CompanyFormValues) {
   return {
     legalName: values.legalName.trim(),
-    streetAddress: nullable(values.streetAddress),
-    city: nullable(values.city),
-    state: nullable(values.state)?.toUpperCase() ?? null,
-    zipCode: nullable(values.zipCode),
     phone: nullable(values.phone),
     email: nullable(values.email),
     website: nullable(values.website),
@@ -362,7 +359,7 @@ export default function CompanyDetail() {
               <p className="mt-3 max-w-[720px] text-sm leading-6 text-muted-foreground">{editing ? 'Update the normalized identity details. Existing source evidence connections are preserved.' : `Permanent record · ${company.id}`}</p>
             </div>
             <div className="mt-8">
-              {editing ? <div className="max-w-[980px]"><CompanyForm company={company} isSaving={updateCompany.isPending} onSubmit={handleSubmit} />{updateCompany.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-company">We couldn’t save these changes. Please try again.</p>}</div> : <><CompanyOverview company={company} onEdit={() => setEditing(true)} /><div className="mt-5"><AlternateNames company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><CompanyBusinessClassifications company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><ConnectedRecords company={company} companyId={id} onDisconnected={applyCompanyUpdate} /></div></>}
+              {editing ? <div className="max-w-[980px]"><CompanyForm company={company} isSaving={updateCompany.isPending} onSubmit={handleSubmit} />{updateCompany.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-company">We couldn’t save these changes. Please try again.</p>}</div> : <><CompanyOverview company={company} onEdit={() => setEditing(true)} /><div className="mt-5"><AlternateNames company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><CompanyAddresses company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><CompanyBusinessClassifications company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><ConnectedRecords company={company} companyId={id} onDisconnected={applyCompanyUpdate} /></div></>}
             </div>
           </>
         )}

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import {
   db,
+  companyAddressRecordsTable,
   companyBusinessClassificationRecordsTable,
   companyAlternateNamesTable,
   companiesTable,
@@ -13,6 +14,7 @@ import {
 import type {
   Company,
   CompanyAlternateName,
+  CompanyAddressRecord,
   CompanyBusinessClassificationRecord,
 } from "@workspace/api-zod";
 import app from "../app";
@@ -34,6 +36,9 @@ async function api(path: string, init?: RequestInit) {
 
 after(async () => {
   if (companyIds.length > 0) {
+    await db
+      .delete(companyAddressRecordsTable)
+      .where(inArray(companyAddressRecordsTable.companyId, companyIds));
     await db
       .delete(companyBusinessClassificationRecordsTable)
       .where(
@@ -343,5 +348,171 @@ test("company-scoped alternate name CRUD trims values and enforces ownership", a
     legalName: "Alternate Name API Test",
     dbaName: "Legacy Name Preserved",
     notes: "Preserve this company data",
+  });
+});
+
+test("company-scoped address CRUD normalizes values and enforces ownership", async () => {
+  const companyId = `TEST-${randomUUID()}`;
+  const otherCompanyId = `TEST-${randomUUID()}`;
+  companyIds.push(companyId, otherCompanyId);
+  await db.insert(companiesTable).values([
+    {
+      id: companyId,
+      legalName: "Address API Test",
+      streetAddress: "Legacy Street",
+      city: "Legacy City",
+      state: "OR",
+      zipCode: "97000",
+    },
+    { id: otherCompanyId, legalName: "Other Address Company" },
+  ]);
+
+  const invalidType = await api(`/companies/${companyId}/addresses`, {
+    method: "POST",
+    body: JSON.stringify({
+      addressType: "Primary",
+      addressLine1: "1 Main Street",
+      city: "Greenwich",
+      state: "CT",
+      zipCode: "06830",
+    }),
+  });
+  assert.equal(invalidType.status, 400);
+
+  const blank = await api(`/companies/${companyId}/addresses`, {
+    method: "POST",
+    body: JSON.stringify({
+      addressLine1: " ",
+      city: " ",
+      state: "CT",
+      zipCode: " ",
+    }),
+  });
+  assert.equal(blank.status, 400);
+
+  const create = await api(`/companies/${companyId}/addresses`, {
+    method: "POST",
+    body: JSON.stringify({
+      addressType: "Business",
+      addressLine1: "  7 Birch Lane  ",
+      addressLine2: " ",
+      city: "  Greenwich  ",
+      state: "ct",
+      zipCode: " 06830 ",
+      country: "",
+    }),
+  });
+  assert.equal(create.status, 201);
+  const withFirstAddress = (await create.json()) as Company;
+  assert.equal(withFirstAddress.addresses.length, 1);
+  assert.deepEqual(
+    {
+      addressType: withFirstAddress.addresses[0].addressType,
+      addressLine1: withFirstAddress.addresses[0].addressLine1,
+      addressLine2: withFirstAddress.addresses[0].addressLine2,
+      city: withFirstAddress.addresses[0].city,
+      state: withFirstAddress.addresses[0].state,
+      zipCode: withFirstAddress.addresses[0].zipCode,
+      country: withFirstAddress.addresses[0].country,
+    },
+    {
+      addressType: "Business",
+      addressLine1: "7 Birch Lane",
+      addressLine2: null,
+      city: "Greenwich",
+      state: "CT",
+      zipCode: "06830",
+      country: null,
+    },
+  );
+  const addressId = withFirstAddress.addresses[0].id;
+
+  const second = await api(`/companies/${companyId}/addresses`, {
+    method: "POST",
+    body: JSON.stringify({
+      addressType: "Mailing",
+      addressLine1: "PO Box 14",
+      city: "Stamford",
+      state: "CT",
+      zipCode: "06901",
+      country: "USA",
+    }),
+  });
+  assert.equal(second.status, 201);
+  assert.equal(((await second.json()) as Company).addresses.length, 2);
+
+  const list = await api(`/companies/${companyId}/addresses`);
+  assert.equal(list.status, 200);
+  assert.equal(((await list.json()) as CompanyAddressRecord[]).length, 2);
+
+  const crossCompanyUpdate = await api(
+    `/companies/${otherCompanyId}/addresses/${addressId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        addressLine1: "Wrong Owner",
+        city: "Portland",
+        state: "OR",
+        zipCode: "97205",
+      }),
+    },
+  );
+  assert.equal(crossCompanyUpdate.status, 404);
+
+  const update = await api(`/companies/${companyId}/addresses/${addressId}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      addressType: "Insured",
+      addressLine1: "  9 Birch Lane  ",
+      addressLine2: " Suite 2 ",
+      city: "Greenwich",
+      state: "ny",
+      zipCode: "00501",
+      country: "  USA  ",
+    }),
+  });
+  assert.equal(update.status, 200);
+  const updated = ((await update.json()) as Company).addresses.find(
+    (address) => address.id === addressId,
+  );
+  assert.ok(updated);
+  assert.equal(updated.addressLine1, "9 Birch Lane");
+  assert.equal(updated.addressLine2, "Suite 2");
+  assert.equal(updated.state, "NY");
+  assert.equal(updated.zipCode, "00501");
+  assert.equal(updated.country, "USA");
+
+  const legacyWrite = await api(`/companies/${companyId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ streetAddress: "Must Not Change" }),
+  });
+  assert.equal(legacyWrite.status, 400);
+
+  const crossCompanyDelete = await api(
+    `/companies/${otherCompanyId}/addresses/${addressId}`,
+    { method: "DELETE" },
+  );
+  assert.equal(crossCompanyDelete.status, 404);
+
+  const remove = await api(`/companies/${companyId}/addresses/${addressId}`, {
+    method: "DELETE",
+  });
+  assert.equal(remove.status, 200);
+  assert.equal(((await remove.json()) as Company).addresses.length, 1);
+
+  const [preservedLegacy] = await db
+    .select({
+      streetAddress: companiesTable.streetAddress,
+      city: companiesTable.city,
+      state: companiesTable.state,
+      zipCode: companiesTable.zipCode,
+    })
+    .from(companiesTable)
+    .where(eq(companiesTable.id, companyId));
+  assert.deepEqual(preservedLegacy, {
+    streetAddress: "Legacy Street",
+    city: "Legacy City",
+    state: "OR",
+    zipCode: "97000",
   });
 });

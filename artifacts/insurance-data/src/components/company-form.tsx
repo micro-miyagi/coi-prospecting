@@ -12,10 +12,6 @@ import { Textarea } from '@/components/ui/textarea';
 
 const companySchema = z.object({
   legalName: z.string().trim().min(1, 'Company name is required.'),
-  streetAddress: z.string().trim().optional(),
-  city: z.string().trim().optional(),
-  state: z.string().trim().length(2, 'Use the two-letter state abbreviation.').transform((value) => value.toUpperCase()).or(z.literal('')),
-  zipCode: z.string().trim().optional(),
   phone: z.string().trim().optional(),
   email: z.string().trim().email('Enter a valid email address.').or(z.literal('')).optional(),
   website: z.string().trim().url('Enter a valid URL.').or(z.literal('')).optional(),
@@ -38,10 +34,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
     resolver: zodResolver(companySchema),
     defaultValues: {
       legalName: '',
-      streetAddress: '',
-      city: '',
-      state: '',
-      zipCode: '',
       phone: '',
       email: '',
       website: '',
@@ -54,10 +46,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
     if (company) {
       form.reset({
         legalName: company.legalName,
-        streetAddress: company.streetAddress ?? '',
-        city: company.city ?? '',
-        state: company.state ?? '',
-        zipCode: company.zipCode ?? '',
         phone: company.phone ?? '',
         email: company.email ?? '',
         website: company.website ?? '',
@@ -94,45 +82,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
                 <FormMessage />
               </FormItem>
             )} />
-          </div>
-        </section>
-
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
-          <div className="mb-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Location</p>
-            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Business address</h2>
-          </div>
-          <div className="grid gap-5 md:grid-cols-2">
-            <FormField control={form.control} name="streetAddress" render={({ field }) => (
-              <FormItem className="md:col-span-2">
-                <FormLabel className="text-xs font-semibold text-foreground">Street address</FormLabel>
-                <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="123 Main Street" data-testid="input-company-street-address" /></FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
-            <FormField control={form.control} name="city" render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs font-semibold text-foreground">City</FormLabel>
-                <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="Portland" data-testid="input-company-city" /></FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
-            <div className="grid grid-cols-[1fr_120px] gap-4">
-              <FormField control={form.control} name="state" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs font-semibold text-foreground">State</FormLabel>
-                  <FormControl><Input {...field} value={field.value ?? ''} maxLength={2} className={`${inputClass} uppercase`} placeholder="OR" data-testid="input-company-state" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="zipCode" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs font-semibold text-foreground">ZIP</FormLabel>
-                  <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="97205" data-testid="input-company-zip" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-            </div>
           </div>
         </section>
 

@@ -61,6 +61,7 @@ import {
   commercialRiskProfileReturnedBusinessRecordsTable,
   commercialRiskProfilesTable,
   companyAlternateNamesTable,
+  companyAddressRecordsTable,
   companyBusinessClassificationRecordsTable,
   companiesTable,
   db,
@@ -90,6 +91,20 @@ const companySelection = {
   notes: companiesTable.notes,
   createdAt: companiesTable.createdAt,
   updatedAt: companiesTable.updatedAt,
+};
+
+const addressSelection = {
+  id: companyAddressRecordsTable.id,
+  companyId: companyAddressRecordsTable.companyId,
+  addressType: companyAddressRecordsTable.addressType,
+  addressLine1: companyAddressRecordsTable.addressLine1,
+  addressLine2: companyAddressRecordsTable.addressLine2,
+  city: companyAddressRecordsTable.city,
+  state: companyAddressRecordsTable.state,
+  zipCode: companyAddressRecordsTable.zipCode,
+  country: companyAddressRecordsTable.country,
+  createdAt: companyAddressRecordsTable.createdAt,
+  updatedAt: companyAddressRecordsTable.updatedAt,
 };
 
 const returnedBusinessRecordSelection = {
@@ -513,7 +528,7 @@ async function findProfile(id: string) {
 
   if (!profile) return undefined;
 
-  const [companyRecords, alternateNames, businessClassifications] =
+  const [companyRecords, alternateNames, businessClassifications, addresses] =
     await Promise.all([
     db
       .select({ id: returnedBusinessRecordsTable.id })
@@ -556,6 +571,15 @@ async function findProfile(id: string) {
       .orderBy(
         asc(companyBusinessClassificationRecordsTable.createdAt),
         asc(companyBusinessClassificationRecordsTable.classificationCode),
+      ),
+    db
+      .select(addressSelection)
+      .from(companyAddressRecordsTable)
+      .where(eq(companyAddressRecordsTable.companyId, profile.companyId))
+      .orderBy(
+        asc(companyAddressRecordsTable.createdAt),
+        asc(companyAddressRecordsTable.addressType),
+        asc(companyAddressRecordsTable.addressLine1),
       ),
   ]);
 
@@ -669,6 +693,7 @@ async function findProfile(id: string) {
       ...profile.company,
       alternateNames,
       businessClassifications,
+      addresses,
       returnedBusinessRecordCount: companyRecords.length,
     },
     returnedBusinessRecords,

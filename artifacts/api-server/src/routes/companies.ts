@@ -6,6 +6,9 @@ import {
   ConnectCompanyReturnedBusinessRecordParams,
   ConnectCompanyReturnedBusinessRecordResponse,
   CreateCompanyBusinessClassificationResponse,
+  CreateCompanyAddressBody,
+  CreateCompanyAddressParams,
+  CreateCompanyAddressResponse,
   CreateCompanyAlternateNameBody,
   CreateCompanyAlternateNameParams,
   CreateCompanyAlternateNameResponse,
@@ -15,6 +18,8 @@ import {
   CreateCompanyBusinessClassificationParams,
   DeleteCompanyBusinessClassificationParams,
   DeleteCompanyBusinessClassificationResponse,
+  DeleteCompanyAddressParams,
+  DeleteCompanyAddressResponse,
   DeleteCompanyAlternateNameParams,
   DeleteCompanyAlternateNameResponse,
   DisconnectCompanyReturnedBusinessRecordParams,
@@ -25,6 +30,8 @@ import {
   ListCompanyAlternateNamesResponse,
   ListCompanyBusinessClassificationsParams,
   ListCompanyBusinessClassificationsResponse,
+  ListCompanyAddressesParams,
+  ListCompanyAddressesResponse,
   ListCompaniesResponse,
   UpdateCompanyAlternateNameBody,
   UpdateCompanyAlternateNameParams,
@@ -33,11 +40,15 @@ import {
   UpdateCompanyBusinessClassificationBody,
   UpdateCompanyBusinessClassificationParams,
   UpdateCompanyBusinessClassificationResponse,
+  UpdateCompanyAddressBody,
+  UpdateCompanyAddressParams,
+  UpdateCompanyAddressResponse,
   UpdateCompanyParams,
   UpdateCompanyResponse,
 } from "@workspace/api-zod";
 import {
   coiRecordsTable,
+  companyAddressRecordsTable,
   companyBusinessClassificationRecordsTable,
   companyAlternateNamesTable,
   db,
@@ -87,6 +98,20 @@ const businessClassificationSelection = {
     companyBusinessClassificationRecordsTable.classificationDescription,
   createdAt: companyBusinessClassificationRecordsTable.createdAt,
   updatedAt: companyBusinessClassificationRecordsTable.updatedAt,
+};
+
+const addressSelection = {
+  id: companyAddressRecordsTable.id,
+  companyId: companyAddressRecordsTable.companyId,
+  addressType: companyAddressRecordsTable.addressType,
+  addressLine1: companyAddressRecordsTable.addressLine1,
+  addressLine2: companyAddressRecordsTable.addressLine2,
+  city: companyAddressRecordsTable.city,
+  state: companyAddressRecordsTable.state,
+  zipCode: companyAddressRecordsTable.zipCode,
+  country: companyAddressRecordsTable.country,
+  createdAt: companyAddressRecordsTable.createdAt,
+  updatedAt: companyAddressRecordsTable.updatedAt,
 };
 
 const connectedRecordSelection = {
@@ -190,6 +215,46 @@ async function listBusinessClassifications(companyId: string) {
     );
 }
 
+async function listAddresses(companyId: string) {
+  return db
+    .select(addressSelection)
+    .from(companyAddressRecordsTable)
+    .where(eq(companyAddressRecordsTable.companyId, companyId))
+    .orderBy(
+      asc(companyAddressRecordsTable.createdAt),
+      asc(companyAddressRecordsTable.addressType),
+      asc(companyAddressRecordsTable.addressLine1),
+    );
+}
+
+function normalizedAddress(input: {
+  addressType?: "Insured" | "Business" | "Mailing" | "Other" | null;
+  addressLine1: string;
+  addressLine2?: string | null;
+  city: string;
+  state: string;
+  zipCode: string;
+  country?: string | null;
+}) {
+  const addressLine1 = normalizeOptional(input.addressLine1);
+  const addressLine2 = normalizeOptional(input.addressLine2);
+  const city = normalizeOptional(input.city);
+  const state = normalizeOptional(input.state)?.toUpperCase() ?? null;
+  const zipCode = normalizeOptional(input.zipCode);
+  const country = normalizeOptional(input.country);
+  if (!addressLine1 || !city || !state || !zipCode) return undefined;
+  if (!/^[A-Z]{2}$/.test(state)) return undefined;
+  return {
+    addressType: input.addressType ?? null,
+    addressLine1,
+    addressLine2,
+    city,
+    state,
+    zipCode,
+    country,
+  };
+}
+
 function normalizedBusinessClassification(input: {
   classificationSystem: "NAICS";
   classificationCode?: string | null;
@@ -234,9 +299,10 @@ async function findCompany(id: string) {
     .where(eq(companiesTable.id, id));
   if (!company) return undefined;
 
-  const [alternateNames, businessClassifications, records] = await Promise.all([
+  const [alternateNames, businessClassifications, addresses, records] = await Promise.all([
     listAlternateNames(id),
     listBusinessClassifications(id),
+    listAddresses(id),
     db
       .select(connectedRecordSelection)
       .from(returnedBusinessRecordsTable)
@@ -300,6 +366,7 @@ async function findCompany(id: string) {
     ...company,
     alternateNames,
     businessClassifications,
+    addresses,
     returnedBusinessRecordCount: returnedBusinessRecords.length,
     returnedBusinessRecords,
   };
@@ -315,7 +382,7 @@ async function findCompanyOrRespond(id: string, res: Response) {
 }
 
 router.get("/companies", async (_req, res): Promise<void> => {
-  const [companies, linkedRecords, alternateNames, businessClassifications] =
+  const [companies, linkedRecords, alternateNames, businessClassifications, addresses] =
     await Promise.all([
     db
       .select(companySummarySelection)
@@ -332,6 +399,7 @@ router.get("/companies", async (_req, res): Promise<void> => {
         asc(companyAlternateNamesTable.name),
       ),
     listBusinessClassificationsForAllCompanies(),
+    listAddressesForAllCompanies(),
   ]);
 
   const counts = new Map<string, number>();
@@ -356,6 +424,12 @@ router.get("/companies", async (_req, res): Promise<void> => {
     current.push(classification);
     classificationsByCompany.set(classification.companyId, current);
   }
+  const addressesByCompany = new Map<string, (typeof addresses)[number][]>();
+  for (const address of addresses) {
+    const current = addressesByCompany.get(address.companyId) ?? [];
+    current.push(address);
+    addressesByCompany.set(address.companyId, current);
+  }
 
   res.json(
     ListCompaniesResponse.parse(
@@ -363,6 +437,7 @@ router.get("/companies", async (_req, res): Promise<void> => {
         ...company,
         alternateNames: namesByCompany.get(company.id) ?? [],
         businessClassifications: classificationsByCompany.get(company.id) ?? [],
+        addresses: addressesByCompany.get(company.id) ?? [],
         returnedBusinessRecordCount: counts.get(company.id) ?? 0,
       })),
     ),
@@ -377,6 +452,17 @@ async function listBusinessClassificationsForAllCompanies() {
       asc(companyBusinessClassificationRecordsTable.createdAt),
       asc(companyBusinessClassificationRecordsTable.classificationCode),
       asc(companyBusinessClassificationRecordsTable.classificationDescription),
+    );
+}
+
+async function listAddressesForAllCompanies() {
+  return db
+    .select(addressSelection)
+    .from(companyAddressRecordsTable)
+    .orderBy(
+      asc(companyAddressRecordsTable.createdAt),
+      asc(companyAddressRecordsTable.addressType),
+      asc(companyAddressRecordsTable.addressLine1),
     );
 }
 
@@ -411,6 +497,134 @@ router.get("/companies/:id", async (req, res): Promise<void> => {
   if (!company) return;
   res.json(GetCompanyResponse.parse(company));
 });
+
+router.get(
+  "/companies/:id/addresses",
+  async (req, res): Promise<void> => {
+    const params = ListCompanyAddressesParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+    res.json(ListCompanyAddressesResponse.parse(await listAddresses(params.data.id)));
+  },
+);
+
+router.post(
+  "/companies/:id/addresses",
+  async (req, res): Promise<void> => {
+    const params = CreateCompanyAddressParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = CreateCompanyAddressBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const address = normalizedAddress(parsed.data);
+    if (!address) {
+      res.status(400).json({
+        error: "Address Line 1, city, state, and ZIP Code are required; state must be a two-letter code",
+      });
+      return;
+    }
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+
+    await db.insert(companyAddressRecordsTable).values({
+      id: technicalId(),
+      companyId: params.data.id,
+      ...address,
+    });
+    const updatedCompany = await findCompany(params.data.id);
+    res.status(201).json(CreateCompanyAddressResponse.parse(updatedCompany));
+  },
+);
+
+router.patch(
+  "/companies/:id/addresses/:addressId",
+  async (req, res): Promise<void> => {
+    const params = UpdateCompanyAddressParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpdateCompanyAddressBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const address = normalizedAddress(parsed.data);
+    if (!address) {
+      res.status(400).json({
+        error: "Address Line 1, city, state, and ZIP Code are required; state must be a two-letter code",
+      });
+      return;
+    }
+
+    const [existing] = await db
+      .select({
+        id: companyAddressRecordsTable.id,
+        companyId: companyAddressRecordsTable.companyId,
+      })
+      .from(companyAddressRecordsTable)
+      .where(eq(companyAddressRecordsTable.id, params.data.addressId));
+    if (!existing || existing.companyId !== params.data.id) {
+      res.status(404).json({ error: "Address record not found for this company" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(companyAddressRecordsTable)
+      .set(address)
+      .where(
+        and(
+          eq(companyAddressRecordsTable.id, params.data.addressId),
+          eq(companyAddressRecordsTable.companyId, params.data.id),
+        ),
+      )
+      .returning({ id: companyAddressRecordsTable.id });
+    if (!updated) {
+      res.status(404).json({ error: "Address record not found for this company" });
+      return;
+    }
+
+    const updatedCompany = await findCompany(params.data.id);
+    res.status(200).json(UpdateCompanyAddressResponse.parse(updatedCompany));
+  },
+);
+
+router.delete(
+  "/companies/:id/addresses/:addressId",
+  async (req, res): Promise<void> => {
+    const params = DeleteCompanyAddressParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const [deleted] = await db
+      .delete(companyAddressRecordsTable)
+      .where(
+        and(
+          eq(companyAddressRecordsTable.id, params.data.addressId),
+          eq(companyAddressRecordsTable.companyId, params.data.id),
+        ),
+      )
+      .returning({ id: companyAddressRecordsTable.id });
+    if (!deleted) {
+      res.status(404).json({ error: "Address record not found for this company" });
+      return;
+    }
+
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+    res.status(200).json(DeleteCompanyAddressResponse.parse(company));
+  },
+);
 
 router.get(
   "/companies/:id/business-classifications",

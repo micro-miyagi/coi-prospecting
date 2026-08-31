@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CompanyAddressRecord } from './companyAddressRecord';
 import type { CompanyAlternateName } from './companyAlternateName';
 import type { CompanyBusinessClassificationRecord } from './companyBusinessClassificationRecord';
 
@@ -16,6 +17,7 @@ export interface CompanySummary {
   dbaName: string | null;
   alternateNames: CompanyAlternateName[];
   businessClassifications: CompanyBusinessClassificationRecord[];
+  addresses: CompanyAddressRecord[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */

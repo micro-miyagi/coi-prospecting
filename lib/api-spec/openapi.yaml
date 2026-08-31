@@ -754,6 +754,125 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /companies/{id}/addresses:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+    get:
+      operationId: listCompanyAddresses
+      tags: [companies]
+      summary: List a company's address records
+      responses:
+        "200":
+          description: Address records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanyAddressRecord"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createCompanyAddress
+      tags: [companies]
+      summary: Add an address record to a company
+      description: Adds one complete operator-managed address record to a normalized company identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyAddressRecordInput"
+      responses:
+        "201":
+          description: Company with the new address record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid address record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/addresses/{addressId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: addressId
+        in: path
+        required: true
+        description: Internal address record ID
+        schema:
+          type: string
+    patch:
+      operationId: updateCompanyAddress
+      tags: [companies]
+      summary: Edit a company address record
+      description: Updates one address record without changing its internal ID or Company relationship.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyAddressRecordInput"
+      responses:
+        "200":
+          description: Company with the updated address record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid address record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or address record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCompanyAddress
+      tags: [companies]
+      summary: Delete a company address record
+      description: Removes only the selected address record; the Company and sibling records remain.
+      responses:
+        "200":
+          description: Company without the deleted address record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Company or address record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /companies/{id}/business-classifications:
     parameters:
       - name: id
@@ -2737,6 +2856,75 @@ components:
             classificationDescription:
               type: string
               minLength: 1
+    CompanyAddressRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Internal address record ID
+        companyId:
+          type: string
+          description: Permanent company ID
+        addressType:
+          type: ["string", "null"]
+          enum: [Insured, Business, Mailing, Other, null]
+        addressLine1:
+          type: ["string", "null"]
+        addressLine2:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        state:
+          type: ["string", "null"]
+        zipCode:
+          type: ["string", "null"]
+        country:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - companyId
+        - addressType
+        - addressLine1
+        - addressLine2
+        - city
+        - state
+        - zipCode
+        - country
+        - createdAt
+        - updatedAt
+    CompanyAddressRecordInput:
+      type: object
+      properties:
+        addressType:
+          type: ["string", "null"]
+          enum: [Insured, Business, Mailing, Other, null]
+        addressLine1:
+          type: string
+          minLength: 1
+        addressLine2:
+          type: ["string", "null"]
+        city:
+          type: string
+          minLength: 1
+        state:
+          type: string
+          pattern: "^[A-Za-z]{2}$"
+        zipCode:
+          type: string
+          minLength: 1
+        country:
+          type: ["string", "null"]
+      required:
+        - addressLine1
+        - city
+        - state
+        - zipCode
     CompanySummary:
       type: object
       properties:
@@ -2755,6 +2943,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompanyBusinessClassificationRecord"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyAddressRecord"
         streetAddress:
           type: ["string", "null"]
         city:
@@ -2791,6 +2983,7 @@ components:
         - dbaName
         - alternateNames
         - businessClassifications
+        - addresses
         - streetAddress
         - city
         - state
@@ -2822,14 +3015,6 @@ components:
         legalName:
           type: string
           minLength: 1
-        streetAddress:
-          type: ["string", "null"]
-        city:
-          type: ["string", "null"]
-        state:
-          type: ["string", "null"]
-        zipCode:
-          type: ["string", "null"]
         phone:
           type: ["string", "null"]
         email:
@@ -2848,14 +3033,6 @@ components:
         legalName:
           type: string
           minLength: 1
-        streetAddress:
-          type: ["string", "null"]
-        city:
-          type: ["string", "null"]
-        state:
-          type: ["string", "null"]
-        zipCode:
-          type: ["string", "null"]
         phone:
           type: ["string", "null"]
         email:

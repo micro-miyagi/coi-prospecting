@@ -10,14 +10,6 @@ export interface CompanyInput {
   /** @minLength 1 */
   legalName: string;
   /** @nullable */
-  streetAddress?: string | null;
-  /** @nullable */
-  city?: string | null;
-  /** @nullable */
-  state?: string | null;
-  /** @nullable */
-  zipCode?: string | null;
-  /** @nullable */
   phone?: string | null;
   /** @nullable */
   email?: string | null;

@@ -17,10 +17,6 @@ function nullable(value?: string) {
 function companyPayload(values: CompanyFormValues) {
   return {
     legalName: values.legalName.trim(),
-    streetAddress: nullable(values.streetAddress),
-    city: nullable(values.city),
-    state: nullable(values.state)?.toUpperCase() ?? null,
-    zipCode: nullable(values.zipCode),
     phone: nullable(values.phone),
     email: nullable(values.email),
     website: nullable(values.website),
