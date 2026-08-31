@@ -1,3 +1,4 @@
 - [OpenAPI schema compatibility](openapi-zod-format-compat.md) — generated URI/email/integer helpers can exceed the current Zod runtime; keep contracts runtime-compatible.
 - [Artifact build environment](artifact-build-environment.md) — standalone artifact builds need explicit PORT and BASE_PATH values that managed workflows normally inject.
 - [Legacy repeatable-value backfills](legacy-repeatable-value-backfills.md) — validate all legacy candidates before inserting; fail explicitly rather than creating invalid child records.
+- [Empty JSON request bodies](empty-json-request-bodies.md) — the API parser can represent an absent JSON body as `{}`, so required-body guards must handle both `undefined` and empty objects.

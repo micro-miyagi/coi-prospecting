@@ -713,7 +713,21 @@ async function listWebsitesForAllCompanies() {
     );
 }
 
+function hasEmptyRequestBody(body: unknown): boolean {
+  return (
+    body === undefined ||
+    body === null ||
+    (typeof body === "object" &&
+      !Array.isArray(body) &&
+      Object.keys(body).length === 0)
+  );
+}
+
 router.post("/companies", async (req, res): Promise<void> => {
+  if (hasEmptyRequestBody(req.body)) {
+    res.status(400).json({ error: "Company request body is required" });
+    return;
+  }
   if (Object.prototype.hasOwnProperty.call(req.body, "website")) {
     res.status(400).json({
       error: "Website values must be managed through Company Websites",
@@ -1540,6 +1554,10 @@ router.patch("/companies/:id", async (req, res): Promise<void> => {
   const params = UpdateCompanyParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
+    return;
+  }
+  if (hasEmptyRequestBody(req.body)) {
+    res.status(400).json({ error: "Company request body is required" });
     return;
   }
   if (Object.prototype.hasOwnProperty.call(req.body, "website")) {

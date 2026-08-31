@@ -130,6 +130,28 @@ test("Company creation and update reject the legacy flat Website field", async (
   assert.deepEqual(stored, { website: null, notes: null });
 });
 
+test("Company create and update reject an empty request body", async () => {
+  const createResponse = await api("/companies", { method: "POST" });
+  assert.equal(createResponse.status, 400);
+  assert.deepEqual(await createResponse.json(), {
+    error: "Company request body is required",
+  });
+
+  const companyId = `TEST-${randomUUID()}`;
+  companyIds.push(companyId);
+  await db.insert(companiesTable).values({
+    id: companyId,
+    legalName: "Empty Body Update Test",
+  });
+  const updateResponse = await api(`/companies/${companyId}`, {
+    method: "PATCH",
+  });
+  assert.equal(updateResponse.status, 400);
+  assert.deepEqual(await updateResponse.json(), {
+    error: "Company request body is required",
+  });
+});
+
 test("company-scoped Website CRUD validates values, preserves legacy data, and nests responses", async () => {
   const companyId = `TEST-${randomUUID()}`;
   const otherCompanyId = `TEST-${randomUUID()}`;
