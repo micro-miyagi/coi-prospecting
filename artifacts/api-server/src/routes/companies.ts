@@ -314,7 +314,7 @@ router.post("/companies", async (req, res): Promise<void> => {
     return;
   }
   if (!parsed.data.legalName.trim()) {
-    res.status(400).json({ error: "Legal name is required" });
+    res.status(400).json({ error: "Company name is required." });
     return;
   }
 
@@ -366,7 +366,7 @@ router.patch("/companies/:id", async (req, res): Promise<void> => {
 
   const candidate = { ...existing, ...parsed.data };
   if (!candidate.legalName.trim()) {
-    res.status(400).json({ error: "Legal name is required" });
+    res.status(400).json({ error: "Company name is required." });
     return;
   }
 
