@@ -7,6 +7,7 @@
     "backfill-company-business-classifications": "tsx ./src/backfill-company-business-classification-records.ts",
     "backfill-company-address-records": "tsx ./src/backfill-company-address-records.ts",
     "backfill-company-contact-records": "tsx ./src/backfill-company-contact-records.ts",
+    "backfill-company-websites": "tsx ./src/backfill-company-websites.ts",
     "backfill-company-alternate-names": "tsx ./src/backfill-company-alternate-names.ts",
     "hello": "tsx ./src/hello.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"

@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Download,
   Edit3,
-  ExternalLink,
   FileArchive,
   Link2,
   PencilLine,
@@ -42,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { CompanyBusinessClassifications } from "@/components/company-business-classifications";
 import { CompanyAddresses } from "@/components/company-addresses";
 import { CompanyContacts } from "@/components/company-contacts";
+import { CompanyWebsites } from "@/components/company-websites";
 import { CompanyForm, type CompanyFormValues } from "@/components/company-form";
 import { Input } from "@/components/ui/input";
 
@@ -63,7 +63,6 @@ function nullable(value?: string) {
 function companyPayload(values: CompanyFormValues) {
   return {
     legalName: values.legalName.trim(),
-    website: nullable(values.website),
     notes: nullable(values.notes),
   };
 }
@@ -200,27 +199,6 @@ function CompanyOverview({
               <CalendarDays size={14} className="text-primary/70" />
               {dateLabel(company.createdAt)}
             </p>
-          </div>
-          <div className="sm:col-span-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-              Website
-            </p>
-            {company.website ? (
-              <a
-                href={company.website}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-2 break-all text-sm text-primary underline-offset-4 hover:underline"
-                data-testid="link-company-website"
-              >
-                {company.website}
-                <ExternalLink size={13} />
-              </a>
-            ) : (
-              <p className="mt-2 text-sm italic text-muted-foreground">
-                No website listed
-              </p>
-            )}
           </div>
           {company.notes && (
             <div className="sm:col-span-2">
@@ -866,6 +844,12 @@ export default function CompanyDetail() {
                   </div>
                   <div className="mt-5">
                     <CompanyContacts
+                      company={company}
+                      onUpdated={applyCompanyUpdate}
+                    />
+                  </div>
+                  <div className="mt-5">
+                    <CompanyWebsites
                       company={company}
                       onUpdated={applyCompanyUpdate}
                     />

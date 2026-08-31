@@ -9,6 +9,7 @@ import type { CompanyAddressRecord } from './companyAddressRecord';
 import type { CompanyAlternateName } from './companyAlternateName';
 import type { CompanyBusinessClassificationRecord } from './companyBusinessClassificationRecord';
 import type { CompanyContactRecord } from './companyContactRecord';
+import type { CompanyWebsite } from './companyWebsite';
 
 export interface CompanySummary {
   /** Permanent company ID */
@@ -20,6 +21,7 @@ export interface CompanySummary {
   businessClassifications: CompanyBusinessClassificationRecord[];
   addresses: CompanyAddressRecord[];
   contacts: CompanyContactRecord[];
+  websites: CompanyWebsite[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */

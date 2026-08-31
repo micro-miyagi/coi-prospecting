@@ -10,7 +10,5 @@ export interface CompanyInput {
   /** @minLength 1 */
   legalName: string;
   /** @nullable */
-  website?: string | null;
-  /** @nullable */
   notes?: string | null;
 }

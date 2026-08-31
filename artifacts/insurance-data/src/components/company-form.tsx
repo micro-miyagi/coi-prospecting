@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, Check, ExternalLink, LoaderCircle } from "lucide-react";
+import { ArrowLeft, Check, LoaderCircle } from "lucide-react";
 import { Link } from "wouter";
 import type { Company } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -20,12 +20,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 const companySchema = z.object({
   legalName: z.string().trim().min(1, "Company name is required."),
-  website: z
-    .string()
-    .trim()
-    .url("Enter a valid URL.")
-    .or(z.literal(""))
-    .optional(),
   notes: z.string().trim().optional(),
 });
 
@@ -45,7 +39,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
     resolver: zodResolver(companySchema),
     defaultValues: {
       legalName: "",
-      website: "",
       notes: "",
     },
   });
@@ -54,7 +47,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
     if (company) {
       form.reset({
         legalName: company.legalName,
-        website: company.website ?? "",
         notes: company.notes ?? "",
       });
     }
@@ -101,46 +93,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
                       placeholder="e.g. Acme Construction, Inc."
                       data-testid="input-company-legal-name"
                     />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-        </section>
-
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
-          <div className="mb-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">
-              Online presence
-            </p>
-            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">
-              Website
-            </h2>
-          </div>
-          <div className="grid gap-5 md:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="website"
-              render={({ field }) => (
-                <FormItem className="md:col-span-2">
-                  <FormLabel className="text-xs font-semibold text-foreground">
-                    Website
-                  </FormLabel>
-                  <FormControl>
-                    <div className="relative">
-                      <ExternalLink
-                        size={15}
-                        className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground"
-                      />
-                      <Input
-                        {...field}
-                        value={field.value ?? ""}
-                        className={`${inputClass} pl-10`}
-                        placeholder="https://www.example.com"
-                        data-testid="input-company-website"
-                      />
-                    </div>
                   </FormControl>
                   <FormMessage />
                 </FormItem>

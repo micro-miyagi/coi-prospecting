@@ -12,6 +12,9 @@ import {
   CreateCompanyContactBody,
   CreateCompanyContactParams,
   CreateCompanyContactResponse,
+  CreateCompanyWebsiteBody,
+  CreateCompanyWebsiteParams,
+  CreateCompanyWebsiteResponse,
   AddCompanyContactPhoneBody,
   AddCompanyContactPhoneParams,
   AddCompanyContactPhoneResponse,
@@ -35,6 +38,8 @@ import {
   DeleteCompanyContactPhoneResponse,
   DeleteCompanyContactEmailParams,
   DeleteCompanyContactEmailResponse,
+  DeleteCompanyWebsiteParams,
+  DeleteCompanyWebsiteResponse,
   DeleteCompanyAlternateNameParams,
   DeleteCompanyAlternateNameResponse,
   DisconnectCompanyReturnedBusinessRecordParams,
@@ -49,6 +54,8 @@ import {
   ListCompanyAddressesResponse,
   ListCompanyContactsParams,
   ListCompanyContactsResponse,
+  ListCompanyWebsitesParams,
+  ListCompanyWebsitesResponse,
   ListCompaniesResponse,
   UpdateCompanyAlternateNameBody,
   UpdateCompanyAlternateNameParams,
@@ -63,6 +70,9 @@ import {
   UpdateCompanyContactBody,
   UpdateCompanyContactParams,
   UpdateCompanyContactResponse,
+  UpdateCompanyWebsiteBody,
+  UpdateCompanyWebsiteParams,
+  UpdateCompanyWebsiteResponse,
   UpdateCompanyParams,
   UpdateCompanyResponse,
 } from "@workspace/api-zod";
@@ -72,6 +82,7 @@ import {
   companyContactEmailsTable,
   companyContactPhonesTable,
   companyContactRecordsTable,
+  companyWebsitesTable,
   companyBusinessClassificationRecordsTable,
   companyAlternateNamesTable,
   db,
@@ -164,6 +175,14 @@ const contactEmailSelection = {
   updatedAt: companyContactEmailsTable.updatedAt,
 };
 
+const websiteSelection = {
+  id: companyWebsitesTable.id,
+  companyId: companyWebsitesTable.companyId,
+  url: companyWebsitesTable.url,
+  createdAt: companyWebsitesTable.createdAt,
+  updatedAt: companyWebsitesTable.updatedAt,
+};
+
 const connectedRecordSelection = {
   id: returnedBusinessRecordsTable.id,
   companyId: returnedBusinessRecordsTable.companyId,
@@ -216,13 +235,26 @@ function normalizeOptional(value: string | null | undefined): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
+function normalizeWebsiteUrl(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return undefined;
+    }
+    return trimmed;
+  } catch {
+    return undefined;
+  }
+}
+
 function valuesFromInput(input: {
   legalName: string;
   streetAddress?: string | null;
   city?: string | null;
   state?: string | null;
   zipCode?: string | null;
-  website?: string | null;
   notes?: string | null;
 }) {
   return {
@@ -231,7 +263,6 @@ function valuesFromInput(input: {
     city: normalizeOptional(input.city),
     state: normalizeOptional(input.state)?.toUpperCase() ?? null,
     zipCode: normalizeOptional(input.zipCode),
-    website: normalizeOptional(input.website),
     notes: normalizeOptional(input.notes),
   };
 }
@@ -344,6 +375,17 @@ async function listContacts(companyId: string) {
   return assembleContacts(contacts, phones, emails);
 }
 
+async function listWebsites(companyId: string) {
+  return db
+    .select(websiteSelection)
+    .from(companyWebsitesTable)
+    .where(eq(companyWebsitesTable.companyId, companyId))
+    .orderBy(
+      asc(companyWebsitesTable.createdAt),
+      asc(companyWebsitesTable.url),
+    );
+}
+
 function normalizedAddress(input: {
   addressType?: "Insured" | "Business" | "Mailing" | "Other" | null;
   addressLine1?: string | null;
@@ -430,12 +472,14 @@ async function findCompany(id: string) {
     businessClassifications,
     addresses,
     contacts,
+    websites,
     records,
   ] = await Promise.all([
     listAlternateNames(id),
     listBusinessClassifications(id),
     listAddresses(id),
     listContacts(id),
+    listWebsites(id),
     db
       .select(connectedRecordSelection)
       .from(returnedBusinessRecordsTable)
@@ -507,6 +551,7 @@ async function findCompany(id: string) {
     businessClassifications,
     addresses,
     contacts,
+    websites,
     returnedBusinessRecordCount: returnedBusinessRecords.length,
     returnedBusinessRecords,
   };
@@ -529,6 +574,7 @@ router.get("/companies", async (_req, res): Promise<void> => {
     businessClassifications,
     addresses,
     contacts,
+    websites,
   ] = await Promise.all([
     db
       .select(companySummarySelection)
@@ -547,6 +593,7 @@ router.get("/companies", async (_req, res): Promise<void> => {
     listBusinessClassificationsForAllCompanies(),
     listAddressesForAllCompanies(),
     listContactsForAllCompanies(),
+    listWebsitesForAllCompanies(),
   ]);
 
   const counts = new Map<string, number>();
@@ -584,6 +631,12 @@ router.get("/companies", async (_req, res): Promise<void> => {
     current.push(contact);
     contactsByCompany.set(contact.companyId, current);
   }
+  const websitesByCompany = new Map<string, (typeof websites)[number][]>();
+  for (const website of websites) {
+    const current = websitesByCompany.get(website.companyId) ?? [];
+    current.push(website);
+    websitesByCompany.set(website.companyId, current);
+  }
 
   res.json(
     ListCompaniesResponse.parse(
@@ -593,6 +646,7 @@ router.get("/companies", async (_req, res): Promise<void> => {
         businessClassifications: classificationsByCompany.get(company.id) ?? [],
         addresses: addressesByCompany.get(company.id) ?? [],
         contacts: contactsByCompany.get(company.id) ?? [],
+        websites: websitesByCompany.get(company.id) ?? [],
         returnedBusinessRecordCount: counts.get(company.id) ?? 0,
       })),
     ),
@@ -649,7 +703,23 @@ async function listContactsForAllCompanies() {
   return assembleContacts(contacts, phones, emails);
 }
 
+async function listWebsitesForAllCompanies() {
+  return db
+    .select(websiteSelection)
+    .from(companyWebsitesTable)
+    .orderBy(
+      asc(companyWebsitesTable.createdAt),
+      asc(companyWebsitesTable.url),
+    );
+}
+
 router.post("/companies", async (req, res): Promise<void> => {
+  if (Object.prototype.hasOwnProperty.call(req.body, "website")) {
+    res.status(400).json({
+      error: "Website values must be managed through Company Websites",
+    });
+    return;
+  }
   const parsed = CreateCompanyBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -1472,6 +1542,12 @@ router.patch("/companies/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  if (Object.prototype.hasOwnProperty.call(req.body, "website")) {
+    res.status(400).json({
+      error: "Website values must be managed through Company Websites",
+    });
+    return;
+  }
   const parsed = UpdateCompanyBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -1499,13 +1575,9 @@ router.patch("/companies/:id", async (req, res): Promise<void> => {
 
   const updates: {
     legalName?: string;
-    website?: string | null;
     notes?: string | null;
   } = {};
   if (parsed.data.legalName !== undefined) updates.legalName = legalName;
-  if (parsed.data.website !== undefined) {
-    updates.website = normalizeOptional(parsed.data.website);
-  }
   if (parsed.data.notes !== undefined) {
     updates.notes = normalizeOptional(parsed.data.notes);
   }
@@ -1517,6 +1589,125 @@ router.patch("/companies/:id", async (req, res): Promise<void> => {
   const company = await findCompany(params.data.id);
   res.json(UpdateCompanyResponse.parse(company));
 });
+
+router.get(
+  "/companies/:id/websites",
+  async (req, res): Promise<void> => {
+    const params = ListCompanyWebsitesParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+    res.json(ListCompanyWebsitesResponse.parse(company.websites));
+  },
+);
+
+router.post(
+  "/companies/:id/websites",
+  async (req, res): Promise<void> => {
+    const params = CreateCompanyWebsiteParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = CreateCompanyWebsiteBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const url = normalizeWebsiteUrl(parsed.data.url);
+    if (!url) {
+      res.status(400).json({ error: "A valid Website URL is required" });
+      return;
+    }
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+    await db.insert(companyWebsitesTable).values({
+      id: technicalId(),
+      companyId: company.id,
+      url,
+    });
+    const updatedCompany = await findCompany(params.data.id);
+    res.status(201).json(CreateCompanyWebsiteResponse.parse(updatedCompany));
+  },
+);
+
+router.patch(
+  "/companies/:id/websites/:websiteId",
+  async (req, res): Promise<void> => {
+    const params = UpdateCompanyWebsiteParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpdateCompanyWebsiteBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    if (parsed.data.url === undefined) {
+      res.status(400).json({ error: "Website URL is required" });
+      return;
+    }
+    const url = normalizeWebsiteUrl(parsed.data.url);
+    if (!url) {
+      res.status(400).json({ error: "A valid Website URL is required" });
+      return;
+    }
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+    const [updated] = await db
+      .update(companyWebsitesTable)
+      .set({ url })
+      .where(
+        and(
+          eq(companyWebsitesTable.id, params.data.websiteId),
+          eq(companyWebsitesTable.companyId, params.data.id),
+        ),
+      )
+      .returning({ id: companyWebsitesTable.id });
+    if (!updated) {
+      res
+        .status(404)
+        .json({ error: "Website value not found for this company" });
+      return;
+    }
+    const updatedCompany = await findCompany(params.data.id);
+    res.json(UpdateCompanyWebsiteResponse.parse(updatedCompany));
+  },
+);
+
+router.delete(
+  "/companies/:id/websites/:websiteId",
+  async (req, res): Promise<void> => {
+    const params = DeleteCompanyWebsiteParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+    const [deleted] = await db
+      .delete(companyWebsitesTable)
+      .where(
+        and(
+          eq(companyWebsitesTable.id, params.data.websiteId),
+          eq(companyWebsitesTable.companyId, params.data.id),
+        ),
+      )
+      .returning({ id: companyWebsitesTable.id });
+    if (!deleted) {
+      res
+        .status(404)
+        .json({ error: "Website value not found for this company" });
+      return;
+    }
+    const updatedCompany = await findCompany(params.data.id);
+    res.json(DeleteCompanyWebsiteResponse.parse(updatedCompany));
+  },
+);
 
 router.get(
   "/companies/:id/alternate-names",

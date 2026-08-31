@@ -1106,6 +1106,13 @@ export const ListCompaniesResponseItem = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1133,7 +1140,6 @@ export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
 
 export const CreateCompanyBody = zod.object({
   "legalName": zod.string().min(1),
-  "website": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -1189,6 +1195,13 @@ export const CreateCompanyResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1316,6 +1329,13 @@ export const GetCompanyResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1391,7 +1411,6 @@ export const UpdateCompanyParams = zod.object({
 
 export const UpdateCompanyBody = zod.object({
   "legalName": zod.string().min(1).optional(),
-  "website": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -1447,6 +1466,13 @@ export const UpdateCompanyResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1608,6 +1634,13 @@ export const CreateCompanyAddressResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1744,6 +1777,13 @@ export const UpdateCompanyAddressResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1867,6 +1907,13 @@ export const DeleteCompanyAddressResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2028,6 +2075,13 @@ export const CreateCompanyBusinessClassificationResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2168,6 +2222,13 @@ export const UpdateCompanyBusinessClassificationResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2291,6 +2352,442 @@ export const DeleteCompanyBusinessClassificationResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary List a company's websites
+ */
+export const ListCompanyWebsitesParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+export const ListCompanyWebsitesResponseItem = zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListCompanyWebsitesResponse = zod.array(ListCompanyWebsitesResponseItem)
+
+
+/**
+ * Adds one valid Website URL to a normalized company identity.
+ * @summary Add a website to a company
+ */
+export const CreateCompanyWebsiteParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+
+
+
+export const CreateCompanyWebsiteBody = zod.object({
+  "url": zod.string().min(1)
+})
+
+export const CreateCompanyWebsiteResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Updates one Website URL without changing its internal ID or Company relationship.
+ * @summary Edit a company Website value
+ */
+export const UpdateCompanyWebsiteParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "websiteId": zod.coerce.string().describe('Internal Website value ID')
+})
+
+
+
+
+export const UpdateCompanyWebsiteBody = zod.object({
+  "url": zod.string().min(1).optional()
+})
+
+export const UpdateCompanyWebsiteResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * Removes only the selected Website value; the Company and sibling values remain.
+ * @summary Delete a company Website value
+ */
+export const DeleteCompanyWebsiteParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "websiteId": zod.coerce.string().describe('Internal Website value ID')
+})
+
+export const DeleteCompanyWebsiteResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2462,6 +2959,13 @@ export const CreateCompanyContactResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2593,6 +3097,13 @@ export const UpdateCompanyContactResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2715,6 +3226,13 @@ export const DeleteCompanyContactResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -2850,6 +3368,13 @@ export const AddCompanyContactPhoneResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2973,6 +3498,13 @@ export const DeleteCompanyContactPhoneResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3108,6 +3640,13 @@ export const AddCompanyContactEmailResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3231,6 +3770,13 @@ export const DeleteCompanyContactEmailResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3382,6 +3928,13 @@ export const CreateCompanyAlternateNameResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3514,6 +4067,13 @@ export const UpdateCompanyAlternateNameResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3636,6 +4196,13 @@ export const DeleteCompanyAlternateNameResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -3771,6 +4338,13 @@ export const ConnectCompanyReturnedBusinessRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3894,6 +4468,13 @@ export const DisconnectCompanyReturnedBusinessRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4076,6 +4657,13 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4320,6 +4908,13 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4572,6 +5167,13 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4838,6 +5440,13 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -5095,6 +5704,13 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5362,6 +5978,13 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -5608,6 +6231,13 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5867,6 +6497,13 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -6131,6 +6768,13 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -6379,6 +7023,13 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -6637,6 +7288,13 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -6883,6 +7541,13 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -7138,6 +7803,13 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -7381,6 +8053,13 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -7636,6 +8315,13 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -7879,6 +8565,13 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),

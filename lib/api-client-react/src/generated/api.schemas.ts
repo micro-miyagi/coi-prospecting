@@ -688,6 +688,26 @@ export interface CompanyContactPhone {
   updatedAt: string;
 }
 
+export interface CompanyWebsite {
+  /** Internal Website value ID */
+  id: string;
+  /** Permanent company ID */
+  companyId: string;
+  url: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyWebsiteInput {
+  /** @minLength 1 */
+  url: string;
+}
+
+export interface CompanyWebsiteUpdate {
+  /** @minLength 1 */
+  url?: string;
+}
+
 export interface CompanyContactEmail {
   /** Internal contact email value ID */
   id: string;
@@ -749,6 +769,7 @@ export interface CompanySummary {
   businessClassifications: CompanyBusinessClassificationRecord[];
   addresses: CompanyAddressRecord[];
   contacts: CompanyContactRecord[];
+  websites: CompanyWebsite[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */
@@ -784,16 +805,12 @@ export interface CompanyInput {
   /** @minLength 1 */
   legalName: string;
   /** @nullable */
-  website?: string | null;
-  /** @nullable */
   notes?: string | null;
 }
 
 export interface CompanyUpdate {
   /** @minLength 1 */
   legalName?: string;
-  /** @nullable */
-  website?: string | null;
   /** @nullable */
   notes?: string | null;
 }

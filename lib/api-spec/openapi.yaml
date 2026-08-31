@@ -992,6 +992,125 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /companies/{id}/websites:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+    get:
+      operationId: listCompanyWebsites
+      tags: [companies]
+      summary: List a company's websites
+      responses:
+        "200":
+          description: Website values
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanyWebsite"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createCompanyWebsite
+      tags: [companies]
+      summary: Add a website to a company
+      description: Adds one valid Website URL to a normalized company identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyWebsiteInput"
+      responses:
+        "201":
+          description: Company with the new Website value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid Website value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/websites/{websiteId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: websiteId
+        in: path
+        required: true
+        description: Internal Website value ID
+        schema:
+          type: string
+    patch:
+      operationId: updateCompanyWebsite
+      tags: [companies]
+      summary: Edit a company Website value
+      description: Updates one Website URL without changing its internal ID or Company relationship.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyWebsiteUpdate"
+      responses:
+        "200":
+          description: Company with the updated Website value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid Website value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or Website value not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCompanyWebsite
+      tags: [companies]
+      summary: Delete a company Website value
+      description: Removes only the selected Website value; the Company and sibling values remain.
+      responses:
+        "200":
+          description: Company without the deleted Website value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Company or Website value not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /companies/{id}/contacts:
     parameters:
       - name: id
@@ -3251,6 +3370,43 @@ components:
         - value
         - createdAt
         - updatedAt
+    CompanyWebsite:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Internal Website value ID
+        companyId:
+          type: string
+          description: Permanent company ID
+        url:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - companyId
+        - url
+        - createdAt
+        - updatedAt
+    CompanyWebsiteInput:
+      type: object
+      properties:
+        url:
+          type: string
+          minLength: 1
+      required:
+        - url
+    CompanyWebsiteUpdate:
+      type: object
+      properties:
+        url:
+          type: string
+          minLength: 1
     CompanyContactEmail:
       type: object
       properties:
@@ -3369,6 +3525,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompanyContactRecord"
+        websites:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyWebsite"
         streetAddress:
           type: ["string", "null"]
         city:
@@ -3407,6 +3567,7 @@ components:
         - businessClassifications
         - addresses
         - contacts
+        - websites
         - streetAddress
         - city
         - state
@@ -3438,8 +3599,6 @@ components:
         legalName:
           type: string
           minLength: 1
-        website:
-          type: ["string", "null"]
         notes:
           type: ["string", "null"]
       required:
@@ -3450,8 +3609,6 @@ components:
         legalName:
           type: string
           minLength: 1
-        website:
-          type: ["string", "null"]
         notes:
           type: ["string", "null"]
     CompanyConnectionInput:

@@ -66,6 +66,7 @@ import {
   companyContactEmailsTable,
   companyContactPhonesTable,
   companyContactRecordsTable,
+  companyWebsitesTable,
   companiesTable,
   db,
   deliveriesTable,
@@ -133,6 +134,14 @@ const contactEmailSelection = {
   value: companyContactEmailsTable.value,
   createdAt: companyContactEmailsTable.createdAt,
   updatedAt: companyContactEmailsTable.updatedAt,
+};
+
+const websiteSelection = {
+  id: companyWebsitesTable.id,
+  companyId: companyWebsitesTable.companyId,
+  url: companyWebsitesTable.url,
+  createdAt: companyWebsitesTable.createdAt,
+  updatedAt: companyWebsitesTable.updatedAt,
 };
 
 async function listCompanyContacts(companyId: string) {
@@ -626,6 +635,7 @@ async function findProfile(id: string) {
     businessClassifications,
     addresses,
     contacts,
+    websites,
   ] = await Promise.all([
     db
       .select({ id: returnedBusinessRecordsTable.id })
@@ -679,6 +689,14 @@ async function findProfile(id: string) {
         asc(companyAddressRecordsTable.addressLine1),
       ),
     listCompanyContacts(profile.companyId),
+    db
+      .select(websiteSelection)
+      .from(companyWebsitesTable)
+      .where(eq(companyWebsitesTable.companyId, profile.companyId))
+      .orderBy(
+        asc(companyWebsitesTable.createdAt),
+        asc(companyWebsitesTable.url),
+      ),
   ]);
 
   const records = await db
@@ -790,6 +808,7 @@ async function findProfile(id: string) {
       businessClassifications,
       addresses,
       contacts,
+      websites,
       returnedBusinessRecordCount: companyRecords.length,
     },
     returnedBusinessRecords,

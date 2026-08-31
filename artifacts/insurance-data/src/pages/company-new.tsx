@@ -17,7 +17,6 @@ function nullable(value?: string) {
 function companyPayload(values: CompanyFormValues) {
   return {
     legalName: values.legalName.trim(),
-    website: nullable(values.website),
     notes: nullable(values.notes),
   };
 }

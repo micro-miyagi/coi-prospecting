@@ -8,6 +8,7 @@ import {
   companyAddressRecordsTable,
   companyBusinessClassificationRecordsTable,
   companyAlternateNamesTable,
+  companyWebsitesTable,
   companiesTable,
   pool,
 } from "@workspace/db";
@@ -17,6 +18,7 @@ import type {
   CompanyAddressRecord,
   CompanyBusinessClassificationRecord,
   CompanyContactRecord,
+  CompanyWebsite,
 } from "@workspace/api-zod";
 import app from "../app";
 
@@ -92,6 +94,181 @@ test("Company creation ignores legacy flat contact fields", async () => {
     phone: null,
     email: null,
   });
+});
+
+test("Company creation and update reject the legacy flat Website field", async () => {
+  const response = await api("/companies", {
+    method: "POST",
+    body: JSON.stringify({
+      legalName: "Legacy Website Create Test",
+      website: "https://must-not-be-saved.example.com",
+    }),
+  });
+  assert.equal(response.status, 400);
+
+  const companyId = `TEST-${randomUUID()}`;
+  companyIds.push(companyId);
+  await db.insert(companiesTable).values({
+    id: companyId,
+    legalName: "Legacy Website Update Test",
+  });
+  const update = await api(`/companies/${companyId}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      notes: "Must not be saved with invalid input",
+      website: "https://must-not-be-saved.example.com",
+    }),
+  });
+  assert.equal(update.status, 400);
+  const [stored] = await db
+    .select({
+      website: companiesTable.website,
+      notes: companiesTable.notes,
+    })
+    .from(companiesTable)
+    .where(eq(companiesTable.id, companyId));
+  assert.deepEqual(stored, { website: null, notes: null });
+});
+
+test("company-scoped Website CRUD validates values, preserves legacy data, and nests responses", async () => {
+  const companyId = `TEST-${randomUUID()}`;
+  const otherCompanyId = `TEST-${randomUUID()}`;
+  companyIds.push(companyId, otherCompanyId);
+  await db.insert(companiesTable).values([
+    {
+      id: companyId,
+      legalName: "Website API Test",
+      website: "https://legacy-preserved.example.com",
+    },
+    {
+      id: otherCompanyId,
+      legalName: "Other Website Company",
+    },
+  ]);
+
+  for (const url of ["", "   ", "not a URL", "javascript:alert(1)"]) {
+    const invalid = await api(`/companies/${companyId}/websites`, {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    });
+    assert.equal(invalid.status, 400);
+  }
+  const missingCompany = await api(
+    `/companies/TEST-${randomUUID()}/websites`,
+    {
+      method: "POST",
+      body: JSON.stringify({ url: "https://missing.example.com" }),
+    },
+  );
+  assert.equal(missingCompany.status, 404);
+
+  const firstCreate = await api(`/companies/${companyId}/websites`, {
+    method: "POST",
+    body: JSON.stringify({ url: "  https://one.example.com/path  " }),
+  });
+  assert.equal(firstCreate.status, 201);
+  const firstCompany = (await firstCreate.json()) as Company;
+  const first = firstCompany.websites.find(
+    (website) => website.url === "https://one.example.com/path",
+  );
+  assert.ok(first);
+  assert.match(
+    first.id,
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  );
+
+  const secondCreate = await api(`/companies/${companyId}/websites`, {
+    method: "POST",
+    body: JSON.stringify({ url: "https://two.example.com" }),
+  });
+  assert.equal(secondCreate.status, 201);
+  const withTwo = (await secondCreate.json()) as Company;
+  assert.equal(withTwo.websites.length, 2);
+  const second = withTwo.websites.find(
+    (website) => website.url === "https://two.example.com",
+  );
+  assert.ok(second);
+
+  const listedResponse = await api(`/companies/${companyId}/websites`);
+  assert.equal(listedResponse.status, 200);
+  const listed = (await listedResponse.json()) as CompanyWebsite[];
+  assert.deepEqual(
+    listed.map((website) => website.id),
+    withTwo.websites.map((website) => website.id),
+  );
+
+  const companyResponse = await api(`/companies/${companyId}`);
+  assert.equal(companyResponse.status, 200);
+  assert.equal(((await companyResponse.json()) as Company).websites.length, 2);
+  const companiesResponse = await api("/companies");
+  assert.equal(companiesResponse.status, 200);
+  const listedCompany = ((await companiesResponse.json()) as Company[]).find(
+    (company) => company.id === companyId,
+  );
+  assert.equal(listedCompany?.websites.length, 2);
+
+  const profileResponse = await api("/commercial-risk-profiles", {
+    method: "POST",
+    body: JSON.stringify({ companyId }),
+  });
+  assert.equal(profileResponse.status, 201);
+  const profile = (await profileResponse.json()) as { company: Company };
+  assert.deepEqual(
+    profile.company.websites.map((website) => website.id),
+    withTwo.websites.map((website) => website.id),
+  );
+
+  const crossCompanyUpdate = await api(
+    `/companies/${otherCompanyId}/websites/${first.id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ url: "https://stolen.example.com" }),
+    },
+  );
+  assert.equal(crossCompanyUpdate.status, 404);
+  const invalidUpdate = await api(
+    `/companies/${companyId}/websites/${first.id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ url: "  " }),
+    },
+  );
+  assert.equal(invalidUpdate.status, 400);
+
+  const update = await api(
+    `/companies/${companyId}/websites/${first.id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ url: " https://updated.example.com " }),
+    },
+  );
+  assert.equal(update.status, 200);
+  const updated = (await update.json()) as Company;
+  assert.equal(
+    updated.websites.find((website) => website.id === first.id)?.url,
+    "https://updated.example.com",
+  );
+
+  const crossCompanyDelete = await api(
+    `/companies/${otherCompanyId}/websites/${second.id}`,
+    { method: "DELETE" },
+  );
+  assert.equal(crossCompanyDelete.status, 404);
+  const remove = await api(
+    `/companies/${companyId}/websites/${second.id}`,
+    { method: "DELETE" },
+  );
+  assert.equal(remove.status, 200);
+  assert.equal(((await remove.json()) as Company).websites.length, 1);
+
+  const [preservedLegacy] = await db
+    .select({ website: companiesTable.website })
+    .from(companiesTable)
+    .where(eq(companiesTable.id, companyId));
+  assert.equal(
+    preservedLegacy.website,
+    "https://legacy-preserved.example.com",
+  );
 });
 
 test("company-scoped business classification CRUD preserves values and enforces ownership", async () => {

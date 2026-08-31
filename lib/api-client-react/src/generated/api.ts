@@ -46,6 +46,9 @@ import type {
   CompanyInput,
   CompanySummary,
   CompanyUpdate,
+  CompanyWebsite,
+  CompanyWebsiteInput,
+  CompanyWebsiteUpdate,
   Delivery,
   DeliveryInput,
   DeliveryUpdate,
@@ -2797,6 +2800,305 @@ export const useDeleteCompanyBusinessClassification = <TError = ErrorType<Error>
         TContext
       > => {
       return useMutation(getDeleteCompanyBusinessClassificationMutationOptions(options));
+    }
+
+export const getListCompanyWebsitesUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/websites`
+}
+
+/**
+ * @summary List a company's websites
+ */
+export const listCompanyWebsites = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CompanyWebsite[]> => {
+
+  return customFetch<CompanyWebsite[]>(getListCompanyWebsitesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCompanyWebsitesQueryKey = (id: string,) => {
+    return [
+    `/api/companies/${id}/websites`
+    ] as const;
+    }
+
+
+export const getListCompanyWebsitesQueryOptions = <TData = Awaited<ReturnType<typeof listCompanyWebsites>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyWebsites>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCompanyWebsitesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompanyWebsites>>> = ({ signal }) => listCompanyWebsites(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompanyWebsites>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCompanyWebsitesQueryResult = NonNullable<Awaited<ReturnType<typeof listCompanyWebsites>>>
+export type ListCompanyWebsitesQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List a company's websites
+ */
+
+export function useListCompanyWebsites<TData = Awaited<ReturnType<typeof listCompanyWebsites>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyWebsites>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCompanyWebsitesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCompanyWebsiteUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/websites`
+}
+
+/**
+ * Adds one valid Website URL to a normalized company identity.
+ * @summary Add a website to a company
+ */
+export const createCompanyWebsite = async (id: string,
+    companyWebsiteInput: CompanyWebsiteInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getCreateCompanyWebsiteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyWebsiteInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCompanyWebsiteMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyWebsite>>, TError,{id: string;data: BodyType<CompanyWebsiteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCompanyWebsite>>, TError,{id: string;data: BodyType<CompanyWebsiteInput>}, TContext> => {
+
+const mutationKey = ['createCompanyWebsite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCompanyWebsite>>, {id: string;data: BodyType<CompanyWebsiteInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createCompanyWebsite(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCompanyWebsiteMutationResult = NonNullable<Awaited<ReturnType<typeof createCompanyWebsite>>>
+    export type CreateCompanyWebsiteMutationBody = BodyType<CompanyWebsiteInput>
+    export type CreateCompanyWebsiteMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a website to a company
+ */
+export const useCreateCompanyWebsite = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyWebsite>>, TError,{id: string;data: BodyType<CompanyWebsiteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCompanyWebsite>>,
+        TError,
+        {id: string;data: BodyType<CompanyWebsiteInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCompanyWebsiteMutationOptions(options));
+    }
+
+export const getUpdateCompanyWebsiteUrl = (id: string,
+    websiteId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/websites/${websiteId}`
+}
+
+/**
+ * Updates one Website URL without changing its internal ID or Company relationship.
+ * @summary Edit a company Website value
+ */
+export const updateCompanyWebsite = async (id: string,
+    websiteId: string,
+    companyWebsiteUpdate: CompanyWebsiteUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getUpdateCompanyWebsiteUrl(id,websiteId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyWebsiteUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyWebsiteMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyWebsite>>, TError,{id: string;websiteId: string;data: BodyType<CompanyWebsiteUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompanyWebsite>>, TError,{id: string;websiteId: string;data: BodyType<CompanyWebsiteUpdate>}, TContext> => {
+
+const mutationKey = ['updateCompanyWebsite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompanyWebsite>>, {id: string;websiteId: string;data: BodyType<CompanyWebsiteUpdate>}> = (props) => {
+          const {id,websiteId,data} = props ?? {};
+
+          return  updateCompanyWebsite(id,websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyWebsiteMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompanyWebsite>>>
+    export type UpdateCompanyWebsiteMutationBody = BodyType<CompanyWebsiteUpdate>
+    export type UpdateCompanyWebsiteMutationError = ErrorType<Error>
+
+    /**
+ * @summary Edit a company Website value
+ */
+export const useUpdateCompanyWebsite = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyWebsite>>, TError,{id: string;websiteId: string;data: BodyType<CompanyWebsiteUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompanyWebsite>>,
+        TError,
+        {id: string;websiteId: string;data: BodyType<CompanyWebsiteUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyWebsiteMutationOptions(options));
+    }
+
+export const getDeleteCompanyWebsiteUrl = (id: string,
+    websiteId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/websites/${websiteId}`
+}
+
+/**
+ * Removes only the selected Website value; the Company and sibling values remain.
+ * @summary Delete a company Website value
+ */
+export const deleteCompanyWebsite = async (id: string,
+    websiteId: string, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getDeleteCompanyWebsiteUrl(id,websiteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCompanyWebsiteMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyWebsite>>, TError,{id: string;websiteId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyWebsite>>, TError,{id: string;websiteId: string}, TContext> => {
+
+const mutationKey = ['deleteCompanyWebsite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompanyWebsite>>, {id: string;websiteId: string}> = (props) => {
+          const {id,websiteId} = props ?? {};
+
+          return  deleteCompanyWebsite(id,websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCompanyWebsiteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCompanyWebsite>>>
+
+    export type DeleteCompanyWebsiteMutationError = ErrorType<Error>
+
+    /**
+ * @summary Delete a company Website value
+ */
+export const useDeleteCompanyWebsite = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyWebsite>>, TError,{id: string;websiteId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCompanyWebsite>>,
+        TError,
+        {id: string;websiteId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCompanyWebsiteMutationOptions(options));
     }
 
 export const getListCompanyContactsUrl = (id: string,) => {
