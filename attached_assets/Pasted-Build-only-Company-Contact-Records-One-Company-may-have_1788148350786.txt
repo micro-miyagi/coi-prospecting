@@ -1,0 +1,65 @@
+Build only Company Contact Records.
+
+One Company may have multiple Contact Records.
+
+Each Contact Record contains:
+
+* Internal Contact Record ID
+* Company Representative
+* Representative Title
+* Multiple Phone values
+* Multiple Email values
+
+Each Phone and Email must be stored as its own repeatable value under the correct Contact Record. Do not combine multiple values into one text field.
+
+Rules:
+
+* Keep every Contact Record connected to its Company.
+* Keep each Phone and Email connected to the correct Contact Record.
+* Use internal technical IDs only. Do not invent a public ID format.
+* Allow a Contact Record when at least one name, title, phone, or email is provided.
+* Reject a completely blank Contact Record.
+* Do not save blank Phone or Email values.
+* Store blank name and title values as `NULL`.
+* Trim Phone and Email values but otherwise preserve what the operator enters.
+* Do not add Phone Type, Email Type, Primary Contact, notes, labels, or new controlled values.
+
+Use additive schema changes. Preserve the existing flat Company fields and data for Contact Name, Phone, and Email.
+
+Backfill any existing flat contact data into one Contact Record per Company. Add the existing Phone and Email as separate values under that Contact Record. Leave Representative Title blank. Make the backfill safe to run more than once without creating duplicates.
+
+After backfilling, use Contact Records for new operator edits. Do not delete the old database columns or their data.
+
+Add a simple Contacts section to the Company detail page where an operator can:
+
+* View all contacts
+* Add a contact
+* Edit a contact
+* Delete a contact
+* Add and remove Phone values
+* Add and remove Email values
+
+Remove the old single Contact Name, Phone, and Email inputs and displays from normal Company editing. Keep Website unchanged.
+
+Use Company-scoped API routes with ownership protection. Return Contact Records with Company data, including the existing internal Commercial Risk Profile Company data. Do not add buyer views.
+
+Test:
+
+* Multiple contacts for one Company
+* Multiple Phone and Email values for one contact
+* Values remain connected to the correct contact and Company
+* Partial Contact Records can be saved
+* Completely blank Contact Records are rejected
+* Cross-Company updates and deletes are rejected
+* Existing flat contact data is preserved and backfilled once
+* Create, edit, and delete
+* Records persist after a full application restart
+* Temporary test data is removed
+
+For the restart test, record the Company ID, Contact Record ID, Phone values, and Email values before restarting. Confirm the same ID and values remain afterward.
+
+Do not build Websites, Source References, review status, readiness validation, authentication, buyer views, or Operations Information. Do not change Alternate Names, Business Classifications, or Addresses.
+
+Run focused tests, typechecks, and `PORT=5000 BASE_PATH=/ pnpm run build`. Use development data only. Do not access production.
+
+If Replit creates a task-prompt text file in `attached_assets`, remove it and continue. Do not commit it or remove legitimate assets. Do not rewrite existing Git history. Create one focused commit, push it to `github/main`, confirm the working tree is clean and synchronized, and stop without publishing.
