@@ -2900,31 +2900,24 @@ components:
         - updatedAt
     CompanyAddressRecordInput:
       type: object
+      description: At least one address field other than addressType must contain a value.
       properties:
         addressType:
           type: ["string", "null"]
           enum: [Insured, Business, Mailing, Other, null]
         addressLine1:
-          type: string
-          minLength: 1
+          type: ["string", "null"]
         addressLine2:
           type: ["string", "null"]
         city:
-          type: string
-          minLength: 1
+          type: ["string", "null"]
         state:
-          type: string
-          pattern: "^[A-Za-z]{2}$"
+          type: ["string", "null"]
+          description: If provided, must be a two-letter state code; the server stores it in uppercase.
         zipCode:
-          type: string
-          minLength: 1
+          type: ["string", "null"]
         country:
           type: ["string", "null"]
-      required:
-        - addressLine1
-        - city
-        - state
-        - zipCode
     CompanySummary:
       type: object
       properties:

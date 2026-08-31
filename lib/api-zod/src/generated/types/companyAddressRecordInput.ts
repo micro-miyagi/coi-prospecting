@@ -7,19 +7,25 @@
  */
 import type { CompanyAddressRecordInputAddressType } from './companyAddressRecordInputAddressType';
 
+/**
+ * At least one address field other than addressType must contain a value.
+ */
 export interface CompanyAddressRecordInput {
   /** @nullable */
   addressType?: CompanyAddressRecordInputAddressType;
-  /** @minLength 1 */
-  addressLine1: string;
+  /** @nullable */
+  addressLine1?: string | null;
   /** @nullable */
   addressLine2?: string | null;
-  /** @minLength 1 */
-  city: string;
-  /** @pattern ^[A-Za-z]{2}$ */
-  state: string;
-  /** @minLength 1 */
-  zipCode: string;
+  /** @nullable */
+  city?: string | null;
+  /**
+     * If provided, must be a two-letter state code; the server stores it in uppercase.
+     * @nullable
+     */
+  state?: string | null;
+  /** @nullable */
+  zipCode?: string | null;
   /** @nullable */
   country?: string | null;
 }

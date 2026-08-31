@@ -51,28 +51,36 @@ function nullable(value: string) {
 function payload(values: AddressValues): CompanyAddressRecordInput {
   return {
     addressType: values.addressType || null,
-    addressLine1: values.addressLine1.trim(),
+    addressLine1: nullable(values.addressLine1),
     addressLine2: nullable(values.addressLine2),
-    city: values.city.trim(),
-    state: values.state.trim().toUpperCase(),
-    zipCode: values.zipCode.trim(),
+    city: nullable(values.city),
+    state: nullable(values.state)?.toUpperCase() ?? null,
+    zipCode: nullable(values.zipCode),
     country: nullable(values.country),
   };
 }
 
 function validationMessage(values: AddressValues) {
-  if (
-    !values.addressLine1.trim() ||
-    !values.city.trim() ||
-    !values.state.trim() ||
-    !values.zipCode.trim()
-  ) {
-    return 'Address Line 1, City, State, and ZIP Code are required.';
+  const hasAddressValue = [
+    values.addressLine1,
+    values.addressLine2,
+    values.city,
+    values.state,
+    values.zipCode,
+    values.country,
+  ].some((value) => value.trim());
+  if (!hasAddressValue) {
+    return 'Add at least one address detail.';
   }
-  if (!/^[A-Za-z]{2}$/.test(values.state.trim())) {
+  if (values.state.trim() && !/^[A-Za-z]{2}$/.test(values.state.trim())) {
     return 'Use a two-letter State code.';
   }
   return null;
+}
+
+function formatLocation(city: string | null, state: string | null, zipCode: string | null) {
+  const cityAndState = [city, state].filter(Boolean).join(', ');
+  return [cityAndState, zipCode].filter(Boolean).join(' ');
 }
 
 function AddressFields({
@@ -103,7 +111,7 @@ function AddressFields({
         </select>
       </div>
       <div className="md:col-span-2">
-        <label className="text-xs font-semibold" htmlFor={`${prefix}-line-1`}>Address Line 1 <span className="text-destructive">*</span></label>
+        <label className="text-xs font-semibold" htmlFor={`${prefix}-line-1`}>Address Line 1</label>
         <Input id={`${prefix}-line-1`} value={values.addressLine1} onChange={(event) => update('addressLine1', event.target.value)} className={inputClass} autoFocus={autoFocus} data-testid={`${prefix}-line-1`} />
       </div>
       <div className="md:col-span-2">
@@ -111,16 +119,16 @@ function AddressFields({
         <Input id={`${prefix}-line-2`} value={values.addressLine2} onChange={(event) => update('addressLine2', event.target.value)} className={inputClass} data-testid={`${prefix}-line-2`} />
       </div>
       <div>
-        <label className="text-xs font-semibold" htmlFor={`${prefix}-city`}>City <span className="text-destructive">*</span></label>
+        <label className="text-xs font-semibold" htmlFor={`${prefix}-city`}>City</label>
         <Input id={`${prefix}-city`} value={values.city} onChange={(event) => update('city', event.target.value)} className={inputClass} data-testid={`${prefix}-city`} />
       </div>
       <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-3">
         <div>
-          <label className="text-xs font-semibold" htmlFor={`${prefix}-state`}>State <span className="text-destructive">*</span></label>
+          <label className="text-xs font-semibold" htmlFor={`${prefix}-state`}>State</label>
           <Input id={`${prefix}-state`} value={values.state} onChange={(event) => update('state', event.target.value)} maxLength={2} className={`${inputClass} uppercase`} data-testid={`${prefix}-state`} />
         </div>
         <div>
-          <label className="text-xs font-semibold" htmlFor={`${prefix}-zip`}>ZIP Code <span className="text-destructive">*</span></label>
+          <label className="text-xs font-semibold" htmlFor={`${prefix}-zip`}>ZIP Code</label>
           <Input id={`${prefix}-zip`} value={values.zipCode} onChange={(event) => update('zipCode', event.target.value)} className={inputClass} inputMode="numeric" data-testid={`${prefix}-zip`} />
         </div>
       </div>
@@ -191,7 +199,7 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
       <div>
         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Company locations</p>
         <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Addresses</h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-muted-foreground">Keep each complete address together as its own Company record. ZIP Code formatting, including leading zeros, is preserved.</p>
+        <p className="mt-1 max-w-[680px] text-xs leading-5 text-muted-foreground">Keep each set of address details together as its own Company record. ZIP Code formatting, including leading zeros, is preserved.</p>
       </div>
       <form onSubmit={add} className="mt-6 grid gap-3 rounded-md border border-border bg-muted/15 p-4 md:grid-cols-2 md:items-end" data-testid="form-add-company-address">
         <AddressFields values={newValues} onChange={setNewValues} prefix="input-company-address" />
@@ -227,11 +235,11 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div className="flex min-w-0 gap-3">
                       <MapPin size={17} className="mt-0.5 shrink-0 text-primary/70" />
-                      <div>
+                      <div data-testid={`text-company-address-${address.id}`}>
                         <div className="mb-2"><span className="rounded-full border border-border bg-muted/30 px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{address.addressType ?? 'No type'}</span></div>
-                        <p className="text-sm font-medium" data-testid={`text-company-address-${address.id}`}>{address.addressLine1 ?? '—'}</p>
+                        {address.addressLine1 && <p className="text-sm font-medium">{address.addressLine1}</p>}
                         {address.addressLine2 && <p className="mt-1 text-sm">{address.addressLine2}</p>}
-                        <p className="mt-1 text-sm text-foreground/75">{[address.city, address.state, address.zipCode].filter(Boolean).join(', ').replace(', ', ', ').replace(/, ([A-Z]{2}), /, '$1 ') || '—'}</p>
+                        {formatLocation(address.city, address.state, address.zipCode) && <p className="mt-1 text-sm text-foreground/75">{formatLocation(address.city, address.state, address.zipCode)}</p>}
                         {address.country && <p className="mt-1 text-xs text-muted-foreground">{address.country}</p>}
                       </div>
                     </div>

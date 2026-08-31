@@ -229,11 +229,11 @@ async function listAddresses(companyId: string) {
 
 function normalizedAddress(input: {
   addressType?: "Insured" | "Business" | "Mailing" | "Other" | null;
-  addressLine1: string;
+  addressLine1?: string | null;
   addressLine2?: string | null;
-  city: string;
-  state: string;
-  zipCode: string;
+  city?: string | null;
+  state?: string | null;
+  zipCode?: string | null;
   country?: string | null;
 }) {
   const addressLine1 = normalizeOptional(input.addressLine1);
@@ -242,8 +242,10 @@ function normalizedAddress(input: {
   const state = normalizeOptional(input.state)?.toUpperCase() ?? null;
   const zipCode = normalizeOptional(input.zipCode);
   const country = normalizeOptional(input.country);
-  if (!addressLine1 || !city || !state || !zipCode) return undefined;
-  if (!/^[A-Z]{2}$/.test(state)) return undefined;
+  if (!addressLine1 && !addressLine2 && !city && !state && !zipCode && !country) {
+    return undefined;
+  }
+  if (state && !/^[A-Z]{2}$/.test(state)) return undefined;
   return {
     addressType: input.addressType ?? null,
     addressLine1,
@@ -528,7 +530,7 @@ router.post(
     const address = normalizedAddress(parsed.data);
     if (!address) {
       res.status(400).json({
-        error: "Address Line 1, city, state, and ZIP Code are required; state must be a two-letter code",
+        error: "At least one address field is required; state must be a two-letter code when provided",
       });
       return;
     }
@@ -561,7 +563,7 @@ router.patch(
     const address = normalizedAddress(parsed.data);
     if (!address) {
       res.status(400).json({
-        error: "Address Line 1, city, state, and ZIP Code are required; state must be a two-letter code",
+        error: "At least one address field is required; state must be a two-letter code when provided",
       });
       return;
     }

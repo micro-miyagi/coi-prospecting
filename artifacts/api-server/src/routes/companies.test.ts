@@ -379,13 +379,23 @@ test("company-scoped address CRUD normalizes values and enforces ownership", asy
   });
   assert.equal(invalidType.status, 400);
 
+  const typeOnly = await api(`/companies/${companyId}/addresses`, {
+    method: "POST",
+    body: JSON.stringify({
+      addressType: "Business",
+    }),
+  });
+  assert.equal(typeOnly.status, 400);
+
   const blank = await api(`/companies/${companyId}/addresses`, {
     method: "POST",
     body: JSON.stringify({
       addressLine1: " ",
+      addressLine2: " ",
       city: " ",
-      state: "CT",
+      state: " ",
       zipCode: " ",
+      country: " ",
     }),
   });
   assert.equal(blank.status, 400);
@@ -394,11 +404,9 @@ test("company-scoped address CRUD normalizes values and enforces ownership", asy
     method: "POST",
     body: JSON.stringify({
       addressType: "Business",
-      addressLine1: "  7 Birch Lane  ",
-      addressLine2: " ",
+      addressLine2: "  Floor 2  ",
       city: "  Greenwich  ",
       state: "ct",
-      zipCode: " 06830 ",
       country: "",
     }),
   });
@@ -417,11 +425,11 @@ test("company-scoped address CRUD normalizes values and enforces ownership", asy
     },
     {
       addressType: "Business",
-      addressLine1: "7 Birch Lane",
-      addressLine2: null,
+      addressLine1: null,
+      addressLine2: "Floor 2",
       city: "Greenwich",
       state: "CT",
-      zipCode: "06830",
+      zipCode: null,
       country: null,
     },
   );
@@ -463,8 +471,8 @@ test("company-scoped address CRUD normalizes values and enforces ownership", asy
     method: "PATCH",
     body: JSON.stringify({
       addressType: "Insured",
-      addressLine1: "  9 Birch Lane  ",
-      addressLine2: " Suite 2 ",
+      addressLine1: null,
+      addressLine2: null,
       city: "Greenwich",
       state: "ny",
       zipCode: "00501",
@@ -476,8 +484,8 @@ test("company-scoped address CRUD normalizes values and enforces ownership", asy
     (address) => address.id === addressId,
   );
   assert.ok(updated);
-  assert.equal(updated.addressLine1, "9 Birch Lane");
-  assert.equal(updated.addressLine2, "Suite 2");
+  assert.equal(updated.addressLine1, null);
+  assert.equal(updated.addressLine2, null);
   assert.equal(updated.state, "NY");
   assert.equal(updated.zipCode, "00501");
   assert.equal(updated.country, "USA");

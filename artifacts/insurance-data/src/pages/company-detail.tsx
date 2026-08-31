@@ -13,7 +13,6 @@ import {
   FileArchive,
   Link2,
   Mail,
-  MapPin,
   PencilLine,
   Phone,
   Plus,
@@ -88,10 +87,9 @@ function CompanyOverview({ company, onEdit }: { company: Company; onEdit: () => 
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-chart-3/25 bg-chart-3/10 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-chart-3"><CheckCircle2 size={12} /> Active</span>
           </div>
           <div className="mt-8 space-y-4 border-t border-border/75 pt-5">
-            {(company.streetAddress || company.city || company.state || company.zipCode) && <div className="flex items-start gap-3 text-sm"><MapPin size={16} className="mt-0.5 shrink-0 text-primary/70" /><span>{[company.streetAddress, [company.city, company.state, company.zipCode].filter(Boolean).join(' ')].filter(Boolean).map((line, index) => <span className="block" key={`${line}-${index}`}>{line}</span>)}</span></div>}
             {company.phone && <a href={`tel:${company.phone}`} className="flex items-center gap-3 text-sm text-primary underline-offset-4 hover:underline" data-testid="link-company-phone"><Phone size={15} className="text-primary/70" />{company.phone}</a>}
             {company.email && <a href={`mailto:${company.email}`} className="flex items-center gap-3 text-sm text-primary underline-offset-4 hover:underline" data-testid="link-company-email"><Mail size={15} className="text-primary/70" />{company.email}</a>}
-            {!company.streetAddress && !company.city && !company.state && !company.zipCode && !company.phone && !company.email && <p className="text-sm italic text-muted-foreground">No contact or address details have been added.</p>}
+            {!company.phone && !company.email && <p className="text-sm italic text-muted-foreground">No contact details have been added.</p>}
           </div>
         </section>
         <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-company-evidence-summary">

@@ -1461,21 +1461,15 @@ export const CreateCompanyAddressParams = zod.object({
   "id": zod.coerce.string().describe('Permanent company ID')
 })
 
-
-
-export const createCompanyAddressBodyStateRegExp = new RegExp('^[A-Za-z]{2}$');
-
-
-
 export const CreateCompanyAddressBody = zod.object({
   "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullish(),
-  "addressLine1": zod.string().min(1),
+  "addressLine1": zod.string().nullish(),
   "addressLine2": zod.string().nullish(),
-  "city": zod.string().min(1),
-  "state": zod.string().regex(createCompanyAddressBodyStateRegExp),
-  "zipCode": zod.string().min(1),
+  "city": zod.string().nullish(),
+  "state": zod.string().nullish().describe('If provided, must be a two-letter state code; the server stores it in uppercase.'),
+  "zipCode": zod.string().nullish(),
   "country": zod.string().nullish()
-})
+}).describe('At least one address field other than addressType must contain a value.')
 
 export const CreateCompanyAddressResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
@@ -1581,21 +1575,15 @@ export const UpdateCompanyAddressParams = zod.object({
   "addressId": zod.coerce.string().describe('Internal address record ID')
 })
 
-
-
-export const updateCompanyAddressBodyStateRegExp = new RegExp('^[A-Za-z]{2}$');
-
-
-
 export const UpdateCompanyAddressBody = zod.object({
   "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullish(),
-  "addressLine1": zod.string().min(1),
+  "addressLine1": zod.string().nullish(),
   "addressLine2": zod.string().nullish(),
-  "city": zod.string().min(1),
-  "state": zod.string().regex(updateCompanyAddressBodyStateRegExp),
-  "zipCode": zod.string().min(1),
+  "city": zod.string().nullish(),
+  "state": zod.string().nullish().describe('If provided, must be a two-letter state code; the server stores it in uppercase.'),
+  "zipCode": zod.string().nullish(),
   "country": zod.string().nullish()
-})
+}).describe('At least one address field other than addressType must contain a value.')
 
 export const UpdateCompanyAddressResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
