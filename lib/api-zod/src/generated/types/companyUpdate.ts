@@ -10,8 +10,6 @@ export interface CompanyUpdate {
   /** @minLength 1 */
   legalName?: string;
   /** @nullable */
-  dbaName?: string | null;
-  /** @nullable */
   streetAddress?: string | null;
   /** @nullable */
   city?: string | null;

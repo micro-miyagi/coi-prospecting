@@ -754,6 +754,122 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /companies/{id}/alternate-names:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+    get:
+      operationId: listCompanyAlternateNames
+      tags: [companies]
+      summary: List a company's alternate names
+      responses:
+        "200":
+          description: Alternate names
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanyAlternateName"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createCompanyAlternateName
+      tags: [companies]
+      summary: Add a company alternate name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyAlternateNameInput"
+      responses:
+        "201":
+          description: Company with the new alternate name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid alternate name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{id}/alternate-names/{alternateNameId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent company ID
+        schema:
+          type: string
+      - name: alternateNameId
+        in: path
+        required: true
+        description: Internal alternate name record ID
+        schema:
+          type: string
+    patch:
+      operationId: updateCompanyAlternateName
+      tags: [companies]
+      summary: Edit a company alternate name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyAlternateNameUpdate"
+      responses:
+        "200":
+          description: Company with the updated alternate name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid alternate name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Company or alternate name not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCompanyAlternateName
+      tags: [companies]
+      summary: Delete a company alternate name
+      responses:
+        "200":
+          description: Company without the deleted alternate name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Company or alternate name not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /companies/{id}/returned-business-records:
     parameters:
       - name: id
@@ -2410,6 +2526,43 @@ components:
         - sourceFileId
         - sourceFile
         - coiRecords
+    CompanyAlternateName:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Internal alternate name record ID
+        companyId:
+          type: string
+          description: Permanent company ID
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - companyId
+        - name
+        - createdAt
+        - updatedAt
+    CompanyAlternateNameInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+      required:
+        - name
+    CompanyAlternateNameUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
     CompanySummary:
       type: object
       properties:
@@ -2420,6 +2573,10 @@ components:
           type: string
         dbaName:
           type: ["string", "null"]
+        alternateNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyAlternateName"
         streetAddress:
           type: ["string", "null"]
         city:
@@ -2454,6 +2611,7 @@ components:
         - id
         - legalName
         - dbaName
+        - alternateNames
         - streetAddress
         - city
         - state
@@ -2485,8 +2643,6 @@ components:
         legalName:
           type: string
           minLength: 1
-        dbaName:
-          type: ["string", "null"]
         streetAddress:
           type: ["string", "null"]
         city:
@@ -2517,8 +2673,6 @@ components:
         legalName:
           type: string
           minLength: 1
-        dbaName:
-          type: ["string", "null"]
         streetAddress:
           type: ["string", "null"]
         city:

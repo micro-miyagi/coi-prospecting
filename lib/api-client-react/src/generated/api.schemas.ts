@@ -538,12 +538,33 @@ export interface CompanyReturnedBusinessRecord {
   coiRecords: CompanyCoiRecordReference[];
 }
 
+export interface CompanyAlternateName {
+  /** Internal alternate name record ID */
+  id: string;
+  /** Permanent company ID */
+  companyId: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyAlternateNameInput {
+  /** @minLength 1 */
+  name: string;
+}
+
+export interface CompanyAlternateNameUpdate {
+  /** @minLength 1 */
+  name?: string;
+}
+
 export interface CompanySummary {
   /** Permanent company ID */
   id: string;
   legalName: string;
   /** @nullable */
   dbaName: string | null;
+  alternateNames: CompanyAlternateName[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */
@@ -579,8 +600,6 @@ export interface CompanyInput {
   /** @minLength 1 */
   legalName: string;
   /** @nullable */
-  dbaName?: string | null;
-  /** @nullable */
   streetAddress?: string | null;
   /** @nullable */
   city?: string | null;
@@ -607,8 +626,6 @@ export interface CompanyInput {
 export interface CompanyUpdate {
   /** @minLength 1 */
   legalName?: string;
-  /** @nullable */
-  dbaName?: string | null;
   /** @nullable */
   streetAddress?: string | null;
   /** @nullable */

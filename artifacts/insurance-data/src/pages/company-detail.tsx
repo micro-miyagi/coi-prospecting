@@ -16,7 +16,11 @@ import {
   MapPin,
   PencilLine,
   Phone,
+  Plus,
+  Save,
+  Trash2,
   Unlink,
+  X,
 } from 'lucide-react';
 import { Link, useLocation, useParams } from 'wouter';
 import {
@@ -24,15 +28,19 @@ import {
   getListCompaniesQueryKey,
   getListReturnedBusinessRecordsQueryKey,
   getDownloadSourceFileUrl,
+  useCreateCompanyAlternateName,
+  useDeleteCompanyAlternateName,
   useConnectCompanyReturnedBusinessRecord,
   useDisconnectCompanyReturnedBusinessRecord,
   useGetCompany,
   useListReturnedBusinessRecords,
+  useUpdateCompanyAlternateName,
   useUpdateCompany,
 } from '@workspace/api-client-react';
-import type { Company } from '@workspace/api-client-react';
+import type { Company, CompanyAlternateName } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { CompanyForm, type CompanyFormValues } from '@/components/company-form';
+import { Input } from '@/components/ui/input';
 
 function dateLabel(value: string) {
   const date = new Date(value);
@@ -48,7 +56,6 @@ function nullable(value?: string) {
 function companyPayload(values: CompanyFormValues) {
   return {
     legalName: values.legalName.trim(),
-    dbaName: nullable(values.dbaName),
     streetAddress: nullable(values.streetAddress),
     city: nullable(values.city),
     state: nullable(values.state)?.toUpperCase() ?? null,
@@ -81,7 +88,6 @@ function CompanyOverview({ company, onEdit }: { company: Company; onEdit: () => 
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Normalized identity</p>
               <h2 className="mt-2 font-serif text-[29px] leading-tight tracking-[-0.035em]" data-testid="text-company-name">{company.legalName}</h2>
-              {company.dbaName && <p className="mt-2 text-sm text-muted-foreground">DBA: {company.dbaName}</p>}
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-chart-3/25 bg-chart-3/10 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-chart-3"><CheckCircle2 size={12} /> Active</span>
           </div>
@@ -119,6 +125,139 @@ function CompanyOverview({ company, onEdit }: { company: Company; onEdit: () => 
         </div>
       </section>
     </div>
+  );
+}
+
+function AlternateNames({
+  company,
+  onUpdated,
+}: {
+  company: Company;
+  onUpdated: (updated: Company) => void;
+}) {
+  const createAlternateName = useCreateCompanyAlternateName();
+  const updateAlternateName = useUpdateCompanyAlternateName();
+  const deleteAlternateName = useDeleteCompanyAlternateName();
+  const [newName, setNewName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
+
+  const handleAdd = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = newName.trim();
+    if (!name) return;
+    createAlternateName.mutate(
+      { id: company.id, data: { name } },
+      {
+        onSuccess: (updated) => {
+          onUpdated(updated);
+          setNewName('');
+        },
+      },
+    );
+  };
+
+  const startEditing = (alternateName: CompanyAlternateName) => {
+    setEditingId(alternateName.id);
+    setEditingName(alternateName.name);
+  };
+
+  const handleUpdate = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = editingName.trim();
+    if (!editingId || !name) return;
+    updateAlternateName.mutate(
+      { id: company.id, alternateNameId: editingId, data: { name } },
+      {
+        onSuccess: (updated) => {
+          onUpdated(updated);
+          setEditingId(null);
+          setEditingName('');
+        },
+      },
+    );
+  };
+
+  const handleDelete = (alternateName: CompanyAlternateName) => {
+    if (!window.confirm(`Delete “${alternateName.name}” from this company?`)) return;
+    deleteAlternateName.mutate(
+      { id: company.id, alternateNameId: alternateName.id },
+      { onSuccess: onUpdated },
+    );
+  };
+
+  const mutationError =
+    createAlternateName.isError ||
+    updateAlternateName.isError ||
+    deleteAlternateName.isError;
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-company-alternate-names">
+      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Known identities</p>
+          <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">DBA / Alternate Names</h2>
+          <p className="mt-1 max-w-[640px] text-xs leading-5 text-muted-foreground">Record each name exactly as used, including its spelling, capitalization, and punctuation.</p>
+        </div>
+        <form onSubmit={handleAdd} className="flex w-full gap-2 sm:w-auto">
+          <Input
+            value={newName}
+            onChange={(event) => setNewName(event.target.value)}
+            placeholder="Add alternate name"
+            className="h-9 min-w-0 bg-background shadow-none sm:w-[260px]"
+            data-testid="input-company-alternate-name"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            className="shrink-0 gap-2"
+            disabled={!newName.trim() || createAlternateName.isPending}
+            data-testid="button-add-company-alternate-name"
+          >
+            <Plus size={14} /> {createAlternateName.isPending ? 'Adding…' : 'Add'}
+          </Button>
+        </form>
+      </div>
+      {mutationError && <div className="mt-5 flex items-center gap-2 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive" data-testid="error-company-alternate-name"><AlertCircle size={16} /> The alternate name could not be changed. Please try again.</div>}
+      <div className="mt-6 border-t border-border/75 pt-5">
+        {company.alternateNames.length === 0 ? (
+          <div className="rounded-md border border-dashed border-border bg-muted/15 px-5 py-9 text-center" data-testid="empty-company-alternate-names">
+            <Building2 size={20} className="mx-auto text-muted-foreground" />
+            <p className="mt-3 text-sm font-semibold">No alternate names recorded</p>
+            <p className="mt-1 text-xs text-muted-foreground">This Company currently has only its Company Name.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border/75" data-testid="list-company-alternate-names">
+            {company.alternateNames.map((alternateName) => (
+              <div key={alternateName.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                {editingId === alternateName.id ? (
+                  <form onSubmit={handleUpdate} className="flex min-w-0 flex-1 gap-2">
+                    <Input
+                      value={editingName}
+                      onChange={(event) => setEditingName(event.target.value)}
+                      className="h-9 min-w-0 bg-background shadow-none"
+                      aria-label="Alternate name"
+                      autoFocus
+                      data-testid={`input-edit-company-alternate-name-${alternateName.id}`}
+                    />
+                    <Button type="submit" size="sm" variant="outline" disabled={!editingName.trim() || updateAlternateName.isPending} data-testid={`button-save-company-alternate-name-${alternateName.id}`}><Save size={14} /> Save</Button>
+                    <Button type="button" size="icon" variant="ghost" onClick={() => setEditingId(null)} aria-label="Cancel editing alternate name"><X size={14} /></Button>
+                  </form>
+                ) : (
+                  <>
+                    <p className="min-w-0 break-words text-sm font-medium" data-testid={`text-company-alternate-name-${alternateName.id}`}>{alternateName.name}</p>
+                    <div className="flex shrink-0 gap-1">
+                      <Button type="button" size="sm" variant="ghost" className="gap-2 text-muted-foreground" onClick={() => startEditing(alternateName)} data-testid={`button-edit-company-alternate-name-${alternateName.id}`}><PencilLine size={14} /> Edit</Button>
+                      <Button type="button" size="icon" variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => handleDelete(alternateName)} disabled={deleteAlternateName.isPending} aria-label={`Delete ${alternateName.name}`} data-testid={`button-delete-company-alternate-name-${alternateName.id}`}><Trash2 size={14} /></Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -191,13 +330,16 @@ export default function CompanyDetail() {
   const updateCompany = useUpdateCompany();
   const mutateRef = useRef(updateCompany.mutate);
   mutateRef.current = updateCompany.mutate;
+  const applyCompanyUpdate = (updated: Company) => {
+    queryClient.setQueryData(getGetCompanyQueryKey(id), updated);
+    queryClient.invalidateQueries({ queryKey: getListCompaniesQueryKey() });
+  };
 
   const handleSubmit = (values: CompanyFormValues) => {
     mutateRef.current({ id, data: companyPayload(values) }, {
       onSuccess: (updated) => {
-        queryClient.setQueryData(getGetCompanyQueryKey(id), updated);
+        applyCompanyUpdate(updated);
         queryClient.invalidateQueries({ queryKey: getGetCompanyQueryKey(id) });
-        queryClient.invalidateQueries({ queryKey: getListCompaniesQueryKey() });
         setEditing(false);
       },
     });
@@ -222,7 +364,7 @@ export default function CompanyDetail() {
               <p className="mt-3 max-w-[720px] text-sm leading-6 text-muted-foreground">{editing ? 'Update the normalized identity details. Existing source evidence connections are preserved.' : `Permanent record · ${company.id}`}</p>
             </div>
             <div className="mt-8">
-              {editing ? <div className="max-w-[980px]"><CompanyForm company={company} isSaving={updateCompany.isPending} onSubmit={handleSubmit} />{updateCompany.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-company">We couldn’t save these changes. Please try again.</p>}</div> : <><CompanyOverview company={company} onEdit={() => setEditing(true)} /><div className="mt-5"><ConnectedRecords company={company} companyId={id} onDisconnected={(updated) => queryClient.setQueryData(getGetCompanyQueryKey(id), updated)} /></div></>}
+              {editing ? <div className="max-w-[980px]"><CompanyForm company={company} isSaving={updateCompany.isPending} onSubmit={handleSubmit} />{updateCompany.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-company">We couldn’t save these changes. Please try again.</p>}</div> : <><CompanyOverview company={company} onEdit={() => setEditing(true)} /><div className="mt-5"><AlternateNames company={company} onUpdated={applyCompanyUpdate} /></div><div className="mt-5"><ConnectedRecords company={company} companyId={id} onDisconnected={applyCompanyUpdate} /></div></>}
             </div>
           </>
         )}

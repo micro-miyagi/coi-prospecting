@@ -12,7 +12,6 @@ import { Textarea } from '@/components/ui/textarea';
 
 const companySchema = z.object({
   legalName: z.string().trim().min(1, 'Legal name is required.'),
-  dbaName: z.string().trim().optional(),
   streetAddress: z.string().trim().optional(),
   city: z.string().trim().optional(),
   state: z.string().trim().length(2, 'Use the two-letter state abbreviation.').transform((value) => value.toUpperCase()).or(z.literal('')),
@@ -41,7 +40,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
     resolver: zodResolver(companySchema),
     defaultValues: {
       legalName: '',
-      dbaName: '',
       streetAddress: '',
       city: '',
       state: '',
@@ -60,7 +58,6 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
     if (company) {
       form.reset({
         legalName: company.legalName,
-        dbaName: company.dbaName ?? '',
         streetAddress: company.streetAddress ?? '',
         city: company.city ?? '',
         state: company.state ?? '',
@@ -96,15 +93,8 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
                 <FormMessage />
               </FormItem>
             )} />
-            <FormField control={form.control} name="dbaName" render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs font-semibold text-foreground">DBA / trade name</FormLabel>
-                <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="Name used in the field" data-testid="input-company-dba-name" /></FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
             <FormField control={form.control} name="contactName" render={({ field }) => (
-              <FormItem>
+              <FormItem className="md:col-span-2">
                 <FormLabel className="text-xs font-semibold text-foreground">Contact name</FormLabel>
                 <FormControl><Input {...field} value={field.value ?? ''} className={inputClass} placeholder="Primary business contact" data-testid="input-company-contact-name" /></FormControl>
                 <FormMessage />

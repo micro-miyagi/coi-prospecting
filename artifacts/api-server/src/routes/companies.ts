@@ -5,19 +5,30 @@ import {
   ConnectCompanyReturnedBusinessRecordBody,
   ConnectCompanyReturnedBusinessRecordParams,
   ConnectCompanyReturnedBusinessRecordResponse,
+  CreateCompanyAlternateNameBody,
+  CreateCompanyAlternateNameParams,
+  CreateCompanyAlternateNameResponse,
   CreateCompanyBody,
   CreateCompanyResponse,
+  DeleteCompanyAlternateNameParams,
+  DeleteCompanyAlternateNameResponse,
   DisconnectCompanyReturnedBusinessRecordParams,
   DisconnectCompanyReturnedBusinessRecordResponse,
   GetCompanyParams,
   GetCompanyResponse,
+  ListCompanyAlternateNamesParams,
+  ListCompanyAlternateNamesResponse,
   ListCompaniesResponse,
+  UpdateCompanyAlternateNameBody,
+  UpdateCompanyAlternateNameParams,
+  UpdateCompanyAlternateNameResponse,
   UpdateCompanyBody,
   UpdateCompanyParams,
   UpdateCompanyResponse,
 } from "@workspace/api-zod";
 import {
   coiRecordsTable,
+  companyAlternateNamesTable,
   db,
   deliveriesTable,
   deliverySourceFilesTable,
@@ -46,6 +57,14 @@ const companySummarySelection = {
   notes: companiesTable.notes,
   createdAt: companiesTable.createdAt,
   updatedAt: companiesTable.updatedAt,
+};
+
+const alternateNameSelection = {
+  id: companyAlternateNamesTable.id,
+  companyId: companyAlternateNamesTable.companyId,
+  name: companyAlternateNamesTable.name,
+  createdAt: companyAlternateNamesTable.createdAt,
+  updatedAt: companyAlternateNamesTable.updatedAt,
 };
 
 const connectedRecordSelection = {
@@ -90,6 +109,10 @@ function permanentId(): string {
   return `COM-${randomUUID().toUpperCase()}`;
 }
 
+function technicalId(): string {
+  return randomUUID();
+}
+
 function normalizeOptional(value: string | null | undefined): string | null {
   if (value === undefined || value === null) return null;
   const trimmed = value.trim();
@@ -98,7 +121,6 @@ function normalizeOptional(value: string | null | undefined): string | null {
 
 function valuesFromInput(input: {
   legalName: string;
-  dbaName?: string | null;
   streetAddress?: string | null;
   city?: string | null;
   state?: string | null;
@@ -113,7 +135,6 @@ function valuesFromInput(input: {
 }) {
   return {
     legalName: input.legalName.trim(),
-    dbaName: normalizeOptional(input.dbaName),
     streetAddress: normalizeOptional(input.streetAddress),
     city: normalizeOptional(input.city),
     state: normalizeOptional(input.state)?.toUpperCase() ?? null,
@@ -126,6 +147,17 @@ function valuesFromInput(input: {
     naicsDescription: normalizeOptional(input.naicsDescription),
     notes: normalizeOptional(input.notes),
   };
+}
+
+async function listAlternateNames(companyId: string) {
+  return db
+    .select(alternateNameSelection)
+    .from(companyAlternateNamesTable)
+    .where(eq(companyAlternateNamesTable.companyId, companyId))
+    .orderBy(
+      asc(companyAlternateNamesTable.createdAt),
+      asc(companyAlternateNamesTable.name),
+    );
 }
 
 function normalizeJoinedRecord<T extends { delivery?: unknown; sourceFile?: unknown }>(
@@ -155,30 +187,33 @@ async function findCompany(id: string) {
     .where(eq(companiesTable.id, id));
   if (!company) return undefined;
 
-  const records = await db
-    .select(connectedRecordSelection)
-    .from(returnedBusinessRecordsTable)
-    .innerJoin(
-      publicEntitiesTable,
-      eq(returnedBusinessRecordsTable.publicEntityId, publicEntitiesTable.id),
-    )
-    .innerJoin(
-      recordsRequestsTable,
-      eq(returnedBusinessRecordsTable.recordsRequestId, recordsRequestsTable.id),
-    )
-    .leftJoin(
-      deliveriesTable,
-      eq(returnedBusinessRecordsTable.deliveryId, deliveriesTable.id),
-    )
-    .leftJoin(
-      deliverySourceFilesTable,
-      eq(returnedBusinessRecordsTable.sourceFileId, deliverySourceFilesTable.id),
-    )
-    .where(eq(returnedBusinessRecordsTable.companyId, id))
-    .orderBy(
-      asc(returnedBusinessRecordsTable.createdAt),
-      asc(returnedBusinessRecordsTable.businessName),
-    );
+  const [alternateNames, records] = await Promise.all([
+    listAlternateNames(id),
+    db
+      .select(connectedRecordSelection)
+      .from(returnedBusinessRecordsTable)
+      .innerJoin(
+        publicEntitiesTable,
+        eq(returnedBusinessRecordsTable.publicEntityId, publicEntitiesTable.id),
+      )
+      .innerJoin(
+        recordsRequestsTable,
+        eq(returnedBusinessRecordsTable.recordsRequestId, recordsRequestsTable.id),
+      )
+      .leftJoin(
+        deliveriesTable,
+        eq(returnedBusinessRecordsTable.deliveryId, deliveriesTable.id),
+      )
+      .leftJoin(
+        deliverySourceFilesTable,
+        eq(returnedBusinessRecordsTable.sourceFileId, deliverySourceFilesTable.id),
+      )
+      .where(eq(returnedBusinessRecordsTable.companyId, id))
+      .orderBy(
+        asc(returnedBusinessRecordsTable.createdAt),
+        asc(returnedBusinessRecordsTable.businessName),
+      ),
+  ]);
 
   const recordIds = records.map((record) => record.id);
   const coiRecords =
@@ -215,6 +250,7 @@ async function findCompany(id: string) {
 
   return {
     ...company,
+    alternateNames,
     returnedBusinessRecordCount: returnedBusinessRecords.length,
     returnedBusinessRecords,
   };
@@ -230,7 +266,7 @@ async function findCompanyOrRespond(id: string, res: Response) {
 }
 
 router.get("/companies", async (_req, res): Promise<void> => {
-  const [companies, linkedRecords] = await Promise.all([
+  const [companies, linkedRecords, alternateNames] = await Promise.all([
     db
       .select(companySummarySelection)
       .from(companiesTable)
@@ -238,6 +274,13 @@ router.get("/companies", async (_req, res): Promise<void> => {
     db
       .select({ companyId: returnedBusinessRecordsTable.companyId })
       .from(returnedBusinessRecordsTable),
+    db
+      .select(alternateNameSelection)
+      .from(companyAlternateNamesTable)
+      .orderBy(
+        asc(companyAlternateNamesTable.createdAt),
+        asc(companyAlternateNamesTable.name),
+      ),
   ]);
 
   const counts = new Map<string, number>();
@@ -246,11 +289,18 @@ router.get("/companies", async (_req, res): Promise<void> => {
       counts.set(record.companyId, (counts.get(record.companyId) ?? 0) + 1);
     }
   }
+  const namesByCompany = new Map<string, typeof alternateNames>();
+  for (const alternateName of alternateNames) {
+    const current = namesByCompany.get(alternateName.companyId) ?? [];
+    current.push(alternateName);
+    namesByCompany.set(alternateName.companyId, current);
+  }
 
   res.json(
     ListCompaniesResponse.parse(
       companies.map((company) => ({
         ...company,
+        alternateNames: namesByCompany.get(company.id) ?? [],
         returnedBusinessRecordCount: counts.get(company.id) ?? 0,
       })),
     ),
@@ -328,6 +378,165 @@ router.patch("/companies/:id", async (req, res): Promise<void> => {
   const company = await findCompany(params.data.id);
   res.json(UpdateCompanyResponse.parse(company));
 });
+
+router.get(
+  "/companies/:id/alternate-names",
+  async (req, res): Promise<void> => {
+    const params = ListCompanyAlternateNamesParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const [company] = await db
+      .select({ id: companiesTable.id })
+      .from(companiesTable)
+      .where(eq(companiesTable.id, params.data.id));
+    if (!company) {
+      res.status(404).json({ error: "Company not found" });
+      return;
+    }
+
+    const alternateNames = await listAlternateNames(params.data.id);
+    res.json(ListCompanyAlternateNamesResponse.parse(alternateNames));
+  },
+);
+
+router.post(
+  "/companies/:id/alternate-names",
+  async (req, res): Promise<void> => {
+    const params = CreateCompanyAlternateNameParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = CreateCompanyAlternateNameBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const name = parsed.data.name.trim();
+    if (!name) {
+      res.status(400).json({ error: "Alternate name is required" });
+      return;
+    }
+
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+
+    await db.insert(companyAlternateNamesTable).values({
+      id: technicalId(),
+      companyId: params.data.id,
+      name,
+    });
+
+    const updatedCompany = await findCompany(params.data.id);
+    res
+      .status(201)
+      .json(CreateCompanyAlternateNameResponse.parse(updatedCompany));
+  },
+);
+
+router.patch(
+  "/companies/:id/alternate-names/:alternateNameId",
+  async (req, res): Promise<void> => {
+    const params = UpdateCompanyAlternateNameParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpdateCompanyAlternateNameBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    if (parsed.data.name === undefined) {
+      res.status(400).json({ error: "Alternate name is required" });
+      return;
+    }
+    const name = parsed.data.name.trim();
+    if (!name) {
+      res.status(400).json({ error: "Alternate name is required" });
+      return;
+    }
+
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+
+    const [alternateName] = await db
+      .select({
+        id: companyAlternateNamesTable.id,
+        companyId: companyAlternateNamesTable.companyId,
+      })
+      .from(companyAlternateNamesTable)
+      .where(eq(companyAlternateNamesTable.id, params.data.alternateNameId));
+    if (!alternateName || alternateName.companyId !== params.data.id) {
+      res.status(404).json({ error: "Alternate name not found for this company" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(companyAlternateNamesTable)
+      .set({ name })
+      .where(
+        and(
+          eq(companyAlternateNamesTable.id, params.data.alternateNameId),
+          eq(companyAlternateNamesTable.companyId, params.data.id),
+        ),
+      )
+      .returning({ id: companyAlternateNamesTable.id });
+    if (!updated) {
+      res.status(404).json({ error: "Alternate name not found for this company" });
+      return;
+    }
+
+    const updatedCompany = await findCompany(params.data.id);
+    res.json(UpdateCompanyAlternateNameResponse.parse(updatedCompany));
+  },
+);
+
+router.delete(
+  "/companies/:id/alternate-names/:alternateNameId",
+  async (req, res): Promise<void> => {
+    const params = DeleteCompanyAlternateNameParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const company = await findCompanyOrRespond(params.data.id, res);
+    if (!company) return;
+
+    const [alternateName] = await db
+      .select({
+        id: companyAlternateNamesTable.id,
+        companyId: companyAlternateNamesTable.companyId,
+      })
+      .from(companyAlternateNamesTable)
+      .where(eq(companyAlternateNamesTable.id, params.data.alternateNameId));
+    if (!alternateName || alternateName.companyId !== params.data.id) {
+      res.status(404).json({ error: "Alternate name not found for this company" });
+      return;
+    }
+
+    const [deleted] = await db
+      .delete(companyAlternateNamesTable)
+      .where(
+        and(
+          eq(companyAlternateNamesTable.id, params.data.alternateNameId),
+          eq(companyAlternateNamesTable.companyId, params.data.id),
+        ),
+      )
+      .returning({ id: companyAlternateNamesTable.id });
+    if (!deleted) {
+      res.status(404).json({ error: "Alternate name not found for this company" });
+      return;
+    }
+
+    const updatedCompany = await findCompany(params.data.id);
+    res.json(DeleteCompanyAlternateNameResponse.parse(updatedCompany));
+  },
+);
 
 router.post(
   "/companies/:id/returned-business-records",

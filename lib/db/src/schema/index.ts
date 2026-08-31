@@ -5,6 +5,7 @@ export * from "./deliveries";
 export * from "./delivery-source-files";
 export * from "./source-file-upload-intents";
 export * from "./companies";
+export * from "./company-alternate-names";
 export * from "./returned-business-records";
 export * from "./coi-records";
 export * from "./commercial-risk-profiles";

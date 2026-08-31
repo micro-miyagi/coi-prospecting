@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CompanyAlternateName } from './companyAlternateName';
 
 export interface CompanySummary {
   /** Permanent company ID */
@@ -12,6 +13,7 @@ export interface CompanySummary {
   legalName: string;
   /** @nullable */
   dbaName: string | null;
+  alternateNames: CompanyAlternateName[];
   /** @nullable */
   streetAddress: string | null;
   /** @nullable */

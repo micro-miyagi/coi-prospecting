@@ -31,6 +31,9 @@ import type {
   CommercialRiskProfileSummary,
   CommercialRiskProfileUpdate,
   Company,
+  CompanyAlternateName,
+  CompanyAlternateNameInput,
+  CompanyAlternateNameUpdate,
   CompanyConnectionInput,
   CompanyInput,
   CompanySummary,
@@ -2188,6 +2191,302 @@ export const useUpdateCompany = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getUpdateCompanyMutationOptions(options));
+    }
+
+export const getListCompanyAlternateNamesUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/alternate-names`
+}
+
+/**
+ * @summary List a company's alternate names
+ */
+export const listCompanyAlternateNames = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CompanyAlternateName[]> => {
+
+  return customFetch<CompanyAlternateName[]>(getListCompanyAlternateNamesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCompanyAlternateNamesQueryKey = (id: string,) => {
+    return [
+    `/api/companies/${id}/alternate-names`
+    ] as const;
+    }
+
+
+export const getListCompanyAlternateNamesQueryOptions = <TData = Awaited<ReturnType<typeof listCompanyAlternateNames>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyAlternateNames>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCompanyAlternateNamesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompanyAlternateNames>>> = ({ signal }) => listCompanyAlternateNames(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompanyAlternateNames>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCompanyAlternateNamesQueryResult = NonNullable<Awaited<ReturnType<typeof listCompanyAlternateNames>>>
+export type ListCompanyAlternateNamesQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List a company's alternate names
+ */
+
+export function useListCompanyAlternateNames<TData = Awaited<ReturnType<typeof listCompanyAlternateNames>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompanyAlternateNames>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCompanyAlternateNamesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCompanyAlternateNameUrl = (id: string,) => {
+
+
+
+
+  return `/api/companies/${id}/alternate-names`
+}
+
+/**
+ * @summary Add a company alternate name
+ */
+export const createCompanyAlternateName = async (id: string,
+    companyAlternateNameInput: CompanyAlternateNameInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getCreateCompanyAlternateNameUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyAlternateNameInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCompanyAlternateNameMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyAlternateName>>, TError,{id: string;data: BodyType<CompanyAlternateNameInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCompanyAlternateName>>, TError,{id: string;data: BodyType<CompanyAlternateNameInput>}, TContext> => {
+
+const mutationKey = ['createCompanyAlternateName'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCompanyAlternateName>>, {id: string;data: BodyType<CompanyAlternateNameInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createCompanyAlternateName(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCompanyAlternateNameMutationResult = NonNullable<Awaited<ReturnType<typeof createCompanyAlternateName>>>
+    export type CreateCompanyAlternateNameMutationBody = BodyType<CompanyAlternateNameInput>
+    export type CreateCompanyAlternateNameMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a company alternate name
+ */
+export const useCreateCompanyAlternateName = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCompanyAlternateName>>, TError,{id: string;data: BodyType<CompanyAlternateNameInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCompanyAlternateName>>,
+        TError,
+        {id: string;data: BodyType<CompanyAlternateNameInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCompanyAlternateNameMutationOptions(options));
+    }
+
+export const getUpdateCompanyAlternateNameUrl = (id: string,
+    alternateNameId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/alternate-names/${alternateNameId}`
+}
+
+/**
+ * @summary Edit a company alternate name
+ */
+export const updateCompanyAlternateName = async (id: string,
+    alternateNameId: string,
+    companyAlternateNameUpdate: CompanyAlternateNameUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getUpdateCompanyAlternateNameUrl(id,alternateNameId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyAlternateNameUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyAlternateNameMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyAlternateName>>, TError,{id: string;alternateNameId: string;data: BodyType<CompanyAlternateNameUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompanyAlternateName>>, TError,{id: string;alternateNameId: string;data: BodyType<CompanyAlternateNameUpdate>}, TContext> => {
+
+const mutationKey = ['updateCompanyAlternateName'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompanyAlternateName>>, {id: string;alternateNameId: string;data: BodyType<CompanyAlternateNameUpdate>}> = (props) => {
+          const {id,alternateNameId,data} = props ?? {};
+
+          return  updateCompanyAlternateName(id,alternateNameId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyAlternateNameMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompanyAlternateName>>>
+    export type UpdateCompanyAlternateNameMutationBody = BodyType<CompanyAlternateNameUpdate>
+    export type UpdateCompanyAlternateNameMutationError = ErrorType<Error>
+
+    /**
+ * @summary Edit a company alternate name
+ */
+export const useUpdateCompanyAlternateName = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyAlternateName>>, TError,{id: string;alternateNameId: string;data: BodyType<CompanyAlternateNameUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompanyAlternateName>>,
+        TError,
+        {id: string;alternateNameId: string;data: BodyType<CompanyAlternateNameUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyAlternateNameMutationOptions(options));
+    }
+
+export const getDeleteCompanyAlternateNameUrl = (id: string,
+    alternateNameId: string,) => {
+
+
+
+
+  return `/api/companies/${id}/alternate-names/${alternateNameId}`
+}
+
+/**
+ * @summary Delete a company alternate name
+ */
+export const deleteCompanyAlternateName = async (id: string,
+    alternateNameId: string, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getDeleteCompanyAlternateNameUrl(id,alternateNameId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCompanyAlternateNameMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyAlternateName>>, TError,{id: string;alternateNameId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyAlternateName>>, TError,{id: string;alternateNameId: string}, TContext> => {
+
+const mutationKey = ['deleteCompanyAlternateName'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompanyAlternateName>>, {id: string;alternateNameId: string}> = (props) => {
+          const {id,alternateNameId} = props ?? {};
+
+          return  deleteCompanyAlternateName(id,alternateNameId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCompanyAlternateNameMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCompanyAlternateName>>>
+
+    export type DeleteCompanyAlternateNameMutationError = ErrorType<Error>
+
+    /**
+ * @summary Delete a company alternate name
+ */
+export const useDeleteCompanyAlternateName = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompanyAlternateName>>, TError,{id: string;alternateNameId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCompanyAlternateName>>,
+        TError,
+        {id: string;alternateNameId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCompanyAlternateNameMutationOptions(options));
     }
 
 export const getConnectCompanyReturnedBusinessRecordUrl = (id: string,) => {

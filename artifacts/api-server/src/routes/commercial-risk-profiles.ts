@@ -60,6 +60,7 @@ import {
   commercialRiskProfilePolicyRecordsTable,
   commercialRiskProfileReturnedBusinessRecordsTable,
   commercialRiskProfilesTable,
+  companyAlternateNamesTable,
   companiesTable,
   db,
   deliveriesTable,
@@ -511,10 +512,26 @@ async function findProfile(id: string) {
 
   if (!profile) return undefined;
 
-  const companyRecords = await db
-    .select({ id: returnedBusinessRecordsTable.id })
-    .from(returnedBusinessRecordsTable)
-    .where(eq(returnedBusinessRecordsTable.companyId, profile.companyId));
+  const [companyRecords, alternateNames] = await Promise.all([
+    db
+      .select({ id: returnedBusinessRecordsTable.id })
+      .from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.companyId, profile.companyId)),
+    db
+      .select({
+        id: companyAlternateNamesTable.id,
+        companyId: companyAlternateNamesTable.companyId,
+        name: companyAlternateNamesTable.name,
+        createdAt: companyAlternateNamesTable.createdAt,
+        updatedAt: companyAlternateNamesTable.updatedAt,
+      })
+      .from(companyAlternateNamesTable)
+      .where(eq(companyAlternateNamesTable.companyId, profile.companyId))
+      .orderBy(
+        asc(companyAlternateNamesTable.createdAt),
+        asc(companyAlternateNamesTable.name),
+      ),
+  ]);
 
   const records = await db
     .select(returnedBusinessRecordSelection)
@@ -624,6 +641,7 @@ async function findProfile(id: string) {
     companyName: profile.company.legalName,
     company: {
       ...profile.company,
+      alternateNames,
       returnedBusinessRecordCount: companyRecords.length,
     },
     returnedBusinessRecords,

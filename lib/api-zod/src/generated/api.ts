@@ -1055,6 +1055,13 @@ export const ListCompaniesResponseItem = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1082,7 +1089,6 @@ export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
 
 export const CreateCompanyBody = zod.object({
   "legalName": zod.string().min(1),
-  "dbaName": zod.string().nullish(),
   "streetAddress": zod.string().nullish(),
   "city": zod.string().nullish(),
   "state": zod.string().nullish(),
@@ -1100,6 +1106,13 @@ export const CreateCompanyResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1173,6 +1186,13 @@ export const GetCompanyResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1248,7 +1268,6 @@ export const UpdateCompanyParams = zod.object({
 
 export const UpdateCompanyBody = zod.object({
   "legalName": zod.string().min(1).optional(),
-  "dbaName": zod.string().nullish(),
   "streetAddress": zod.string().nullish(),
   "city": zod.string().nullish(),
   "state": zod.string().nullish(),
@@ -1266,6 +1285,286 @@ export const UpdateCompanyResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary List a company's alternate names
+ */
+export const ListCompanyAlternateNamesParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+export const ListCompanyAlternateNamesResponseItem = zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListCompanyAlternateNamesResponse = zod.array(ListCompanyAlternateNamesResponseItem)
+
+
+/**
+ * @summary Add a company alternate name
+ */
+export const CreateCompanyAlternateNameParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID')
+})
+
+
+
+
+export const CreateCompanyAlternateNameBody = zod.object({
+  "name": zod.string().min(1)
+})
+
+export const CreateCompanyAlternateNameResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Edit a company alternate name
+ */
+export const UpdateCompanyAlternateNameParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "alternateNameId": zod.coerce.string().describe('Internal alternate name record ID')
+})
+
+
+
+
+export const UpdateCompanyAlternateNameBody = zod.object({
+  "name": zod.string().min(1).optional()
+})
+
+export const UpdateCompanyAlternateNameResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+}))
+}))
+
+
+/**
+ * @summary Delete a company alternate name
+ */
+export const DeleteCompanyAlternateNameParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent company ID'),
+  "alternateNameId": zod.coerce.string().describe('Internal alternate name record ID')
+})
+
+export const DeleteCompanyAlternateNameResponse = zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1347,6 +1646,13 @@ export const ConnectCompanyReturnedBusinessRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1422,6 +1728,13 @@ export const DisconnectCompanyReturnedBusinessRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1553,6 +1866,13 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1746,6 +2066,13 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -1947,6 +2274,13 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2159,6 +2493,13 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2368,6 +2709,13 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2581,6 +2929,13 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2779,6 +3134,13 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -2987,6 +3349,13 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3197,6 +3566,13 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3397,6 +3773,13 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3601,6 +3984,13 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -3799,6 +4189,13 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4000,6 +4397,13 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4195,6 +4599,13 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4396,6 +4807,13 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
@@ -4591,6 +5009,13 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
   "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
   "streetAddress": zod.string().nullable(),
   "city": zod.string().nullable(),
   "state": zod.string().nullable(),
