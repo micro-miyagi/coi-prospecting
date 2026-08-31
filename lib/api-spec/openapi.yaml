@@ -1071,6 +1071,116 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/limit-records:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: policyRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+    post:
+      operationId: createCommercialRiskProfilePolicyLimitRecord
+      tags: [commercial-risk-profiles]
+      summary: Add a Limit Record to a Policy Record
+      description: "Adds one limit record to exactly one parent Policy Record. The server requires exactly one value form: a monetary limit with currency, or a stated limit without currency."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfilePolicyLimitRecordInput"
+      responses:
+        "201":
+          description: Profile with the created Limit Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid Limit Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile or Policy Record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/limit-records/{limitRecordId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: policyRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+      - name: limitRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^LIMIT-[0-9]{6}$"
+    patch:
+      operationId: updateCommercialRiskProfilePolicyLimitRecord
+      tags: [commercial-risk-profiles]
+      summary: Edit a Limit Record
+      description: "Replaces the editable values of a Limit Record. Switching between monetary and stated values clears the obsolete fields."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfilePolicyLimitRecordInput"
+      responses:
+        "200":
+          description: Profile with the updated Limit Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid Limit Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile, Policy Record, or Limit Record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCommercialRiskProfilePolicyLimitRecord
+      tags: [commercial-risk-profiles]
+      summary: Remove a Limit Record
+      description: Removes only the selected Limit Record; its parent Policy Record and sibling limits remain.
+      responses:
+        "200":
+          description: Profile without the removed Limit Record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "404":
+          description: Profile, Policy Record, or Limit Record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/coi-records:
     parameters:
       - name: id
@@ -2681,6 +2791,10 @@ components:
           items:
             type: number
             minimum: 0
+        limitRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommercialRiskProfilePolicyLimitRecord"
         coiRecords:
           type: array
           items:
@@ -2702,6 +2816,7 @@ components:
         - policyFormBasis
         - policyStatus
         - deductibleAmounts
+        - limitRecords
         - coiRecords
         - createdAt
         - updatedAt
@@ -2735,6 +2850,61 @@ components:
         - coverage
         - carrier
         - deductibleAmounts
+    CommercialRiskProfilePolicyLimitRecord:
+      type: object
+      description: "A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination."
+      properties:
+        id:
+          type: string
+          pattern: "^LIMIT-[0-9]{6}$"
+          description: Immutable permanent Limit Record ID
+        policyRecordId:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+          description: Permanent parent Policy Record ID
+        limitType:
+          type: string
+          minLength: 1
+          description: Operator-entered limit type; casing and punctuation are preserved
+        limitAmount:
+          type: ["number", "null"]
+          description: Monetary limit amount; required when statedLimitValue is null
+        statedLimitValue:
+          type: ["string", "null"]
+          description: Non-monetary stated limit; required when limitAmount is null
+        currency:
+          type: ["string", "null"]
+          description: Required for monetary limits and null for stated limits
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - policyRecordId
+        - limitType
+        - limitAmount
+        - statedLimitValue
+        - currency
+        - createdAt
+        - updatedAt
+    CommercialRiskProfilePolicyLimitRecordInput:
+      type: object
+      description: "Exactly one of limitAmount or statedLimitValue must be populated. Monetary limits require currency; stated limits require currency to be null."
+      properties:
+        limitType:
+          type: string
+          minLength: 1
+        limitAmount:
+          type: ["number", "null"]
+        statedLimitValue:
+          type: ["string", "null"]
+        currency:
+          type: ["string", "null"]
+      required:
+        - limitType
     PolicyCoverage:
       type: string
       enum:

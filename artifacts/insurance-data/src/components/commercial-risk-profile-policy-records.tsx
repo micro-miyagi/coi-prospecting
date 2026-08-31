@@ -8,6 +8,7 @@ import {
   PencilLine,
   Plus,
   Save,
+  Scale,
   ShieldCheck,
   Trash2,
   Unlink
@@ -16,6 +17,8 @@ import { Link } from 'wouter';
 import {
   PolicyCoverage,
   type CommercialRiskProfile,
+  type CommercialRiskProfilePolicyLimitRecord,
+  type CommercialRiskProfilePolicyLimitRecordInput,
   type CommercialRiskProfilePolicyRecord,
   type CommercialRiskProfilePolicyRecordInput
 } from '@workspace/api-client-react';
@@ -23,6 +26,9 @@ import {
   useCreateCommercialRiskProfilePolicyRecord,
   useUpdateCommercialRiskProfilePolicyRecord,
   useDeleteCommercialRiskProfilePolicyRecord,
+  useCreateCommercialRiskProfilePolicyLimitRecord,
+  useUpdateCommercialRiskProfilePolicyLimitRecord,
+  useDeleteCommercialRiskProfilePolicyLimitRecord,
   useLinkCommercialRiskProfilePolicyRecordCoiRecord,
   useUnlinkCommercialRiskProfilePolicyRecordCoiRecord,
   getGetCommercialRiskProfileQueryKey,
@@ -183,6 +189,405 @@ function PolicyRecordForm({
   );
 }
 
+function LimitRecordForm({
+  profileId,
+  policyRecordId,
+  limitRecord,
+  onCancel,
+  onSaved
+}: {
+  profileId: string;
+  policyRecordId: string;
+  limitRecord?: CommercialRiskProfilePolicyLimitRecord;
+  onCancel: () => void;
+  onSaved: (profile: CommercialRiskProfile) => void;
+}) {
+  const queryClient = useQueryClient();
+  const createLimit = useCreateCommercialRiskProfilePolicyLimitRecord();
+  const updateLimit = useUpdateCommercialRiskProfilePolicyLimitRecord();
+  const [mode, setMode] = useState<'amount' | 'stated'>(
+    limitRecord?.limitAmount !== null && limitRecord?.limitAmount !== undefined
+      ? 'amount'
+      : 'stated'
+  );
+  const [limitType, setLimitType] = useState(limitRecord?.limitType ?? '');
+  const [limitAmount, setLimitAmount] = useState(
+    limitRecord?.limitAmount === null || limitRecord?.limitAmount === undefined
+      ? ''
+      : String(limitRecord.limitAmount)
+  );
+  const [statedLimitValue, setStatedLimitValue] = useState(
+    limitRecord?.statedLimitValue ?? ''
+  );
+  const [currency, setCurrency] = useState(limitRecord?.currency ?? '');
+  const [validationError, setValidationError] = useState('');
+
+  const isSaving = createLimit.isPending || updateLimit.isPending;
+  const isError = createLimit.isError || updateLimit.isError;
+
+  const onSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setValidationError('');
+
+    if (!limitType.trim()) {
+      setValidationError('Limit Type is required.');
+      return;
+    }
+
+    let payload: CommercialRiskProfilePolicyLimitRecordInput;
+    if (mode === 'amount') {
+      if (!limitAmount.trim() || !Number.isFinite(Number(limitAmount))) {
+        setValidationError('Enter a valid Limit Amount.');
+        return;
+      }
+      if (!currency.trim()) {
+        setValidationError('Currency is required for a monetary limit.');
+        return;
+      }
+      payload = {
+        limitType,
+        limitAmount: Number(limitAmount),
+        statedLimitValue: null,
+        currency: currency.trim()
+      };
+    } else {
+      if (!statedLimitValue.trim()) {
+        setValidationError('Stated Limit Value is required.');
+        return;
+      }
+      payload = {
+        limitType,
+        limitAmount: null,
+        statedLimitValue: statedLimitValue.trim(),
+        currency: null
+      };
+    }
+
+    const options = {
+      onSuccess: (updated: CommercialRiskProfile) => {
+        queryClient.setQueryData(
+          getGetCommercialRiskProfileQueryKey(profileId),
+          updated
+        );
+        queryClient.invalidateQueries({
+          queryKey: getListCommercialRiskProfilesQueryKey()
+        });
+        onSaved(updated);
+      }
+    };
+
+    if (limitRecord) {
+      updateLimit.mutate(
+        {
+          id: profileId,
+          policyRecordId,
+          limitRecordId: limitRecord.id,
+          data: payload
+        },
+        options
+      );
+    } else {
+      createLimit.mutate(
+        { id: profileId, policyRecordId, data: payload },
+        options
+      );
+    }
+  };
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="space-y-3 rounded-md border border-accent/40 bg-accent/5 p-3"
+      data-testid={
+        limitRecord
+          ? `form-edit-limit-${limitRecord.id}`
+          : `form-create-limit-${policyRecordId}`
+      }
+    >
+      {(validationError || isError) && (
+        <div
+          className="flex items-center gap-1.5 rounded border border-destructive/20 bg-destructive/10 p-2 text-xs text-destructive"
+          data-testid="error-save-limit-record"
+        >
+          <AlertCircle size={13} />
+          {validationError || 'Could not save Limit Record.'}
+        </div>
+      )}
+      <label className="block space-y-1.5">
+        <span className="text-[11px] font-semibold text-foreground">
+          Limit Type <span className="text-destructive">*</span>
+        </span>
+        <Input
+          value={limitType}
+          onChange={event => setLimitType(event.target.value)}
+          className="h-8 bg-card text-xs"
+          placeholder="Enter source wording exactly"
+          required
+          data-testid="input-limit-type"
+        />
+      </label>
+      <fieldset className="space-y-2">
+        <legend className="text-[11px] font-semibold text-foreground">
+          Limit value <span className="text-destructive">*</span>
+        </legend>
+        <div className="flex flex-wrap gap-4 text-xs text-foreground">
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              name={`limit-mode-${limitRecord?.id ?? policyRecordId}`}
+              checked={mode === 'amount'}
+              onChange={() => setMode('amount')}
+              data-testid="radio-limit-amount"
+            />
+            Monetary amount
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              name={`limit-mode-${limitRecord?.id ?? policyRecordId}`}
+              checked={mode === 'stated'}
+              onChange={() => setMode('stated')}
+              data-testid="radio-limit-stated"
+            />
+            Stated value
+          </label>
+        </div>
+      </fieldset>
+      {mode === 'amount' ? (
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+          <label className="space-y-1.5">
+            <span className="text-[11px] font-semibold text-foreground">
+              Limit Amount <span className="text-destructive">*</span>
+            </span>
+            <Input
+              type="number"
+              step="0.01"
+              value={limitAmount}
+              onChange={event => setLimitAmount(event.target.value)}
+              className="h-8 bg-card text-xs"
+              required
+              data-testid="input-limit-amount"
+            />
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-[11px] font-semibold text-foreground">
+              Currency <span className="text-destructive">*</span>
+            </span>
+            <Input
+              value={currency}
+              onChange={event => setCurrency(event.target.value)}
+              className="h-8 bg-card text-xs"
+              placeholder="USD"
+              required
+              data-testid="input-limit-currency"
+            />
+          </label>
+        </div>
+      ) : (
+        <label className="block space-y-1.5">
+          <span className="text-[11px] font-semibold text-foreground">
+            Stated Limit Value <span className="text-destructive">*</span>
+          </span>
+          <Input
+            value={statedLimitValue}
+            onChange={event => setStatedLimitValue(event.target.value)}
+            className="h-8 bg-card text-xs"
+            placeholder="Enter value as stated in the source"
+            required
+            data-testid="input-stated-limit-value"
+          />
+        </label>
+      )}
+      <div className="flex items-center justify-end gap-2 border-t border-border/70 pt-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onCancel}
+          disabled={isSaving}
+          className="h-7 text-[11px]"
+          data-testid="button-cancel-limit"
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={isSaving}
+          className="h-7 gap-1.5 text-[11px]"
+          data-testid="button-save-limit"
+        >
+          <Save size={12} /> {isSaving ? 'Saving...' : 'Save limit'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function LimitRecordsSection({
+  profile,
+  policy
+}: {
+  profile: CommercialRiskProfile;
+  policy: CommercialRiskProfilePolicyRecord;
+}) {
+  const queryClient = useQueryClient();
+  const deleteLimit = useDeleteCommercialRiskProfilePolicyLimitRecord();
+  const [isAdding, setIsAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const patch = (updated: CommercialRiskProfile) => {
+    queryClient.setQueryData(
+      getGetCommercialRiskProfileQueryKey(profile.id),
+      updated
+    );
+    queryClient.invalidateQueries({
+      queryKey: getListCommercialRiskProfilesQueryKey()
+    });
+  };
+
+  const handleDelete = (limitRecord: CommercialRiskProfilePolicyLimitRecord) => {
+    if (
+      !window.confirm(
+        `Remove ${limitRecord.id}? The parent Policy Record and other limits will remain unchanged.`
+      )
+    ) {
+      return;
+    }
+    deleteLimit.mutate(
+      {
+        id: profile.id,
+        policyRecordId: policy.id,
+        limitRecordId: limitRecord.id
+      },
+      { onSuccess: patch }
+    );
+  };
+
+  return (
+    <div
+      className="mt-5 border-t border-border/70 pt-4"
+      data-testid={`section-limits-${policy.id}`}
+    >
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            <Scale size={13} /> Limit Records
+          </p>
+          <p className="mt-1 font-mono text-[9px] text-muted-foreground">
+            Owned by {policy.id}
+          </p>
+        </div>
+        {!isAdding && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="h-7 gap-1 px-2.5 text-[11px]"
+            onClick={() => setIsAdding(true)}
+            data-testid={`button-add-limit-${policy.id}`}
+          >
+            <Plus size={12} /> Add limit
+          </Button>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        {policy.limitRecords.map(limitRecord =>
+          editingId === limitRecord.id ? (
+            <LimitRecordForm
+              key={limitRecord.id}
+              profileId={profile.id}
+              policyRecordId={policy.id}
+              limitRecord={limitRecord}
+              onCancel={() => setEditingId(null)}
+              onSaved={() => setEditingId(null)}
+            />
+          ) : (
+            <div
+              key={limitRecord.id}
+              className="flex items-start justify-between gap-3 rounded border border-border/60 bg-card px-3 py-2.5"
+              data-testid={`card-limit-${limitRecord.id}`}
+            >
+              <div className="min-w-0">
+                <p
+                  className="break-words text-xs font-semibold text-foreground"
+                  data-testid={`text-limit-type-${limitRecord.id}`}
+                >
+                  {limitRecord.limitType}
+                </p>
+                <p
+                  className="mt-0.5 break-words text-xs text-foreground"
+                  data-testid={`text-limit-value-${limitRecord.id}`}
+                >
+                  {limitRecord.limitAmount !== null
+                    ? `${formatAmount(limitRecord.limitAmount)} ${limitRecord.currency}`
+                    : limitRecord.statedLimitValue}
+                </p>
+                <p className="mt-1 font-mono text-[9px] text-muted-foreground">
+                  {limitRecord.id}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-muted-foreground hover:text-primary"
+                  onClick={() => setEditingId(limitRecord.id)}
+                  data-testid={`button-edit-limit-${limitRecord.id}`}
+                  aria-label="Edit limit"
+                >
+                  <PencilLine size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                  onClick={() => handleDelete(limitRecord)}
+                  disabled={deleteLimit.isPending}
+                  data-testid={`button-delete-limit-${limitRecord.id}`}
+                  aria-label="Delete limit"
+                >
+                  <Trash2 size={12} />
+                </Button>
+              </div>
+            </div>
+          )
+        )}
+
+        {policy.limitRecords.length === 0 && !isAdding && (
+          <p
+            className="text-[11px] italic text-muted-foreground"
+            data-testid={`empty-limits-${policy.id}`}
+          >
+            No limits recorded for this policy.
+          </p>
+        )}
+
+        {isAdding && (
+          <LimitRecordForm
+            profileId={profile.id}
+            policyRecordId={policy.id}
+            onCancel={() => setIsAdding(false)}
+            onSaved={() => setIsAdding(false)}
+          />
+        )}
+
+        {deleteLimit.isError && (
+          <p
+            className="text-xs text-destructive"
+            data-testid={`error-delete-limit-${policy.id}`}
+          >
+            The Limit Record could not be removed.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PolicyCard({ profile, policy }: { profile: CommercialRiskProfile, policy: CommercialRiskProfilePolicyRecord }) {
   const [editing, setEditing] = useState(false);
   const queryClient = useQueryClient();
@@ -277,6 +682,8 @@ function PolicyCard({ profile, policy }: { profile: CommercialRiskProfile, polic
              <p className="mt-0.5 text-xs text-foreground" data-testid={`text-policy-deductibles-${policy.id}`}>{policy.deductibleAmounts.length > 0 ? policy.deductibleAmounts.map(formatAmount).join(', ') : 'None'}</p>
          </div>
       </div>
+
+       <LimitRecordsSection profile={profile} policy={policy} />
 
       <div className="mt-5 border-t border-border/70 pt-4">
          <div className="mb-3 flex items-center justify-between gap-4">

@@ -728,6 +728,44 @@ export const CommercialRiskProfilePolicyRecordPolicyStatus = {
   Unknown: 'Unknown',
 } as const;
 
+/**
+ * A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.
+ */
+export interface CommercialRiskProfilePolicyLimitRecord {
+  /**
+     * Immutable permanent Limit Record ID
+     * @pattern ^LIMIT-[0-9]{6}$
+     */
+  id: string;
+  /**
+     * Permanent parent Policy Record ID
+     * @pattern ^POL-[0-9]{6}$
+     */
+  policyRecordId: string;
+  /**
+     * Operator-entered limit type; casing and punctuation are preserved
+     * @minLength 1
+     */
+  limitType: string;
+  /**
+     * Monetary limit amount; required when statedLimitValue is null
+     * @nullable
+     */
+  limitAmount: number | null;
+  /**
+     * Non-monetary stated limit; required when limitAmount is null
+     * @nullable
+     */
+  statedLimitValue: string | null;
+  /**
+     * Required for monetary limits and null for stated limits
+     * @nullable
+     */
+  currency: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CommercialRiskProfilePolicyRecord {
   /** @pattern ^POL-[0-9]{6}$ */
   id: string;
@@ -749,6 +787,7 @@ export interface CommercialRiskProfilePolicyRecord {
   readonly policyStatus: CommercialRiskProfilePolicyRecordPolicyStatus;
   /** @items.minimum 0 */
   deductibleAmounts: number[];
+  limitRecords: CommercialRiskProfilePolicyLimitRecord[];
   coiRecords: CoiRecord[];
   createdAt: string;
   updatedAt: string;
@@ -867,6 +906,20 @@ export interface CommercialRiskProfilePolicyRecordInput {
   policyFormBasis?: string | null;
   /** @items.minimum 0 */
   deductibleAmounts: number[];
+}
+
+/**
+ * Exactly one of limitAmount or statedLimitValue must be populated. Monetary limits require currency; stated limits require currency to be null.
+ */
+export interface CommercialRiskProfilePolicyLimitRecordInput {
+  /** @minLength 1 */
+  limitType: string;
+  /** @nullable */
+  limitAmount?: number | null;
+  /** @nullable */
+  statedLimitValue?: string | null;
+  /** @nullable */
+  currency?: string | null;
 }
 
 export interface ProfileReturnedBusinessRecordConnectionInput {

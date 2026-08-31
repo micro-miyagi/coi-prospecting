@@ -1529,6 +1529,9 @@ export const CreateCommercialRiskProfileBody = zod.object({
 export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
 
 
 export const CreateCommercialRiskProfileResponse = zod.object({
@@ -1658,6 +1661,16 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -1708,6 +1721,9 @@ export const GetCommercialRiskProfileParams = zod.object({
 
 export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -1838,6 +1854,16 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -1896,6 +1922,9 @@ export const UpdateCommercialRiskProfileBody = zod.object({
 
 export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -2026,6 +2055,16 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -2095,6 +2134,9 @@ export const UpsertCommercialRiskProfileInsuranceInformationBody = zod.object({
 
 export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -2225,6 +2267,16 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -2291,6 +2343,9 @@ export const CreateCommercialRiskProfilePolicyRecordBody = zod.object({
 
 export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -2421,6 +2476,16 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -2491,6 +2556,9 @@ export const UpdateCommercialRiskProfilePolicyRecordBody = zod.object({
 
 export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -2621,6 +2689,16 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -2676,6 +2754,9 @@ export const DeleteCommercialRiskProfilePolicyRecordParams = zod.object({
 
 export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -2806,6 +2887,634 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+}))
+
+
+/**
+ * Adds one limit record to exactly one parent Policy Record. The server requires exactly one value form: a monetary limit with currency, or a stated limit without currency.
+ * @summary Add a Limit Record to a Policy Record
+ */
+export const createCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const CreateCommercialRiskProfilePolicyLimitRecordParams = zod.object({
+  "id": zod.coerce.string(),
+  "policyRecordId": zod.coerce.string().regex(createCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp)
+})
+
+
+
+
+export const CreateCommercialRiskProfilePolicyLimitRecordBody = zod.object({
+  "limitType": zod.string().min(1),
+  "limitAmount": zod.number().nullish(),
+  "statedLimitValue": zod.string().nullish(),
+  "currency": zod.string().nullish()
+}).describe('Exactly one of limitAmount or statedLimitValue must be populated. Monetary limits require currency; stated limits require currency to be null.')
+
+
+
+
+
+
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent commercial risk profile ID'),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "profileVersion": zod.number(),
+  "schemaVersion": zod.string(),
+  "profileStatus": zod.enum(['Draft', 'Current', 'Stale', 'Archived']),
+  "lastVerifiedDate": zod.coerce.date().nullable(),
+  "dataAsOfDate": zod.coerce.date().nullable(),
+  "internalNotes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "coiRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "company": zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+})),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "policyRecords": zod.array(zod.object({
+  "id": zod.string().regex(createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "carrier": zod.string(),
+  "carrierIdentifier": zod.string().nullable(),
+  "policyNumber": zod.string().nullable(),
+  "effectiveDate": zod.coerce.date().nullable(),
+  "expirationDate": zod.coerce.date().nullable().describe('X-Date'),
+  "policyFormBasis": zod.string().nullable(),
+  "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
+  "deductibleAmounts": zod.array(zod.number().min(createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+}))
+
+
+/**
+ * Replaces the editable values of a Limit Record. Switching between monetary and stated values clears the obsolete fields.
+ * @summary Edit a Limit Record
+ */
+export const updateCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+
+
+export const UpdateCommercialRiskProfilePolicyLimitRecordParams = zod.object({
+  "id": zod.coerce.string(),
+  "policyRecordId": zod.coerce.string().regex(updateCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp),
+  "limitRecordId": zod.coerce.string().regex(updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp)
+})
+
+
+
+
+export const UpdateCommercialRiskProfilePolicyLimitRecordBody = zod.object({
+  "limitType": zod.string().min(1),
+  "limitAmount": zod.number().nullish(),
+  "statedLimitValue": zod.string().nullish(),
+  "currency": zod.string().nullish()
+}).describe('Exactly one of limitAmount or statedLimitValue must be populated. Monetary limits require currency; stated limits require currency to be null.')
+
+
+
+
+
+
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent commercial risk profile ID'),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "profileVersion": zod.number(),
+  "schemaVersion": zod.string(),
+  "profileStatus": zod.enum(['Draft', 'Current', 'Stale', 'Archived']),
+  "lastVerifiedDate": zod.coerce.date().nullable(),
+  "dataAsOfDate": zod.coerce.date().nullable(),
+  "internalNotes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "coiRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "company": zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+})),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "policyRecords": zod.array(zod.object({
+  "id": zod.string().regex(updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "carrier": zod.string(),
+  "carrierIdentifier": zod.string().nullable(),
+  "policyNumber": zod.string().nullable(),
+  "effectiveDate": zod.coerce.date().nullable(),
+  "expirationDate": zod.coerce.date().nullable().describe('X-Date'),
+  "policyFormBasis": zod.string().nullable(),
+  "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
+  "deductibleAmounts": zod.array(zod.number().min(updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+}))
+
+
+/**
+ * Removes only the selected Limit Record; its parent Policy Record and sibling limits remain.
+ * @summary Remove a Limit Record
+ */
+export const deleteCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+
+
+export const DeleteCommercialRiskProfilePolicyLimitRecordParams = zod.object({
+  "id": zod.coerce.string(),
+  "policyRecordId": zod.coerce.string().regex(deleteCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp),
+  "limitRecordId": zod.coerce.string().regex(deleteCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp)
+})
+
+
+
+
+
+
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
+  "id": zod.string().describe('Permanent commercial risk profile ID'),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "profileVersion": zod.number(),
+  "schemaVersion": zod.string(),
+  "profileStatus": zod.enum(['Draft', 'Current', 'Stale', 'Archived']),
+  "lastVerifiedDate": zod.coerce.date().nullable(),
+  "dataAsOfDate": zod.coerce.date().nullable(),
+  "internalNotes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "coiRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "company": zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+})),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "policyRecords": zod.array(zod.object({
+  "id": zod.string().regex(deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "carrier": zod.string(),
+  "carrierIdentifier": zod.string().nullable(),
+  "policyNumber": zod.string().nullable(),
+  "effectiveDate": zod.coerce.date().nullable(),
+  "expirationDate": zod.coerce.date().nullable().describe('X-Date'),
+  "policyFormBasis": zod.string().nullable(),
+  "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
+  "deductibleAmounts": zod.array(zod.number().min(deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -2867,6 +3576,9 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordBody = zod.object({
 
 export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -2997,6 +3709,16 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -3052,6 +3774,9 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordParams = zod.object
 
 export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -3182,6 +3907,16 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -3240,6 +3975,9 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordBody = zod.object({
 
 export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -3370,6 +4108,16 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -3422,6 +4170,9 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordParams = zod.objec
 
 export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -3552,6 +4303,16 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -3610,6 +4371,9 @@ export const LinkCommercialRiskProfileCoiRecordBody = zod.object({
 
 export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -3740,6 +4504,16 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),
@@ -3792,6 +4566,9 @@ export const UnlinkCommercialRiskProfileCoiRecordParams = zod.object({
 
 export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
 export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
 
@@ -3922,6 +4699,16 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "policyFormBasis": zod.string().nullable(),
   "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
   "deductibleAmounts": zod.array(zod.number().min(unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
   "coiRecords": zod.array(zod.object({
   "id": zod.string().describe('Permanent COI record ID'),
   "returnedBusinessRecordId": zod.string(),

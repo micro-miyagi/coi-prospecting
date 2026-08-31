@@ -1,13 +1,16 @@
 import { createInsertSchema } from "drizzle-zod";
+import { sql } from "drizzle-orm";
 import {
   date,
   index,
+  integer,
   numeric,
   pgTable,
   primaryKey,
   text,
   timestamp,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { coiRecordsTable } from "./coi-records";
@@ -195,6 +198,68 @@ export const commercialRiskProfilePolicyDeductiblesTable = pgTable(
   }),
 );
 
+export const commercialRiskProfilePolicyLimitRecordsTable = pgTable(
+  "commercial_risk_profile_policy_limit_records",
+  {
+    id: text("id").primaryKey(),
+    policyRecordId: text("policy_record_id")
+      .notNull()
+      .references(() => commercialRiskProfilePolicyRecordsTable.id, {
+        onDelete: "cascade",
+      }),
+    limitType: text("limit_type").notNull(),
+    limitAmount: numeric("limit_amount", {
+      precision: 14,
+      scale: 2,
+      mode: "number",
+    }),
+    statedLimitValue: text("stated_limit_value"),
+    currency: text("currency"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    policyIndex: index(
+      "commercial_risk_profile_policy_limit_records_policy_idx",
+    ).on(table.policyRecordId, table.createdAt),
+    valueCheck: check(
+      "commercial_risk_profile_policy_limit_records_value_check",
+      sql`(
+        (
+          ${table.limitAmount} IS NOT NULL
+          AND ${table.statedLimitValue} IS NULL
+          AND ${table.currency} IS NOT NULL
+        )
+        OR
+        (
+          ${table.limitAmount} IS NULL
+          AND ${table.statedLimitValue} IS NOT NULL
+          AND ${table.currency} IS NULL
+        )
+      )`,
+    ),
+  }),
+);
+
+export const commercialRiskProfilePolicyLimitIdCountersTable = pgTable(
+  "commercial_risk_profile_policy_limit_id_counters",
+  {
+    key: text("key").primaryKey(),
+    nextValue: integer("next_value").notNull().default(0),
+  },
+  (table) => ({
+    valueRangeCheck: check(
+      "commercial_risk_profile_policy_limit_id_counters_range_check",
+      sql`${table.nextValue} >= 0 AND ${table.nextValue} <= 1000000`,
+    ),
+  }),
+);
+
 export const commercialRiskProfilePolicyCoiRecordsTable = pgTable(
   "commercial_risk_profile_policy_coi_records",
   {
@@ -233,3 +298,5 @@ export type CommercialRiskProfileInsuranceInformation =
   typeof commercialRiskProfileInsuranceInformationTable.$inferSelect;
 export type CommercialRiskProfilePolicyRecord =
   typeof commercialRiskProfilePolicyRecordsTable.$inferSelect;
+export type CommercialRiskProfilePolicyLimitRecord =
+  typeof commercialRiskProfilePolicyLimitRecordsTable.$inferSelect;

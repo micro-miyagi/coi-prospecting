@@ -26,6 +26,7 @@ import type {
   CommercialRiskProfile,
   CommercialRiskProfileInput,
   CommercialRiskProfileInsuranceInformationInput,
+  CommercialRiskProfilePolicyLimitRecordInput,
   CommercialRiskProfilePolicyRecordInput,
   CommercialRiskProfileSummary,
   CommercialRiskProfileUpdate,
@@ -2927,6 +2928,234 @@ export const useDeleteCommercialRiskProfilePolicyRecord = <TError = ErrorType<Er
         TContext
       > => {
       return useMutation(getDeleteCommercialRiskProfilePolicyRecordMutationOptions(options));
+    }
+
+export const getCreateCommercialRiskProfilePolicyLimitRecordUrl = (id: string,
+    policyRecordId: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records/${policyRecordId}/limit-records`
+}
+
+/**
+ * Adds one limit record to exactly one parent Policy Record. The server requires exactly one value form: a monetary limit with currency, or a stated limit without currency.
+ * @summary Add a Limit Record to a Policy Record
+ */
+export const createCommercialRiskProfilePolicyLimitRecord = async (id: string,
+    policyRecordId: string,
+    commercialRiskProfilePolicyLimitRecordInput: CommercialRiskProfilePolicyLimitRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getCreateCommercialRiskProfilePolicyLimitRecordUrl(id,policyRecordId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(commercialRiskProfilePolicyLimitRecordInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCommercialRiskProfilePolicyLimitRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}, TContext> => {
+
+const mutationKey = ['createCommercialRiskProfilePolicyLimitRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyLimitRecord>>, {id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}> = (props) => {
+          const {id,policyRecordId,data} = props ?? {};
+
+          return  createCommercialRiskProfilePolicyLimitRecord(id,policyRecordId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCommercialRiskProfilePolicyLimitRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyLimitRecord>>>
+    export type CreateCommercialRiskProfilePolicyLimitRecordMutationBody = BodyType<CommercialRiskProfilePolicyLimitRecordInput>
+    export type CreateCommercialRiskProfilePolicyLimitRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add a Limit Record to a Policy Record
+ */
+export const useCreateCommercialRiskProfilePolicyLimitRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCommercialRiskProfilePolicyLimitRecord>>,
+        TError,
+        {id: string;policyRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCommercialRiskProfilePolicyLimitRecordMutationOptions(options));
+    }
+
+export const getUpdateCommercialRiskProfilePolicyLimitRecordUrl = (id: string,
+    policyRecordId: string,
+    limitRecordId: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records/${policyRecordId}/limit-records/${limitRecordId}`
+}
+
+/**
+ * Replaces the editable values of a Limit Record. Switching between monetary and stated values clears the obsolete fields.
+ * @summary Edit a Limit Record
+ */
+export const updateCommercialRiskProfilePolicyLimitRecord = async (id: string,
+    policyRecordId: string,
+    limitRecordId: string,
+    commercialRiskProfilePolicyLimitRecordInput: CommercialRiskProfilePolicyLimitRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getUpdateCommercialRiskProfilePolicyLimitRecordUrl(id,policyRecordId,limitRecordId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(commercialRiskProfilePolicyLimitRecordInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCommercialRiskProfilePolicyLimitRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;limitRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;limitRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}, TContext> => {
+
+const mutationKey = ['updateCommercialRiskProfilePolicyLimitRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyLimitRecord>>, {id: string;policyRecordId: string;limitRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}> = (props) => {
+          const {id,policyRecordId,limitRecordId,data} = props ?? {};
+
+          return  updateCommercialRiskProfilePolicyLimitRecord(id,policyRecordId,limitRecordId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCommercialRiskProfilePolicyLimitRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyLimitRecord>>>
+    export type UpdateCommercialRiskProfilePolicyLimitRecordMutationBody = BodyType<CommercialRiskProfilePolicyLimitRecordInput>
+    export type UpdateCommercialRiskProfilePolicyLimitRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Edit a Limit Record
+ */
+export const useUpdateCommercialRiskProfilePolicyLimitRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;limitRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCommercialRiskProfilePolicyLimitRecord>>,
+        TError,
+        {id: string;policyRecordId: string;limitRecordId: string;data: BodyType<CommercialRiskProfilePolicyLimitRecordInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCommercialRiskProfilePolicyLimitRecordMutationOptions(options));
+    }
+
+export const getDeleteCommercialRiskProfilePolicyLimitRecordUrl = (id: string,
+    policyRecordId: string,
+    limitRecordId: string,) => {
+
+
+
+
+  return `/api/commercial-risk-profiles/${id}/policy-records/${policyRecordId}/limit-records/${limitRecordId}`
+}
+
+/**
+ * Removes only the selected Limit Record; its parent Policy Record and sibling limits remain.
+ * @summary Remove a Limit Record
+ */
+export const deleteCommercialRiskProfilePolicyLimitRecord = async (id: string,
+    policyRecordId: string,
+    limitRecordId: string, options?: Parameters<typeof customFetch>[1]): Promise<CommercialRiskProfile> => {
+
+  return customFetch<CommercialRiskProfile>(getDeleteCommercialRiskProfilePolicyLimitRecordUrl(id,policyRecordId,limitRecordId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCommercialRiskProfilePolicyLimitRecordMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;limitRecordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;limitRecordId: string}, TContext> => {
+
+const mutationKey = ['deleteCommercialRiskProfilePolicyLimitRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyLimitRecord>>, {id: string;policyRecordId: string;limitRecordId: string}> = (props) => {
+          const {id,policyRecordId,limitRecordId} = props ?? {};
+
+          return  deleteCommercialRiskProfilePolicyLimitRecord(id,policyRecordId,limitRecordId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCommercialRiskProfilePolicyLimitRecordMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyLimitRecord>>>
+
+    export type DeleteCommercialRiskProfilePolicyLimitRecordMutationError = ErrorType<Error>
+
+    /**
+ * @summary Remove a Limit Record
+ */
+export const useDeleteCommercialRiskProfilePolicyLimitRecord = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyLimitRecord>>, TError,{id: string;policyRecordId: string;limitRecordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCommercialRiskProfilePolicyLimitRecord>>,
+        TError,
+        {id: string;policyRecordId: string;limitRecordId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCommercialRiskProfilePolicyLimitRecordMutationOptions(options));
     }
 
 export const getLinkCommercialRiskProfilePolicyRecordCoiRecordUrl = (id: string,

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CoiRecord } from './coiRecord';
+import type { CommercialRiskProfilePolicyLimitRecord } from './commercialRiskProfilePolicyLimitRecord';
 import type { CommercialRiskProfilePolicyRecordPolicyStatus } from './commercialRiskProfilePolicyRecordPolicyStatus';
 import type { PolicyCoverage } from './policyCoverage';
 
@@ -30,6 +31,7 @@ export interface CommercialRiskProfilePolicyRecord {
   readonly policyStatus: CommercialRiskProfilePolicyRecordPolicyStatus;
   /** @items.minimum 0 */
   deductibleAmounts: number[];
+  limitRecords: CommercialRiskProfilePolicyLimitRecord[];
   coiRecords: CoiRecord[];
   createdAt: Date;
   updatedAt: Date;

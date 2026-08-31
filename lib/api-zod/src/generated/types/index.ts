@@ -16,6 +16,8 @@ export * from './commercialRiskProfileInput';
 export * from './commercialRiskProfileInputProfileStatus';
 export * from './commercialRiskProfileInsuranceInformation';
 export * from './commercialRiskProfileInsuranceInformationInput';
+export * from './commercialRiskProfilePolicyLimitRecord';
+export * from './commercialRiskProfilePolicyLimitRecordInput';
 export * from './commercialRiskProfilePolicyRecord';
 export * from './commercialRiskProfilePolicyRecordInput';
 export * from './commercialRiskProfilePolicyRecordPolicyStatus';
