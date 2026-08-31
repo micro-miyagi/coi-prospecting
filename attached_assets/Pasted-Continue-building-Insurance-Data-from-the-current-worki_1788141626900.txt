@@ -1,0 +1,277 @@
+Continue building Insurance Data from the current working state.
+
+Build only repeatable Business Classification Records. Keep the implementation simple and focused. Do not publish or deploy the application.
+
+## Approved model
+
+One Company may have zero or more Business Classification Records.
+
+Each record keeps these three fields together:
+
+* Classification System
+* Classification Code
+* Classification Description
+
+For this build:
+
+* The only approved Classification System is `NAICS`.
+* Store Classification System as text so other approved systems can be added later.
+* Show `NAICS` as a fixed value. Do not create a dropdown containing other systems.
+* Store Classification Code as text so leading zeros are preserved.
+* Classification Description is plain text.
+* Require Classification System.
+* Require at least one of Classification Code or Classification Description.
+* Store a blank Code or Description as `NULL`.
+* Trim surrounding spaces while preserving the entered wording, capitalization, punctuation, and leading zeros.
+
+Do not add a permanent business ID for Classification Records. Use only the application’s normal internal technical ID.
+
+Do not add controlled values beyond `NAICS`.
+
+## Starting Git state
+
+The current state should be:
+
+* Local Replit HEAD: `105f2bffe9a6add5bc89b09a9a62d600b13cecab`
+* Local commit subject: `Published your App`
+* `github/main`: `decda570efc5c30b481a1b2af662ad316dee87eb`
+* Replit is one commit ahead because publishing created an empty deployment marker.
+* The file trees match.
+* The working tree is clean.
+
+Build on the current local HEAD.
+
+Do not reset, remove, squash, rebase, or rewrite the publication commit or any existing history.
+
+If the starting state differs or unrelated changes exist, stop and report them before coding.
+
+Do not access or modify the production database. Use only the development or test database.
+
+## Database
+
+Add one child table for Business Classification Records.
+
+Use only the technical fields needed by the application:
+
+* Internal technical primary key
+* Required Company foreign key
+* Classification System
+* Classification Code
+* Classification Description
+* The project’s normal timestamps
+* A Company foreign-key index following the existing pattern
+
+Rules:
+
+* Each record must belong to one Company.
+* Never allow an orphaned record.
+* Deleting a Company may delete its Classification Records using the existing child-record convention.
+* Do not create a `CLASS-######` ID or another business ID.
+* Do not add primary-classification flags, ranking, sort order, effective dates, notes, status, source fields, or uniqueness rules.
+
+Keep the existing Company columns:
+
+* `companies.naics_code`
+* `companies.naics_description`
+
+Do not drop, rename, clear, or overwrite them.
+
+## Preserve existing NAICS values
+
+Add an explicit, idempotent backfill following the existing Alternate Names backfill pattern.
+
+For each Company where either legacy NAICS field is nonblank, create one Business Classification Record containing:
+
+* Classification System: `NAICS`
+* Classification Code: the existing `naics_code` value
+* Classification Description: the existing `naics_description` value
+
+The backfill must:
+
+* Trim surrounding spaces only.
+* Preserve leading zeros, capitalization, punctuation, and wording.
+* Store a blank Code or Description as `NULL`.
+* Create a record when either legacy field contains a value.
+* Skip an exact existing Company, System, Code, and Description combination.
+* Leave both legacy Company columns unchanged.
+* Be safe to run repeatedly in sequence.
+* Run only against the development or test database during this task.
+
+Do not run the backfill automatically during startup, reads, publishing, deployment, or post-merge processing.
+
+Run the development backfill twice and confirm the second run creates no additional records.
+
+Add a focused automated test proving that one legacy classification is copied once and the original Company fields remain unchanged.
+
+## API
+
+Add only the Company-scoped operations needed to:
+
+* List Business Classification Records
+* Add one record
+* Edit one record
+* Delete one record
+
+Follow the existing Alternate Names route and response patterns.
+
+Requirements:
+
+* Confirm the Company exists before adding a record.
+* Confirm a record belongs to the Company before editing or deleting it.
+* Reject cross-Company edit and delete requests.
+* Require `NAICS` as the Classification System.
+* Require at least one of Classification Code or Classification Description.
+* Preserve the record’s internal ID and Company relationship when editing.
+* Return Business Classification Records with the full Company detail response.
+* Populate shared Company response types consistently where required.
+* Regenerate the existing API schemas and client using the project’s normal process.
+
+Keep the legacy `naicsCode` and `naicsDescription` response fields for compatibility.
+
+Remove them from Company create and update inputs. New Company changes must not write to the legacy columns.
+
+## Operator interface
+
+Manage Business Classification Records on the existing Company detail page.
+
+* Add a Business Classifications section.
+* Show all saved records.
+* Show Classification System, Classification Code, and Classification Description together.
+* Display `NAICS` as the fixed Classification System.
+* Allow the operator to add, edit, and delete one record at a time.
+* Show a simple empty state when no records exist.
+* Use the application’s existing delete-confirmation pattern.
+* Do not display the internal technical ID.
+* Require the Company to exist before classifications can be added.
+
+Remove:
+
+* The old flat NAICS Code input from the Company form
+* The old flat NAICS Description input from the Company form
+* The old single NAICS row from the Company detail view
+
+Update the existing `Contact & classification` form heading so it no longer suggests that Classification Records are managed in the general Company form.
+
+Do not change:
+
+* Company directory columns
+* Company directory search
+* Commercial Risk Profile detail display
+* Navigation
+
+Do not add a standalone Classification page.
+
+## Preserve existing behavior
+
+Do not change or damage:
+
+* Company IDs
+* Company Names
+* Alternate Names
+* Other Company fields
+* Returned Business Record connections
+* Commercial Risk Profiles
+* COI Records
+* Policy Records
+* Deductible Amounts
+* Limit Records
+* Source evidence
+* Existing data or relationships
+
+## Testing
+
+Use temporary records only in the development or test database. Do not add seed or sample data.
+
+Verify:
+
+1. One Company can have multiple Business Classification Records.
+2. Every record remains connected to the correct Company.
+3. Two Companies never show each other’s records.
+4. Cross-Company edits and deletions are rejected.
+5. Classification System accepts `NAICS` and rejects unsupported values.
+6. A record requires at least a Code or Description.
+7. A Code such as `023620` retains its leading zero.
+8. Surrounding spaces are trimmed.
+9. Blank optional values are stored as `NULL`.
+10. Editing a record does not change its internal ID or Company relationship.
+11. Deleting one record leaves the Company and sibling records intact.
+12. The legacy backfill copies existing values exactly once.
+13. Running the backfill a second time creates no duplicate.
+14. The original legacy Company fields remain unchanged.
+15. The old flat NAICS inputs and display row are removed.
+16. Records persist after reloading the page and fully restarting the application.
+17. Existing Company creation, editing, Alternate Names, and Returned Business Record connections still work.
+
+If temporary test setup fails, correct the test method and continue unless the application has a real blocker.
+
+Remove every temporary test record after testing.
+
+Run:
+
+* Focused automated tests using the existing test approach
+* All typechecks
+* The complete production build with the normal workflow environment values
+
+Do not introduce a new test framework.
+
+## Scope exclusions
+
+Do not build or change:
+
+* Business Description
+* Company Addresses
+* Company Contacts
+* Phone numbers
+* Email addresses
+* Websites
+* External NAICS lookup or validation
+* Automatic classification suggestions
+* Additional classification systems
+* Primary classification selection
+* Duplicate detection or merging
+* Directory filters or classification search
+* Source References
+* Per-value review status
+* Profile readiness validation
+* Authentication
+* Buyer-facing views
+* Operations Information
+* OCR or extraction
+* Automatic matching
+* Deployment settings
+* Any unrelated feature or refactor
+
+## Git completion
+
+Before the final feature commit:
+
+1. Remove any text file Replit created from this task prompt.
+2. Preserve legitimate images and application assets.
+3. Confirm no task-prompt text file remains.
+4. Do not create or retain a prompt-only feature commit.
+5. Preserve the existing local `Published your App` commit.
+6. Do not rewrite Git history.
+7. Create one focused feature commit for repeatable Business Classification Records.
+8. Push the current branch to `github/main`.
+9. Fetch the remote and confirm local HEAD matches `github/main`.
+10. Confirm the working tree is clean.
+
+Then stop without publishing.
+
+Report:
+
+* What changed
+* Schema changes
+* How legacy NAICS values were preserved
+* Development backfill results from running it twice
+* API and interface behavior
+* Validation, ownership, persistence, and regression tests
+* Typecheck result
+* Production-build result
+* Temporary-data removal
+* Exact feature commit hash
+* Confirmation that Replit and `github/main` match
+* Confirmation that the working tree is clean
+* Confirmation that no task-prompt file remains
+* Confirmation that production data was not accessed
+* Confirmation that nothing was published
