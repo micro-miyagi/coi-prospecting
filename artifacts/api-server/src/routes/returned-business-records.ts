@@ -21,6 +21,10 @@ import {
   recordsRequestsTable,
   returnedBusinessRecordsTable,
 } from "@workspace/db";
+import {
+  findInvalidatedCoiIdsAfterReturnedBusinessRecordEvidenceChange,
+  returnedBusinessRecordEvidenceConflictDetails,
+} from "./returned-business-record-guards";
 
 const router: IRouter = Router();
 type RelationshipError = {
@@ -130,16 +134,21 @@ async function findReturnedBusinessRecord(id: string) {
   return record ? normalizeRecord(record) : undefined;
 }
 
-async function validateRelationships(input: {
+type QueryExecutor = Pick<typeof db, "select">;
+
+async function validateRelationships(
+  input: {
   publicEntityId: string;
   recordsRequestId: string;
   deliveryId?: string | null;
   sourceFileId?: string | null;
-}): Promise<
+  },
+  executor: QueryExecutor = db,
+): Promise<
   | RelationshipError
   | { request: { id: string; publicEntityId: string } }
 > {
-  const [request] = await db
+  const [request] = await executor
     .select({
       id: recordsRequestsTable.id,
       publicEntityId: recordsRequestsTable.publicEntityId,
@@ -165,7 +174,7 @@ async function validateRelationships(input: {
   }
 
   if (input.deliveryId) {
-    const [delivery] = await db
+    const [delivery] = await executor
       .select({
         id: deliveriesTable.id,
         recordsRequestId: deliveriesTable.recordsRequestId,
@@ -184,7 +193,7 @@ async function validateRelationships(input: {
   }
 
   if (input.sourceFileId) {
-    const [sourceFile] = await db
+    const [sourceFile] = await executor
       .select({
         id: deliverySourceFilesTable.id,
         deliveryId: deliverySourceFilesTable.deliveryId,
@@ -321,33 +330,69 @@ router.patch("/returned-business-records/:id", async (req, res): Promise<void> =
     return;
   }
 
-  const [existing] = await db
-    .select()
-    .from(returnedBusinessRecordsTable)
-    .where(eq(returnedBusinessRecordsTable.id, params.data.id));
-  if (!existing) {
+  const result = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.id, params.data.id));
+    if (!existing) return { kind: "not-found" as const };
+
+    const candidate = { ...existing, ...parsed.data };
+    if (!candidate.businessName.trim()) {
+      return {
+        kind: "error" as const,
+        status: 400 as const,
+        error: "Business name is required",
+      };
+    }
+    const relationship = await validateRelationships(candidate, tx);
+    if ("error" in relationship) {
+      return {
+        kind: "error" as const,
+        status: relationship.status,
+        error: relationship.error,
+      };
+    }
+
+    const evidenceChanged =
+      candidate.deliveryId !== existing.deliveryId ||
+      candidate.sourceFileId !== existing.sourceFileId;
+    if (evidenceChanged) {
+      const invalidatedCoiIds =
+        await findInvalidatedCoiIdsAfterReturnedBusinessRecordEvidenceChange(
+          tx,
+          existing.id,
+          candidate.deliveryId,
+          candidate.sourceFileId,
+        );
+      if (invalidatedCoiIds.length > 0) {
+        return {
+          kind: "error" as const,
+          status: 409 as const,
+          error: returnedBusinessRecordEvidenceConflictDetails(
+            invalidatedCoiIds,
+          ),
+        };
+      }
+    }
+
+    const [updated] = await tx
+      .update(returnedBusinessRecordsTable)
+      .set(valuesFromInput(candidate))
+      .where(eq(returnedBusinessRecordsTable.id, params.data.id))
+      .returning({ id: returnedBusinessRecordsTable.id });
+    return { kind: "updated" as const, id: updated.id };
+  });
+  if (result.kind === "not-found") {
     res.status(404).json({ error: "Returned business record not found" });
     return;
   }
-
-  const candidate = { ...existing, ...parsed.data };
-  if (!candidate.businessName.trim()) {
-    res.status(400).json({ error: "Business name is required" });
-    return;
-  }
-  const relationship = await validateRelationships(candidate);
-  if ("error" in relationship) {
-    res.status(relationship.status).json({ error: relationship.error });
+  if (result.kind === "error") {
+    res.status(result.status).json({ error: result.error });
     return;
   }
 
-  const [updated] = await db
-    .update(returnedBusinessRecordsTable)
-    .set(valuesFromInput(candidate))
-    .where(eq(returnedBusinessRecordsTable.id, params.data.id))
-    .returning({ id: returnedBusinessRecordsTable.id });
-
-  const record = await findReturnedBusinessRecord(updated.id);
+  const record = await findReturnedBusinessRecord(result.id);
   res.json(UpdateReturnedBusinessRecordResponse.parse(record));
 });
 

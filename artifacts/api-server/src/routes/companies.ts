@@ -93,6 +93,10 @@ import {
   recordsRequestsTable,
   returnedBusinessRecordsTable,
 } from "@workspace/db";
+import {
+  findReturnedBusinessRecordCompanyConflicts,
+  returnedBusinessRecordCompanyConflictDetails,
+} from "./returned-business-record-guards";
 
 const router: IRouter = Router();
 
@@ -1916,46 +1920,65 @@ router.post(
       return;
     }
 
-    const [record] = await db
-      .select({
-        id: returnedBusinessRecordsTable.id,
-        companyId: returnedBusinessRecordsTable.companyId,
-      })
-      .from(returnedBusinessRecordsTable)
-      .where(
-        eq(
-          returnedBusinessRecordsTable.id,
-          parsed.data.returnedBusinessRecordId,
-        ),
-      );
-    if (!record) {
-      res.status(404).json({ error: "Returned business record not found" });
-      return;
-    }
-    if (record.companyId) {
-      res.status(409).json({
-        error: "Returned business record is already connected to a company",
-      });
-      return;
-    }
-
-    const [connected] = await db
-      .update(returnedBusinessRecordsTable)
-      .set({ companyId: params.data.id })
-      .where(
-        and(
+    const result = await db.transaction(async (tx) => {
+      const [record] = await tx
+        .select({
+          id: returnedBusinessRecordsTable.id,
+          companyId: returnedBusinessRecordsTable.companyId,
+        })
+        .from(returnedBusinessRecordsTable)
+        .where(
           eq(
             returnedBusinessRecordsTable.id,
             parsed.data.returnedBusinessRecordId,
           ),
-          isNull(returnedBusinessRecordsTable.companyId),
-        ),
-      )
-      .returning({ id: returnedBusinessRecordsTable.id });
-    if (!connected) {
+        );
+      if (!record) return { kind: "not-found" as const };
+      if (record.companyId) {
+        return { kind: "already-connected" as const };
+      }
+
+      const conflicts = await findReturnedBusinessRecordCompanyConflicts(
+        tx,
+        record.id,
+        params.data.id,
+      );
+      if (conflicts.profileIds.length > 0 || conflicts.coiIds.length > 0) {
+        return {
+          kind: "conflict" as const,
+          error: returnedBusinessRecordCompanyConflictDetails(conflicts),
+        };
+      }
+
+      const [connected] = await tx
+        .update(returnedBusinessRecordsTable)
+        .set({ companyId: params.data.id })
+        .where(
+          and(
+            eq(
+              returnedBusinessRecordsTable.id,
+              parsed.data.returnedBusinessRecordId,
+            ),
+            isNull(returnedBusinessRecordsTable.companyId),
+          ),
+        )
+        .returning({ id: returnedBusinessRecordsTable.id });
+      return connected
+        ? { kind: "connected" as const }
+        : { kind: "already-connected" as const };
+    });
+    if (result.kind === "not-found") {
+      res.status(404).json({ error: "Returned business record not found" });
+      return;
+    }
+    if (result.kind === "already-connected") {
       res.status(409).json({
         error: "Returned business record is already connected to a company",
       });
+      return;
+    }
+    if (result.kind === "conflict") {
+      res.status(409).json({ error: result.error });
       return;
     }
 
@@ -1986,54 +2009,68 @@ router.delete(
       return;
     }
 
-    const [record] = await db
-      .select({
-        id: returnedBusinessRecordsTable.id,
-        companyId: returnedBusinessRecordsTable.companyId,
-      })
-      .from(returnedBusinessRecordsTable)
-      .where(
-        eq(
-          returnedBusinessRecordsTable.id,
-          params.data.returnedBusinessRecordId,
-        ),
-      );
-    if (!record) {
-      res.status(404).json({ error: "Returned business record not found" });
-      return;
-    }
-    if (record.companyId !== params.data.id) {
-      res
-        .status(404)
-        .json({
-          error: "Returned business record is not connected to this company",
-        });
-      return;
-    }
-
-    const [disconnected] = await db
-      .update(returnedBusinessRecordsTable)
-      .set({ companyId: null })
-      .where(
-        and(
+    const result = await db.transaction(async (tx) => {
+      const [record] = await tx
+        .select({
+          id: returnedBusinessRecordsTable.id,
+          companyId: returnedBusinessRecordsTable.companyId,
+        })
+        .from(returnedBusinessRecordsTable)
+        .where(
           eq(
             returnedBusinessRecordsTable.id,
             params.data.returnedBusinessRecordId,
           ),
-          eq(returnedBusinessRecordsTable.companyId, params.data.id),
-        ),
-      )
-      .returning({
-        id: returnedBusinessRecordsTable.id,
-        companyId: returnedBusinessRecordsTable.companyId,
-      });
-    if (!disconnected) {
-      res
-        .status(404)
-        .json({
-          error:
-            "Returned business record is no longer connected to this company",
+        );
+      if (!record) return { kind: "not-found" as const };
+      if (record.companyId !== params.data.id) {
+        return { kind: "not-connected" as const };
+      }
+
+      const conflicts = await findReturnedBusinessRecordCompanyConflicts(
+        tx,
+        record.id,
+        null,
+      );
+      if (conflicts.profileIds.length > 0 || conflicts.coiIds.length > 0) {
+        return {
+          kind: "conflict" as const,
+          error: returnedBusinessRecordCompanyConflictDetails(conflicts),
+        };
+      }
+
+      const [disconnected] = await tx
+        .update(returnedBusinessRecordsTable)
+        .set({ companyId: null })
+        .where(
+          and(
+            eq(
+              returnedBusinessRecordsTable.id,
+              params.data.returnedBusinessRecordId,
+            ),
+            eq(returnedBusinessRecordsTable.companyId, params.data.id),
+          ),
+        )
+        .returning({
+          id: returnedBusinessRecordsTable.id,
+          companyId: returnedBusinessRecordsTable.companyId,
         });
+      return disconnected
+        ? { kind: "disconnected" as const }
+        : { kind: "not-connected" as const };
+    });
+    if (result.kind === "not-found") {
+      res.status(404).json({ error: "Returned business record not found" });
+      return;
+    }
+    if (result.kind === "not-connected") {
+      res.status(404).json({
+        error: "Returned business record is not connected to this company",
+      });
+      return;
+    }
+    if (result.kind === "conflict") {
+      res.status(409).json({ error: result.error });
       return;
     }
 
