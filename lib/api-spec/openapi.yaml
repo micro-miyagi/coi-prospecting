@@ -1834,6 +1834,136 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/source-references:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+      - name: policyRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+    get:
+      operationId: listCommercialRiskProfilePolicySourceReferences
+      tags: [commercial-risk-profiles]
+      summary: List Policy Record Source References
+      description: Returns manual references to Source Files connected through the Policy Record's COI evidence.
+      responses:
+        "200":
+          description: Policy Record Source References
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CommercialRiskProfilePolicySourceReference"
+        "404":
+          description: Profile or Policy Record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createCommercialRiskProfilePolicySourceReference
+      tags: [commercial-risk-profiles]
+      summary: Add a Policy Record Source Reference
+      description: Adds one manual reference to a Source File already connected to the Policy Record through a COI.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfilePolicySourceReferenceInput"
+      responses:
+        "201":
+          description: Profile with the created Policy Record Source Reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid Source Reference or Source File relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile, Policy Record, or Source File not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/source-references/{sourceReferenceId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent commercial risk profile ID
+        schema:
+          type: string
+      - name: policyRecordId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+      - name: sourceReferenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: updateCommercialRiskProfilePolicySourceReference
+      tags: [commercial-risk-profiles]
+      summary: Edit a Policy Record Source Reference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommercialRiskProfilePolicySourceReferenceInput"
+      responses:
+        "200":
+          description: Profile with the updated Policy Record Source Reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "400":
+          description: Invalid Source Reference or Source File relationship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Profile, Policy Record, Source Reference, or Source File not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteCommercialRiskProfilePolicySourceReference
+      tags: [commercial-risk-profiles]
+      summary: Remove a Policy Record Source Reference
+      responses:
+        "200":
+          description: Profile without the removed Policy Record Source Reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommercialRiskProfile"
+        "404":
+          description: Profile, Policy Record, or Source Reference not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /commercial-risk-profiles/{id}/policy-records/{policyRecordId}/limit-records:
     parameters:
       - name: id
@@ -3869,6 +3999,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CoiRecord"
+        sourceReferences:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommercialRiskProfilePolicySourceReference"
         createdAt:
           type: string
           format: date-time
@@ -3888,8 +4022,113 @@ components:
         - deductibleAmounts
         - limitRecords
         - coiRecords
+        - sourceReferences
         - createdAt
         - updatedAt
+    CommercialRiskProfilePolicySourceReference:
+      type: object
+      description: A manual mapping between one Policy Record value and one connected Source File.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: Stable internal Source Reference ID
+        policyRecordId:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+        relatedInformationGroup:
+          type: string
+          enum: [Insurance Information]
+        relatedRecordId:
+          type: string
+          pattern: "^POL-[0-9]{6}$"
+        sourceFileId:
+          type: string
+          minLength: 1
+        sourceFile:
+          $ref: "#/components/schemas/SourceFile"
+        mappedProfileField:
+          $ref: "#/components/schemas/PolicySourceReferenceMappedProfileField"
+        sourceLocations:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+        originalValue:
+          type: string
+          minLength: 1
+        normalizedValue:
+          type: string
+          minLength: 1
+        reviewStatus:
+          $ref: "#/components/schemas/PolicySourceReferenceReviewStatus"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - policyRecordId
+        - relatedInformationGroup
+        - relatedRecordId
+        - sourceFileId
+        - sourceFile
+        - mappedProfileField
+        - sourceLocations
+        - originalValue
+        - normalizedValue
+        - reviewStatus
+        - createdAt
+        - updatedAt
+    CommercialRiskProfilePolicySourceReferenceInput:
+      type: object
+      properties:
+        sourceFileId:
+          type: string
+          minLength: 1
+        mappedProfileField:
+          $ref: "#/components/schemas/PolicySourceReferenceMappedProfileField"
+        sourceLocations:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+        originalValue:
+          type: string
+          minLength: 1
+        normalizedValue:
+          type: string
+          minLength: 1
+        reviewStatus:
+          $ref: "#/components/schemas/PolicySourceReferenceReviewStatus"
+      required:
+        - sourceFileId
+        - mappedProfileField
+        - sourceLocations
+        - originalValue
+        - normalizedValue
+        - reviewStatus
+    PolicySourceReferenceMappedProfileField:
+      type: string
+      enum:
+        - Coverage
+        - Carrier
+        - Carrier Identifier
+        - Policy Number
+        - Effective Date
+        - X-Date
+        - Policy Form / Basis
+    PolicySourceReferenceReviewStatus:
+      type: string
+      enum:
+        - Extracted
+        - Verified
+        - Unclear
+        - Rejected
     CommercialRiskProfilePolicyRecordInput:
       type: object
       properties:

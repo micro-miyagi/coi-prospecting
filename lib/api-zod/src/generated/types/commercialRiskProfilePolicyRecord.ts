@@ -8,6 +8,7 @@
 import type { CoiRecord } from './coiRecord';
 import type { CommercialRiskProfilePolicyLimitRecord } from './commercialRiskProfilePolicyLimitRecord';
 import type { CommercialRiskProfilePolicyRecordPolicyStatus } from './commercialRiskProfilePolicyRecordPolicyStatus';
+import type { CommercialRiskProfilePolicySourceReference } from './commercialRiskProfilePolicySourceReference';
 import type { PolicyCoverage } from './policyCoverage';
 
 export interface CommercialRiskProfilePolicyRecord {
@@ -33,6 +34,7 @@ export interface CommercialRiskProfilePolicyRecord {
   deductibleAmounts: number[];
   limitRecords: CommercialRiskProfilePolicyLimitRecord[];
   coiRecords: CoiRecord[];
+  sourceReferences: CommercialRiskProfilePolicySourceReference[];
   createdAt: Date;
   updatedAt: Date;
 }

@@ -948,6 +948,68 @@ export interface CommercialRiskProfilePolicyLimitRecord {
   updatedAt: string;
 }
 
+export type CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup = typeof CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup[keyof typeof CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup];
+
+
+export const CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup = {
+  Insurance_Information: 'Insurance Information',
+} as const;
+
+export type PolicySourceReferenceMappedProfileField = typeof PolicySourceReferenceMappedProfileField[keyof typeof PolicySourceReferenceMappedProfileField];
+
+
+export const PolicySourceReferenceMappedProfileField = {
+  Coverage: 'Coverage',
+  Carrier: 'Carrier',
+  Carrier_Identifier: 'Carrier Identifier',
+  Policy_Number: 'Policy Number',
+  Effective_Date: 'Effective Date',
+  'X-Date': 'X-Date',
+  'Policy_Form_/_Basis': 'Policy Form / Basis',
+} as const;
+
+export type PolicySourceReferenceReviewStatus = typeof PolicySourceReferenceReviewStatus[keyof typeof PolicySourceReferenceReviewStatus];
+
+
+export const PolicySourceReferenceReviewStatus = {
+  Extracted: 'Extracted',
+  Verified: 'Verified',
+  Unclear: 'Unclear',
+  Rejected: 'Rejected',
+} as const;
+
+/**
+ * A manual mapping between one Policy Record value and one connected Source File.
+ */
+export interface CommercialRiskProfilePolicySourceReference {
+  /**
+     * Stable internal Source Reference ID
+     * @minLength 1
+     */
+  id: string;
+  /** @pattern ^POL-[0-9]{6}$ */
+  policyRecordId: string;
+  relatedInformationGroup: CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup;
+  /** @pattern ^POL-[0-9]{6}$ */
+  relatedRecordId: string;
+  /** @minLength 1 */
+  sourceFileId: string;
+  sourceFile: SourceFile;
+  mappedProfileField: PolicySourceReferenceMappedProfileField;
+  /**
+     * @minItems 1
+     * @items.minLength 1
+     */
+  sourceLocations: string[];
+  /** @minLength 1 */
+  originalValue: string;
+  /** @minLength 1 */
+  normalizedValue: string;
+  reviewStatus: PolicySourceReferenceReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CommercialRiskProfilePolicyRecord {
   /** @pattern ^POL-[0-9]{6}$ */
   id: string;
@@ -971,6 +1033,7 @@ export interface CommercialRiskProfilePolicyRecord {
   deductibleAmounts: number[];
   limitRecords: CommercialRiskProfilePolicyLimitRecord[];
   coiRecords: CoiRecord[];
+  sourceReferences: CommercialRiskProfilePolicySourceReference[];
   createdAt: string;
   updatedAt: string;
 }
@@ -1067,6 +1130,22 @@ export interface CommercialRiskProfileInsuranceInformationInput {
   producerPhoneNumbers: string[];
   /** @items.minLength 1 */
   producerEmailAddresses: string[];
+}
+
+export interface CommercialRiskProfilePolicySourceReferenceInput {
+  /** @minLength 1 */
+  sourceFileId: string;
+  mappedProfileField: PolicySourceReferenceMappedProfileField;
+  /**
+     * @minItems 1
+     * @items.minLength 1
+     */
+  sourceLocations: string[];
+  /** @minLength 1 */
+  originalValue: string;
+  /** @minLength 1 */
+  normalizedValue: string;
+  reviewStatus: PolicySourceReferenceReviewStatus;
 }
 
 export interface CommercialRiskProfilePolicyRecordInput {

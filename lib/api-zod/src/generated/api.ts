@@ -4589,6 +4589,14 @@ export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicy
 export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
 
 
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
+
+
 
 export const CreateCommercialRiskProfileResponse = zod.object({
   "id": zod.string().describe('Permanent commercial risk profile ID'),
@@ -4812,6 +4820,30 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -4838,6 +4870,14 @@ export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRec
 
 export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -5063,6 +5103,30 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5097,6 +5161,14 @@ export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicy
 
 export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -5322,6 +5394,30 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5367,6 +5463,14 @@ export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsurance
 
 export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -5592,6 +5696,30 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5634,6 +5762,14 @@ export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformat
 
 export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -5859,6 +5995,30 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -5905,6 +6065,14 @@ export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformat
 
 export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -6130,6 +6298,30 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -6161,6 +6353,14 @@ export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformat
 
 export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -6386,6 +6586,977 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+}))
+
+
+/**
+ * Returns manual references to Source Files connected through the Policy Record's COI evidence.
+ * @summary List Policy Record Source References
+ */
+export const listCommercialRiskProfilePolicySourceReferencesPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const ListCommercialRiskProfilePolicySourceReferencesParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent commercial risk profile ID'),
+  "policyRecordId": zod.coerce.string().regex(listCommercialRiskProfilePolicySourceReferencesPathPolicyRecordIdRegExp)
+})
+
+
+export const listCommercialRiskProfilePolicySourceReferencesResponsePolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const listCommercialRiskProfilePolicySourceReferencesResponseRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
+
+
+
+export const ListCommercialRiskProfilePolicySourceReferencesResponseItem = zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(listCommercialRiskProfilePolicySourceReferencesResponsePolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(listCommercialRiskProfilePolicySourceReferencesResponseRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')
+export const ListCommercialRiskProfilePolicySourceReferencesResponse = zod.array(ListCommercialRiskProfilePolicySourceReferencesResponseItem)
+
+
+/**
+ * Adds one manual reference to a Source File already connected to the Policy Record through a COI.
+ * @summary Add a Policy Record Source Reference
+ */
+export const createCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const CreateCommercialRiskProfilePolicySourceReferenceParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent commercial risk profile ID'),
+  "policyRecordId": zod.coerce.string().regex(createCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp)
+})
+
+
+
+
+
+
+
+
+export const CreateCommercialRiskProfilePolicySourceReferenceBody = zod.object({
+  "sourceFileId": zod.string().min(1),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected'])
+})
+
+
+
+
+
+
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
+
+
+
+export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.object({
+  "id": zod.string().describe('Permanent commercial risk profile ID'),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "profileVersion": zod.number(),
+  "schemaVersion": zod.string(),
+  "profileStatus": zod.enum(['Draft', 'Current', 'Stale', 'Archived']),
+  "lastVerifiedDate": zod.coerce.date().nullable(),
+  "dataAsOfDate": zod.coerce.date().nullable(),
+  "internalNotes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "coiRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "company": zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+})),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "policyRecords": zod.array(zod.object({
+  "id": zod.string().regex(createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "carrier": zod.string(),
+  "carrierIdentifier": zod.string().nullable(),
+  "policyNumber": zod.string().nullable(),
+  "effectiveDate": zod.coerce.date().nullable(),
+  "expirationDate": zod.coerce.date().nullable().describe('X-Date'),
+  "policyFormBasis": zod.string().nullable(),
+  "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
+  "deductibleAmounts": zod.array(zod.number().min(createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+}))
+
+
+/**
+ * @summary Edit a Policy Record Source Reference
+ */
+export const updateCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+export const UpdateCommercialRiskProfilePolicySourceReferenceParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent commercial risk profile ID'),
+  "policyRecordId": zod.coerce.string().regex(updateCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp),
+  "sourceReferenceId": zod.coerce.string().min(1)
+})
+
+
+
+
+
+
+
+
+export const UpdateCommercialRiskProfilePolicySourceReferenceBody = zod.object({
+  "sourceFileId": zod.string().min(1),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected'])
+})
+
+
+
+
+
+
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
+
+
+
+export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.object({
+  "id": zod.string().describe('Permanent commercial risk profile ID'),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "profileVersion": zod.number(),
+  "schemaVersion": zod.string(),
+  "profileStatus": zod.enum(['Draft', 'Current', 'Stale', 'Archived']),
+  "lastVerifiedDate": zod.coerce.date().nullable(),
+  "dataAsOfDate": zod.coerce.date().nullable(),
+  "internalNotes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "coiRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "company": zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+})),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "policyRecords": zod.array(zod.object({
+  "id": zod.string().regex(updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "carrier": zod.string(),
+  "carrierIdentifier": zod.string().nullable(),
+  "policyNumber": zod.string().nullable(),
+  "effectiveDate": zod.coerce.date().nullable(),
+  "expirationDate": zod.coerce.date().nullable().describe('X-Date'),
+  "policyFormBasis": zod.string().nullable(),
+  "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
+  "deductibleAmounts": zod.array(zod.number().min(updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+}))
+
+
+/**
+ * @summary Remove a Policy Record Source Reference
+ */
+export const deleteCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+export const DeleteCommercialRiskProfilePolicySourceReferenceParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent commercial risk profile ID'),
+  "policyRecordId": zod.coerce.string().regex(deleteCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp),
+  "sourceReferenceId": zod.coerce.string().min(1)
+})
+
+
+
+
+
+
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
+
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
+
+
+
+export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.object({
+  "id": zod.string().describe('Permanent commercial risk profile ID'),
+  "companyId": zod.string(),
+  "companyName": zod.string(),
+  "profileVersion": zod.number(),
+  "schemaVersion": zod.string(),
+  "profileStatus": zod.enum(['Draft', 'Current', 'Stale', 'Archived']),
+  "lastVerifiedDate": zod.coerce.date().nullable(),
+  "dataAsOfDate": zod.coerce.date().nullable(),
+  "internalNotes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "coiRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "company": zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent returned business record ID'),
+  "companyId": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string()
+}),
+  "recordsRequestId": zod.string(),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+}),
+  "deliveryId": zod.string().nullable(),
+  "delivery": zod.union([zod.object({
+  "id": zod.string(),
+  "recordsRequestId": zod.string(),
+  "dateReceived": zod.string(),
+  "deliveryType": zod.enum(['Acknowledgment', 'Records produced', 'Partial production', 'No responsive records', 'Clarification requested', 'Fee notice', 'Extension', 'Denial', 'Portal notice', 'Other']),
+  "deliveryMethod": zod.enum(['Email', 'Portal', 'Mail', 'Other']),
+  "shortSummary": zod.string()
+}),zod.null()]),
+  "sourceFileId": zod.string().nullable(),
+  "sourceFile": zod.union([zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "insuredName": zod.string(),
+  "sourceFileId": zod.string(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable()
+}))
+})),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "insuranceInformation": zod.union([zod.object({
+  "id": zod.string().describe('Permanent group-level insurance information ID'),
+  "profileId": zod.string().describe('Commercial risk profile ID'),
+  "namedInsureds": zod.array(zod.string().min(1)),
+  "incumbentAgency": zod.string().nullable(),
+  "incumbentAgencyAddress": zod.string().nullable(),
+  "agencyPhoneNumbers": zod.array(zod.string().min(1)),
+  "agencyEmailAddresses": zod.array(zod.string().min(1)),
+  "incumbentProducer": zod.string().nullable(),
+  "producerPhoneNumbers": zod.array(zod.string().min(1)),
+  "producerEmailAddresses": zod.array(zod.string().min(1)),
+  "policyRecords": zod.array(zod.object({
+  "id": zod.string().regex(deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "carrier": zod.string(),
+  "carrierIdentifier": zod.string().nullable(),
+  "policyNumber": zod.string().nullable(),
+  "effectiveDate": zod.coerce.date().nullable(),
+  "expirationDate": zod.coerce.date().nullable().describe('X-Date'),
+  "policyFormBasis": zod.string().nullable(),
+  "policyStatus": zod.enum(['Current', 'Expired', 'Future', 'Unknown']),
+  "deductibleAmounts": zod.array(zod.number().min(deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin)),
+  "limitRecords": zod.array(zod.object({
+  "id": zod.string().regex(deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp).describe('Immutable permanent Limit Record ID'),
+  "policyRecordId": zod.string().regex(deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp).describe('Permanent parent Policy Record ID'),
+  "limitType": zod.string().min(1).describe('Operator-entered limit type; casing and punctuation are preserved'),
+  "limitAmount": zod.number().nullable().describe('Monetary limit amount; required when statedLimitValue is null'),
+  "statedLimitValue": zod.string().nullable().describe('Non-monetary stated limit; required when limitAmount is null'),
+  "currency": zod.string().nullable().describe('Required for monetary limits and null for stated limits'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A limit value owned by exactly one Policy Record. The server enforces the valid monetary or stated value combination.')),
+  "coiRecords": zod.array(zod.object({
+  "id": zod.string().describe('Permanent COI record ID'),
+  "returnedBusinessRecordId": zod.string(),
+  "returnedBusinessRecord": zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "publicEntityId": zod.string(),
+  "recordsRequestId": zod.string()
+}),
+  "sourceFileId": zod.string(),
+  "sourceFile": zod.object({
+  "id": zod.string(),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
+  "certificateHolder": zod.string().nullable(),
+  "certificateIssueDate": zod.string().nullable(),
+  "sourceLocation": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -6427,6 +7598,14 @@ export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInf
 
 export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -6652,6 +7831,30 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -6695,6 +7898,14 @@ export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInf
 
 export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -6920,6 +8131,30 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -6953,6 +8188,14 @@ export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInf
 
 export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -7178,6 +8421,30 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -7215,6 +8482,14 @@ export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceI
 
 export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -7440,6 +8715,30 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -7471,6 +8770,14 @@ export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranc
 
 export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -7696,6 +9003,30 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -7730,6 +9061,14 @@ export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsurance
 
 export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -7955,6 +9294,30 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -7983,6 +9346,14 @@ export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuran
 
 export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -8208,6 +9579,30 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -8242,6 +9637,14 @@ export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOn
 
 export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -8467,6 +9870,30 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -8495,6 +9922,14 @@ export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformation
 
 export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
 export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+
+
+
+
 
 
 
@@ -8720,6 +10155,30 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
+  "sourceReferences": zod.array(zod.object({
+  "id": zod.string().min(1).describe('Stable internal Source Reference ID'),
+  "policyRecordId": zod.string().regex(unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp),
+  "relatedInformationGroup": zod.enum(['Insurance Information']),
+  "relatedRecordId": zod.string().regex(unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp),
+  "sourceFileId": zod.string().min(1),
+  "sourceFile": zod.object({
+  "id": zod.string().describe('Permanent source file ID'),
+  "deliveryId": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "sha256": zod.string(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}),
+  "mappedProfileField": zod.enum(['Coverage', 'Carrier', 'Carrier Identifier', 'Policy Number', 'Effective Date', 'X-Date', 'Policy Form / Basis']),
+  "sourceLocations": zod.array(zod.string().min(1)).min(1),
+  "originalValue": zod.string().min(1),
+  "normalizedValue": zod.string().min(1),
+  "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).describe('A manual mapping between one Policy Record value and one connected Source File.')),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),

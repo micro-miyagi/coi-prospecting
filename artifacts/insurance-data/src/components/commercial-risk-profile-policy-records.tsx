@@ -9,6 +9,7 @@ import {
   Plus,
   Save,
   Scale,
+  FileCheck2,
   ShieldCheck,
   Trash2,
   Unlink
@@ -20,7 +21,11 @@ import {
   type CommercialRiskProfilePolicyLimitRecord,
   type CommercialRiskProfilePolicyLimitRecordInput,
   type CommercialRiskProfilePolicyRecord,
-  type CommercialRiskProfilePolicyRecordInput
+  type CommercialRiskProfilePolicyRecordInput,
+  type CommercialRiskProfilePolicySourceReference,
+  type CommercialRiskProfilePolicySourceReferenceInput,
+  PolicySourceReferenceMappedProfileField,
+  PolicySourceReferenceReviewStatus
 } from '@workspace/api-client-react';
 import {
   useCreateCommercialRiskProfilePolicyRecord,
@@ -31,6 +36,9 @@ import {
   useDeleteCommercialRiskProfilePolicyLimitRecord,
   useLinkCommercialRiskProfilePolicyRecordCoiRecord,
   useUnlinkCommercialRiskProfilePolicyRecordCoiRecord,
+  useCreateCommercialRiskProfilePolicySourceReference,
+  useUpdateCommercialRiskProfilePolicySourceReference,
+  useDeleteCommercialRiskProfilePolicySourceReference,
   getGetCommercialRiskProfileQueryKey,
   getListCommercialRiskProfilesQueryKey
 } from '@workspace/api-client-react';
@@ -588,6 +596,698 @@ function LimitRecordsSection({
   );
 }
 
+type PolicyRecordWithSourceReferences = CommercialRiskProfilePolicyRecord & {
+  sourceReferences?: CommercialRiskProfilePolicySourceReference[];
+};
+
+type SourceReferenceFormValues = Omit<
+  CommercialRiskProfilePolicySourceReferenceInput,
+  'sourceLocations'
+> & {
+  sourceLocations: string[];
+};
+
+const sourceReferenceFields = Object.values(PolicySourceReferenceMappedProfileField);
+const sourceReferenceStatuses = Object.values(PolicySourceReferenceReviewStatus);
+
+function sourceReferenceStatusClass(status: PolicySourceReferenceReviewStatus) {
+  if (status === PolicySourceReferenceReviewStatus.Verified) {
+    return 'border-chart-3/30 bg-chart-3/10 text-chart-3';
+  }
+  if (status === PolicySourceReferenceReviewStatus.Unclear) {
+    return 'border-chart-5/30 bg-chart-5/10 text-chart-5';
+  }
+  if (status === PolicySourceReferenceReviewStatus.Rejected) {
+    return 'border-destructive/25 bg-destructive/10 text-destructive';
+  }
+  return 'border-chart-2/30 bg-chart-2/10 text-chart-2';
+}
+
+function SourceReferenceForm({
+  profileId,
+  policyRecordId,
+  sourceFiles,
+  sourceReference,
+  onCancel,
+  onSaved
+}: {
+  profileId: string;
+  policyRecordId: string;
+  sourceFiles: CommercialRiskProfilePolicyRecord['coiRecords'];
+  sourceReference?: CommercialRiskProfilePolicySourceReference;
+  onCancel: () => void;
+  onSaved: (profile: CommercialRiskProfile) => void;
+}) {
+  const queryClient = useQueryClient();
+  const createReference = useCreateCommercialRiskProfilePolicySourceReference();
+  const updateReference = useUpdateCommercialRiskProfilePolicySourceReference();
+  const [validationError, setValidationError] = useState('');
+  const [values, setValues] = useState<SourceReferenceFormValues>({
+    sourceFileId: sourceReference?.sourceFileId ?? '',
+    mappedProfileField:
+      sourceReference?.mappedProfileField ??
+      PolicySourceReferenceMappedProfileField.Coverage,
+    sourceLocations:
+      sourceReference?.sourceLocations.length
+        ? [...sourceReference.sourceLocations]
+        : [''],
+    originalValue: sourceReference?.originalValue ?? '',
+    normalizedValue: sourceReference?.normalizedValue ?? '',
+    reviewStatus:
+      sourceReference?.reviewStatus ?? PolicySourceReferenceReviewStatus.Extracted
+  });
+
+  const isSaving = createReference.isPending || updateReference.isPending;
+  const isError = createReference.isError || updateReference.isError;
+
+  const update = <K extends keyof SourceReferenceFormValues>(
+    key: K,
+    value: SourceReferenceFormValues[K]
+  ) => {
+    setValues(previous => ({ ...previous, [key]: value }));
+  };
+
+  const onSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setValidationError('');
+
+    const sourceFileId = values.sourceFileId.trim();
+    const originalValue = values.originalValue.trim();
+    const normalizedValue = values.normalizedValue.trim();
+    const locations = values.sourceLocations.map(location => location.trim());
+
+    if (!sourceFileId || !sourceFiles.some(coi => coi.sourceFileId === sourceFileId)) {
+      setValidationError('Choose a connected COI source file.');
+      return;
+    }
+    if (!originalValue) {
+      setValidationError('Original Value is required.');
+      return;
+    }
+    if (!normalizedValue) {
+      setValidationError('Normalized Value is required.');
+      return;
+    }
+    if (locations.length === 0 || locations.some(location => !location)) {
+      setValidationError('Enter a source location for every location row.');
+      return;
+    }
+
+    const payload: CommercialRiskProfilePolicySourceReferenceInput = {
+      sourceFileId,
+      mappedProfileField: values.mappedProfileField,
+      sourceLocations: locations,
+      originalValue,
+      normalizedValue,
+      reviewStatus: values.reviewStatus
+    };
+
+    const options = {
+      onSuccess: (updated: CommercialRiskProfile) => {
+        queryClient.setQueryData(getGetCommercialRiskProfileQueryKey(profileId), updated);
+        queryClient.invalidateQueries({
+          queryKey: getListCommercialRiskProfilesQueryKey()
+        });
+        onSaved(updated);
+      }
+    };
+
+    if (sourceReference) {
+      updateReference.mutate(
+        {
+          id: profileId,
+          policyRecordId,
+          sourceReferenceId: sourceReference.id,
+          data: payload
+        },
+        options
+      );
+    } else {
+      createReference.mutate(
+        { id: profileId, policyRecordId, data: payload },
+        options
+      );
+    }
+  };
+
+  const uniqueSourceFiles = Array.from(
+    new Map(sourceFiles.map(coi => [coi.sourceFileId, coi])).values()
+  );
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="space-y-3 rounded-md border border-accent/40 bg-accent/5 p-3"
+      data-testid={
+        sourceReference
+          ? `form-edit-source-reference-${sourceReference.id}`
+          : `form-create-source-reference-${policyRecordId}`
+      }
+      aria-busy={isSaving}
+    >
+      {(validationError || isError) && (
+        <div
+          className="flex items-center gap-1.5 rounded border border-destructive/20 bg-destructive/10 p-2 text-xs text-destructive"
+          data-testid={
+            sourceReference
+              ? `error-save-source-reference-${sourceReference.id}`
+              : `error-save-source-reference-${policyRecordId}`
+          }
+        >
+          <AlertCircle size={13} />
+          {validationError || 'Could not save Source Reference.'}
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1.5 sm:col-span-2">
+          <span className="text-[11px] font-semibold text-foreground">
+            Source File <span className="text-destructive">*</span>
+          </span>
+          <select
+            value={values.sourceFileId}
+            onChange={event => update('sourceFileId', event.target.value)}
+            className="h-8 w-full rounded-md border border-input bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            required
+            data-testid={
+              sourceReference
+                ? `select-source-reference-file-${sourceReference.id}`
+                : `select-source-reference-file-${policyRecordId}`
+            }
+          >
+            <option value="">Choose a connected COI source file...</option>
+            {uniqueSourceFiles.map(coi => (
+              <option
+                key={coi.sourceFileId}
+                value={coi.sourceFileId}
+                data-testid={`option-source-reference-file-${coi.sourceFileId}`}
+              >
+                {coi.sourceFile.originalFilename} — {coi.sourceFileId}
+              </option>
+            ))}
+          </select>
+          <p
+            className="text-[10px] leading-4 text-muted-foreground"
+            data-testid={
+              sourceReference
+                ? `help-source-reference-file-${sourceReference.id}`
+                : `help-source-reference-file-${policyRecordId}`
+            }
+          >
+            Only files from COIs connected to this Policy Record can be mapped.
+          </p>
+        </label>
+
+        <label className="space-y-1.5">
+          <span className="text-[11px] font-semibold text-foreground">
+            Mapped Profile Field <span className="text-destructive">*</span>
+          </span>
+          <select
+            value={values.mappedProfileField}
+            onChange={event =>
+              update(
+                'mappedProfileField',
+                event.target.value as PolicySourceReferenceMappedProfileField
+              )
+            }
+            className="h-8 w-full rounded-md border border-input bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            required
+            data-testid={
+              sourceReference
+                ? `select-source-reference-field-${sourceReference.id}`
+                : `select-source-reference-field-${policyRecordId}`
+            }
+          >
+            {sourceReferenceFields.map(field => (
+              <option
+                key={field}
+                value={field}
+                data-testid={`option-source-reference-field-${field}`}
+              >
+                {field}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="space-y-1.5">
+          <span className="text-[11px] font-semibold text-foreground">
+            Review Status <span className="text-destructive">*</span>
+          </span>
+          <select
+            value={values.reviewStatus}
+            onChange={event =>
+              update(
+                'reviewStatus',
+                event.target.value as PolicySourceReferenceReviewStatus
+              )
+            }
+            className="h-8 w-full rounded-md border border-input bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            required
+            data-testid={
+              sourceReference
+                ? `select-source-reference-status-${sourceReference.id}`
+                : `select-source-reference-status-${policyRecordId}`
+            }
+          >
+            {sourceReferenceStatuses.map(status => (
+              <option
+                key={status}
+                value={status}
+                data-testid={`option-source-reference-status-${status}`}
+              >
+                {status}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="space-y-1.5">
+          <span className="text-[11px] font-semibold text-foreground">
+            Original Value <span className="text-destructive">*</span>
+          </span>
+          <Input
+            value={values.originalValue}
+            onChange={event => update('originalValue', event.target.value)}
+            className="h-8 bg-card text-xs"
+            placeholder="Value exactly as shown"
+            required
+            data-testid={
+              sourceReference
+                ? `input-source-reference-original-${sourceReference.id}`
+                : `input-source-reference-original-${policyRecordId}`
+            }
+          />
+        </label>
+
+        <label className="space-y-1.5">
+          <span className="text-[11px] font-semibold text-foreground">
+            Normalized Value <span className="text-destructive">*</span>
+          </span>
+          <Input
+            value={values.normalizedValue}
+            onChange={event => update('normalizedValue', event.target.value)}
+            className="h-8 bg-card text-xs"
+            placeholder="Value used in the profile"
+            required
+            data-testid={
+              sourceReference
+                ? `input-source-reference-normalized-${sourceReference.id}`
+                : `input-source-reference-normalized-${policyRecordId}`
+            }
+          />
+        </label>
+      </div>
+
+      <div className="space-y-2 border-t border-border/70 pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold text-foreground">
+              Source Locations <span className="text-destructive">*</span>
+            </p>
+            <p className="text-[10px] leading-4 text-muted-foreground">
+              Page, section, table, or other precise location in the file.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-[11px] text-primary"
+            onClick={() => update('sourceLocations', [...values.sourceLocations, ''])}
+            disabled={isSaving}
+            data-testid={
+              sourceReference
+                ? `button-add-source-location-${sourceReference.id}`
+                : `button-add-source-location-${policyRecordId}`
+            }
+          >
+            <Plus size={12} /> Add location
+          </Button>
+        </div>
+        <div
+          className="space-y-2"
+          data-testid={
+            sourceReference
+              ? `list-source-locations-${sourceReference.id}`
+              : `list-source-locations-${policyRecordId}`
+          }
+        >
+          {values.sourceLocations.map((location, index) => (
+            <div
+              key={`${sourceReference?.id ?? policyRecordId}-location-${index}`}
+              className="flex items-center gap-2"
+            >
+              <Input
+                value={location}
+                onChange={event => {
+                  const next = [...values.sourceLocations];
+                  next[index] = event.target.value;
+                  update('sourceLocations', next);
+                }}
+                className="h-8 bg-card text-xs"
+                placeholder="Page 2, declarations, line 14"
+                required
+                data-testid={
+                  sourceReference
+                    ? `input-source-location-${sourceReference.id}-${index}`
+                    : `input-source-location-${policyRecordId}-${index}`
+                }
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                onClick={() => {
+                  const next = values.sourceLocations.filter(
+                    (_, locationIndex) => locationIndex !== index
+                  );
+                  update('sourceLocations', next);
+                }}
+                disabled={isSaving || values.sourceLocations.length === 1}
+                data-testid={
+                  sourceReference
+                    ? `button-remove-source-location-${sourceReference.id}-${index}`
+                    : `button-remove-source-location-${policyRecordId}-${index}`
+                }
+                aria-label="Remove source location"
+              >
+                <Minus size={14} />
+              </Button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-2 border-t border-border/70 pt-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onCancel}
+          disabled={isSaving}
+          className="h-7 text-[11px]"
+          data-testid={
+            sourceReference
+              ? `button-cancel-source-reference-${sourceReference.id}`
+              : `button-cancel-source-reference-${policyRecordId}`
+          }
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={isSaving || uniqueSourceFiles.length === 0}
+          className="h-7 gap-1.5 text-[11px]"
+          data-testid={
+            sourceReference
+              ? `button-save-source-reference-${sourceReference.id}`
+              : `button-save-source-reference-${policyRecordId}`
+          }
+        >
+          <Save size={12} /> {isSaving ? 'Saving...' : 'Save reference'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SourceReferencesSection({
+  profile,
+  policy
+}: {
+  profile: CommercialRiskProfile;
+  policy: CommercialRiskProfilePolicyRecord;
+}) {
+  const queryClient = useQueryClient();
+  const deleteReference = useDeleteCommercialRiskProfilePolicySourceReference();
+  const [isAdding, setIsAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const policyWithReferences = policy as PolicyRecordWithSourceReferences;
+  const references = policyWithReferences.sourceReferences;
+  const isSourceReferencesLoading = references === undefined;
+  const referenceItems = references ?? [];
+  const sourceFiles = policy.coiRecords;
+  const uniqueSourceFileCount = new Set(
+    sourceFiles.map(coi => coi.sourceFileId)
+  ).size;
+
+  const patch = (updated: CommercialRiskProfile) => {
+    queryClient.setQueryData(getGetCommercialRiskProfileQueryKey(profile.id), updated);
+    queryClient.invalidateQueries({
+      queryKey: getListCommercialRiskProfilesQueryKey()
+    });
+  };
+
+  const handleDelete = (sourceReference: CommercialRiskProfilePolicySourceReference) => {
+    if (
+      !window.confirm(
+        `Remove Source Reference ${sourceReference.id}? The Policy Record and source file will remain unchanged.`
+      )
+    ) {
+      return;
+    }
+    deleteReference.mutate(
+      {
+        id: profile.id,
+        policyRecordId: policy.id,
+        sourceReferenceId: sourceReference.id
+      },
+      { onSuccess: patch }
+    );
+  };
+
+  return (
+    <div
+      className="mt-5 border-t border-border/70 pt-4"
+      data-testid={`section-source-references-${policy.id}`}
+    >
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            <FileCheck2 size={13} /> Manual Source References
+          </p>
+          <p
+            className="mt-1 text-[11px] leading-4 text-muted-foreground"
+            data-testid={`text-source-reference-summary-${policy.id}`}
+          >
+            Map policy values to precise evidence in connected COI files.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="h-7 shrink-0 gap-1 px-2.5 text-[11px]"
+          onClick={() => setIsAdding(true)}
+          disabled={isAdding || uniqueSourceFileCount === 0 || deleteReference.isPending}
+          data-testid={`button-add-source-reference-${policy.id}`}
+        >
+          <Plus size={12} /> Add reference
+        </Button>
+      </div>
+
+      {deleteReference.isPending && (
+        <p
+          className="mb-3 text-[11px] text-muted-foreground"
+          data-testid={`status-delete-source-reference-${policy.id}`}
+        >
+          Removing Source Reference...
+        </p>
+      )}
+      {deleteReference.isError && (
+        <p
+          className="mb-3 flex items-center gap-1.5 text-xs text-destructive"
+          data-testid={`error-delete-source-reference-${policy.id}`}
+        >
+          <AlertCircle size={13} /> The Source Reference could not be removed.
+        </p>
+      )}
+      {uniqueSourceFileCount === 0 && (
+        <div
+          className="mb-3 rounded border border-dashed border-border bg-card/40 px-3 py-2.5"
+          data-testid={`empty-source-reference-files-${policy.id}`}
+        >
+          <p className="text-[11px] font-medium text-foreground">
+            No eligible source files
+          </p>
+          <p
+            className="mt-0.5 text-[10px] leading-4 text-muted-foreground"
+            data-testid={`text-source-reference-files-help-${policy.id}`}
+          >
+            Connect a COI to this Policy Record before adding a manual reference.
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {isSourceReferencesLoading && (
+          <div
+            className="space-y-2 rounded border border-border/50 bg-card px-3 py-2.5"
+            data-testid={`loading-source-references-${policy.id}`}
+            aria-label="Loading Source References"
+          >
+            <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+            <div className="h-2.5 w-2/3 animate-pulse rounded bg-muted" />
+            <div className="h-2.5 w-1/2 animate-pulse rounded bg-muted" />
+          </div>
+        )}
+
+        {!isSourceReferencesLoading && referenceItems.map(sourceReference =>
+          editingId === sourceReference.id ? (
+            <SourceReferenceForm
+              key={sourceReference.id}
+              profileId={profile.id}
+              policyRecordId={policy.id}
+              sourceFiles={sourceFiles}
+              sourceReference={sourceReference}
+              onCancel={() => setEditingId(null)}
+              onSaved={() => setEditingId(null)}
+            />
+          ) : (
+            <div
+              key={sourceReference.id}
+              className="rounded border border-border/60 bg-card px-3 py-2.5"
+              data-testid={`card-source-reference-${sourceReference.id}`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p
+                      className="text-xs font-semibold text-foreground"
+                      data-testid={`text-source-reference-field-${sourceReference.id}`}
+                    >
+                      {sourceReference.mappedProfileField}
+                    </p>
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${sourceReferenceStatusClass(sourceReference.reviewStatus)}`}
+                      data-testid={`status-source-reference-${sourceReference.id}`}
+                    >
+                      {sourceReference.reviewStatus}
+                    </span>
+                  </div>
+                  <p
+                    className="mt-1 truncate text-[11px] font-medium text-primary"
+                    data-testid={`text-source-reference-file-${sourceReference.id}`}
+                  >
+                    {sourceReference.sourceFile.originalFilename}
+                  </p>
+                  <p
+                    className="font-mono text-[9px] text-muted-foreground"
+                    data-testid={`text-source-reference-file-id-${sourceReference.id}`}
+                  >
+                    {sourceReference.sourceFileId}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-muted-foreground hover:text-primary"
+                    onClick={() => setEditingId(sourceReference.id)}
+                    disabled={deleteReference.isPending}
+                    data-testid={`button-edit-source-reference-${sourceReference.id}`}
+                    aria-label="Edit Source Reference"
+                  >
+                    <PencilLine size={12} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                    onClick={() => handleDelete(sourceReference)}
+                    disabled={deleteReference.isPending}
+                    data-testid={`button-delete-source-reference-${sourceReference.id}`}
+                    aria-label="Delete Source Reference"
+                  >
+                    <Trash2 size={12} />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="mt-2 grid gap-x-4 gap-y-2 border-t border-border/50 pt-2 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                    Original
+                  </span>
+                  <p
+                    className="mt-0.5 break-words text-[11px] text-foreground"
+                    data-testid={`text-source-reference-original-${sourceReference.id}`}
+                  >
+                    {sourceReference.originalValue}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                    Normalized
+                  </span>
+                  <p
+                    className="mt-0.5 break-words text-[11px] text-foreground"
+                    data-testid={`text-source-reference-normalized-${sourceReference.id}`}
+                  >
+                    {sourceReference.normalizedValue}
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                    Locations
+                  </span>
+                  <ul
+                    className="mt-0.5 flex flex-wrap gap-1.5"
+                    data-testid={`list-source-reference-locations-${sourceReference.id}`}
+                  >
+                    {sourceReference.sourceLocations.map((location, index) => (
+                      <li
+                        key={`${sourceReference.id}-location-${index}`}
+                        className="rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground"
+                        data-testid={`text-source-reference-location-${sourceReference.id}-${index}`}
+                      >
+                        {location}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <p
+                className="mt-2 font-mono text-[9px] text-muted-foreground"
+                data-testid={`text-source-reference-id-${sourceReference.id}`}
+              >
+                {sourceReference.id} · {sourceReference.relatedInformationGroup}
+              </p>
+            </div>
+          )
+        )}
+
+        {!isSourceReferencesLoading &&
+          referenceItems.length === 0 &&
+          !isAdding &&
+          uniqueSourceFileCount > 0 && (
+          <p
+            className="text-[11px] italic text-muted-foreground"
+            data-testid={`empty-source-references-${policy.id}`}
+          >
+            No manual references mapped for this Policy Record.
+          </p>
+        )}
+
+        {isAdding && (
+          <SourceReferenceForm
+            profileId={profile.id}
+            policyRecordId={policy.id}
+            sourceFiles={sourceFiles}
+            onCancel={() => setIsAdding(false)}
+            onSaved={() => setIsAdding(false)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PolicyCard({ profile, policy }: { profile: CommercialRiskProfile, policy: CommercialRiskProfilePolicyRecord }) {
   const [editing, setEditing] = useState(false);
   const queryClient = useQueryClient();
@@ -729,6 +1429,8 @@ function PolicyCard({ profile, policy }: { profile: CommercialRiskProfile, polic
             </div>
          )}
       </div>
+
+      <SourceReferencesSection profile={profile} policy={policy} />
     </div>
   );
 }

@@ -15,10 +15,15 @@ import {
   CreateCommercialRiskProfilePolicyLimitRecordBody,
   CreateCommercialRiskProfilePolicyLimitRecordParams,
   CreateCommercialRiskProfilePolicyLimitRecordResponse,
+  CreateCommercialRiskProfilePolicySourceReferenceBody,
+  CreateCommercialRiskProfilePolicySourceReferenceParams,
+  CreateCommercialRiskProfilePolicySourceReferenceResponse,
   DeleteCommercialRiskProfilePolicyRecordParams,
   DeleteCommercialRiskProfilePolicyRecordResponse,
   DeleteCommercialRiskProfilePolicyLimitRecordParams,
   DeleteCommercialRiskProfilePolicyLimitRecordResponse,
+  DeleteCommercialRiskProfilePolicySourceReferenceParams,
+  DeleteCommercialRiskProfilePolicySourceReferenceResponse,
   LinkCommercialRiskProfilePolicyRecordCoiRecordBody,
   LinkCommercialRiskProfilePolicyRecordCoiRecordParams,
   LinkCommercialRiskProfilePolicyRecordCoiRecordResponse,
@@ -40,9 +45,14 @@ import {
   UpdateCommercialRiskProfilePolicyLimitRecordBody,
   UpdateCommercialRiskProfilePolicyLimitRecordParams,
   UpdateCommercialRiskProfilePolicyLimitRecordResponse,
+  UpdateCommercialRiskProfilePolicySourceReferenceBody,
+  UpdateCommercialRiskProfilePolicySourceReferenceParams,
+  UpdateCommercialRiskProfilePolicySourceReferenceResponse,
   UpdateCommercialRiskProfileBody,
   UpdateCommercialRiskProfileParams,
   UpdateCommercialRiskProfileResponse,
+  ListCommercialRiskProfilePolicySourceReferencesParams,
+  ListCommercialRiskProfilePolicySourceReferencesResponse,
 } from "@workspace/api-zod";
 import {
   coiRecordsTable,
@@ -58,6 +68,8 @@ import {
   commercialRiskProfilePolicyLimitIdCountersTable,
   commercialRiskProfilePolicyLimitRecordsTable,
   commercialRiskProfilePolicyRecordsTable,
+  commercialRiskProfilePolicySourceReferenceLocationsTable,
+  commercialRiskProfilePolicySourceReferencesTable,
   commercialRiskProfileReturnedBusinessRecordsTable,
   commercialRiskProfilesTable,
   companyAlternateNamesTable,
@@ -270,6 +282,34 @@ const coiRecordSelection = {
   updatedAt: coiRecordsTable.updatedAt,
 };
 
+const policySourceReferenceSelection = {
+  id: commercialRiskProfilePolicySourceReferencesTable.id,
+  policyRecordId: commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
+  relatedInformationGroup:
+    commercialRiskProfilePolicySourceReferencesTable.relatedInformationGroup,
+  relatedRecordId:
+    commercialRiskProfilePolicySourceReferencesTable.relatedRecordId,
+  sourceFileId: commercialRiskProfilePolicySourceReferencesTable.sourceFileId,
+  sourceFile: {
+    id: deliverySourceFilesTable.id,
+    deliveryId: deliverySourceFilesTable.deliveryId,
+    originalFilename: deliverySourceFilesTable.originalFilename,
+    contentType: deliverySourceFilesTable.contentType,
+    sizeBytes: deliverySourceFilesTable.sizeBytes,
+    sha256: deliverySourceFilesTable.sha256,
+    notes: deliverySourceFilesTable.notes,
+    createdAt: deliverySourceFilesTable.createdAt,
+  },
+  mappedProfileField:
+    commercialRiskProfilePolicySourceReferencesTable.mappedProfileField,
+  originalValue: commercialRiskProfilePolicySourceReferencesTable.originalValue,
+  normalizedValue:
+    commercialRiskProfilePolicySourceReferencesTable.normalizedValue,
+  reviewStatus: commercialRiskProfilePolicySourceReferencesTable.reviewStatus,
+  createdAt: commercialRiskProfilePolicySourceReferencesTable.createdAt,
+  updatedAt: commercialRiskProfilePolicySourceReferencesTable.updatedAt,
+};
+
 function permanentId(): string {
   return `CRP-${randomUUID().toUpperCase()}`;
 }
@@ -334,6 +374,162 @@ function normalizeList(values: string[]): string[] {
   return values
     .map((value) => value.trim())
     .filter((value) => value.length > 0);
+}
+
+function normalizePolicySourceReferenceInput(input: {
+  sourceFileId: string;
+  mappedProfileField: string;
+  sourceLocations: string[];
+  originalValue: string;
+  normalizedValue: string;
+  reviewStatus: string;
+}) {
+  const sourceFileId = input.sourceFileId.trim();
+  const sourceLocations = input.sourceLocations.map((value) => value.trim());
+  const originalValue = input.originalValue.trim();
+  const normalizedValue = input.normalizedValue.trim();
+
+  if (!sourceFileId) return { error: "Source File is required." } as const;
+  if (sourceLocations.some((value) => !value)) {
+    return { error: "Source Locations cannot be blank." } as const;
+  }
+  if (!originalValue) return { error: "Original Value is required." } as const;
+  if (!normalizedValue) {
+    return { error: "Normalized Value is required." } as const;
+  }
+
+  return {
+    sourceFileId,
+    mappedProfileField: input.mappedProfileField,
+    sourceLocations,
+    originalValue,
+    normalizedValue,
+    reviewStatus: input.reviewStatus,
+  } as const;
+}
+
+async function listPolicySourceReferences(policyIds: string[]) {
+  if (policyIds.length === 0) return [];
+
+  const references = await db
+    .select(policySourceReferenceSelection)
+    .from(commercialRiskProfilePolicySourceReferencesTable)
+    .innerJoin(
+      deliverySourceFilesTable,
+      eq(
+        commercialRiskProfilePolicySourceReferencesTable.sourceFileId,
+        deliverySourceFilesTable.id,
+      ),
+    )
+    .where(
+      inArray(
+        commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
+        policyIds,
+      ),
+    )
+    .orderBy(asc(commercialRiskProfilePolicySourceReferencesTable.createdAt));
+  if (references.length === 0) return [];
+
+  const locations = await db
+    .select()
+    .from(commercialRiskProfilePolicySourceReferenceLocationsTable)
+    .where(
+      inArray(
+        commercialRiskProfilePolicySourceReferenceLocationsTable.sourceReferenceId,
+        references.map((reference) => reference.id),
+      ),
+    )
+    .orderBy(
+      asc(commercialRiskProfilePolicySourceReferenceLocationsTable.createdAt),
+    );
+
+  const locationsByReference = new Map<string, string[]>();
+  for (const location of locations) {
+    const values = locationsByReference.get(location.sourceReferenceId) ?? [];
+    values.push(location.value);
+    locationsByReference.set(location.sourceReferenceId, values);
+  }
+
+  return references.map((reference) => ({
+    ...reference,
+    sourceLocations: locationsByReference.get(reference.id) ?? [],
+  }));
+}
+
+async function findPolicySourceReferenceForProfile(
+  profileId: string,
+  policyRecordIdValue: string,
+  sourceReferenceId: string,
+) {
+  const [reference] = await db
+    .select({
+      id: commercialRiskProfilePolicySourceReferencesTable.id,
+      policyRecordId:
+        commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
+      sourceFileId: commercialRiskProfilePolicySourceReferencesTable.sourceFileId,
+    })
+    .from(commercialRiskProfilePolicySourceReferencesTable)
+    .innerJoin(
+      commercialRiskProfilePolicyRecordsTable,
+      eq(
+        commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
+        commercialRiskProfilePolicyRecordsTable.id,
+      ),
+    )
+    .innerJoin(
+      commercialRiskProfileInsuranceInformationTable,
+      eq(
+        commercialRiskProfilePolicyRecordsTable.insuranceInformationId,
+        commercialRiskProfileInsuranceInformationTable.id,
+      ),
+    )
+    .where(
+      and(
+        eq(
+          commercialRiskProfileInsuranceInformationTable.profileId,
+          profileId,
+        ),
+        eq(
+          commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
+          policyRecordIdValue,
+        ),
+        eq(
+          commercialRiskProfilePolicySourceReferencesTable.id,
+          sourceReferenceId,
+        ),
+      ),
+    );
+  return reference;
+}
+
+async function sourceFileIsConnectedToPolicyRecord(
+  policyRecordId: string,
+  sourceFileId: string,
+) {
+  const [sourceFile] = await db
+    .select({ id: deliverySourceFilesTable.id })
+    .from(commercialRiskProfilePolicyCoiRecordsTable)
+    .innerJoin(
+      coiRecordsTable,
+      eq(
+        commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
+        coiRecordsTable.id,
+      ),
+    )
+    .innerJoin(
+      deliverySourceFilesTable,
+      eq(coiRecordsTable.sourceFileId, deliverySourceFilesTable.id),
+    )
+    .where(
+      and(
+        eq(
+          commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+          policyRecordId,
+        ),
+        eq(deliverySourceFilesTable.id, sourceFileId),
+      ),
+    );
+  return Boolean(sourceFile);
 }
 
 function derivePolicyStatus(
@@ -465,7 +661,8 @@ async function findInsuranceInformation(
   ]);
 
   const policyIds = policyRecords.map((record) => record.id);
-  const [deductibles, policyCoiRecords, limitRecords] = await Promise.all([
+  const [deductibles, policyCoiRecords, limitRecords, policySourceReferences] =
+    await Promise.all([
     policyIds.length === 0
       ? []
       : db
@@ -512,19 +709,22 @@ async function findInsuranceInformation(
             ),
           )
           .orderBy(asc(commercialRiskProfilePolicyCoiRecordsTable.createdAt)),
-    policyIds.length === 0
-      ? []
-      : db
-          .select()
-          .from(commercialRiskProfilePolicyLimitRecordsTable)
-          .where(
-            inArray(
-              commercialRiskProfilePolicyLimitRecordsTable.policyRecordId,
-              policyIds,
+      policyIds.length === 0
+        ? []
+        : db
+            .select()
+            .from(commercialRiskProfilePolicyLimitRecordsTable)
+            .where(
+              inArray(
+                commercialRiskProfilePolicyLimitRecordsTable.policyRecordId,
+                policyIds,
+              ),
+            )
+            .orderBy(
+              asc(commercialRiskProfilePolicyLimitRecordsTable.createdAt),
             ),
-          )
-          .orderBy(asc(commercialRiskProfilePolicyLimitRecordsTable.createdAt)),
-  ]);
+      listPolicySourceReferences(policyIds),
+    ]);
   const deductiblesByPolicy = new Map<string, number[]>();
   for (const deductible of deductibles) {
     const values = deductiblesByPolicy.get(deductible.policyRecordId) ?? [];
@@ -543,6 +743,15 @@ async function findInsuranceInformation(
     values.push(limitRecord);
     limitsByPolicy.set(limitRecord.policyRecordId, values);
   }
+  const sourceReferencesByPolicy = new Map<
+    string,
+    (typeof policySourceReferences)[number][]
+  >();
+  for (const reference of policySourceReferences) {
+    const values = sourceReferencesByPolicy.get(reference.policyRecordId) ?? [];
+    values.push(reference);
+    sourceReferencesByPolicy.set(reference.policyRecordId, values);
+  }
   const policyRecordValues = policyRecords.map((record) => ({
     id: record.id,
     coverage: record.coverage,
@@ -559,6 +768,7 @@ async function findInsuranceInformation(
     ),
     deductibleAmounts: deductiblesByPolicy.get(record.id) ?? [],
     limitRecords: limitsByPolicy.get(record.id) ?? [],
+    sourceReferences: sourceReferencesByPolicy.get(record.id) ?? [],
     coiRecords: (coiByPolicy.get(record.id) ?? []).map(
       ({ policyRecordId: _policyRecordId, ...coiRecord }) => coiRecord,
     ),
@@ -1444,6 +1654,262 @@ router.delete(
     const updated = await findProfileOrRespond(params.data.id, res);
     if (!updated) return;
     res.json(DeleteCommercialRiskProfilePolicyRecordResponse.parse(updated));
+  },
+);
+
+router.get(
+  "/commercial-risk-profiles/:id/policy-records/:policyRecordId/source-references",
+  async (req, res): Promise<void> => {
+    const params =
+      ListCommercialRiskProfilePolicySourceReferencesParams.safeParse(
+        req.params,
+      );
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const policyRecord = await findPolicyRecordForProfile(
+      params.data.id,
+      params.data.policyRecordId,
+    );
+    if (!policyRecord) {
+      res
+        .status(404)
+        .json({ error: "Policy Record not found for this profile" });
+      return;
+    }
+
+    const references = await listPolicySourceReferences([policyRecord.id]);
+    res.json(ListCommercialRiskProfilePolicySourceReferencesResponse.parse(references));
+  },
+);
+
+router.post(
+  "/commercial-risk-profiles/:id/policy-records/:policyRecordId/source-references",
+  async (req, res): Promise<void> => {
+    const params =
+      CreateCommercialRiskProfilePolicySourceReferenceParams.safeParse(
+        req.params,
+      );
+    const parsed = CreateCommercialRiskProfilePolicySourceReferenceBody.safeParse(
+      req.body,
+    );
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const policyRecord = await findPolicyRecordForProfile(
+      params.data.id,
+      params.data.policyRecordId,
+    );
+    if (!policyRecord) {
+      res
+        .status(404)
+        .json({ error: "Policy Record not found for this profile" });
+      return;
+    }
+
+    const normalized = normalizePolicySourceReferenceInput(parsed.data);
+    if ("error" in normalized) {
+      res.status(400).json({ error: normalized.error });
+      return;
+    }
+
+    const [sourceFile] = await db
+      .select({ id: deliverySourceFilesTable.id })
+      .from(deliverySourceFilesTable)
+      .where(eq(deliverySourceFilesTable.id, normalized.sourceFileId));
+    if (!sourceFile) {
+      res.status(404).json({ error: "Source file not found" });
+      return;
+    }
+    if (
+      !(await sourceFileIsConnectedToPolicyRecord(
+        policyRecord.id,
+        normalized.sourceFileId,
+      ))
+    ) {
+      res.status(400).json({
+        error: "Source file must belong to a COI connected to this Policy Record",
+      });
+      return;
+    }
+
+    const createdId = `SR-${randomUUID().toUpperCase()}`;
+    await db.transaction(async (tx) => {
+      await tx.insert(commercialRiskProfilePolicySourceReferencesTable).values({
+        id: createdId,
+        policyRecordId: policyRecord.id,
+        sourceFileId: normalized.sourceFileId,
+        relatedInformationGroup: "Insurance Information",
+        relatedRecordId: policyRecord.id,
+        mappedProfileField: normalized.mappedProfileField,
+        originalValue: normalized.originalValue,
+        normalizedValue: normalized.normalizedValue,
+        reviewStatus: normalized.reviewStatus,
+      });
+      await tx
+        .insert(commercialRiskProfilePolicySourceReferenceLocationsTable)
+        .values(
+          normalized.sourceLocations.map((value) => ({
+            id: `SRL-${randomUUID().toUpperCase()}`,
+            sourceReferenceId: createdId,
+            value,
+          })),
+        );
+    });
+
+    const updated = await findProfileOrRespond(params.data.id, res);
+    if (!updated) return;
+    res
+      .status(201)
+      .json(
+        CreateCommercialRiskProfilePolicySourceReferenceResponse.parse(updated),
+      );
+  },
+);
+
+router.patch(
+  "/commercial-risk-profiles/:id/policy-records/:policyRecordId/source-references/:sourceReferenceId",
+  async (req, res): Promise<void> => {
+    const params =
+      UpdateCommercialRiskProfilePolicySourceReferenceParams.safeParse(
+        req.params,
+      );
+    const parsed = UpdateCommercialRiskProfilePolicySourceReferenceBody.safeParse(
+      req.body,
+    );
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const reference = await findPolicySourceReferenceForProfile(
+      params.data.id,
+      params.data.policyRecordId,
+      params.data.sourceReferenceId,
+    );
+    if (!reference) {
+      res.status(404).json({
+        error: "Source Reference not found for this Policy Record",
+      });
+      return;
+    }
+
+    const normalized = normalizePolicySourceReferenceInput(parsed.data);
+    if ("error" in normalized) {
+      res.status(400).json({ error: normalized.error });
+      return;
+    }
+
+    const [sourceFile] = await db
+      .select({ id: deliverySourceFilesTable.id })
+      .from(deliverySourceFilesTable)
+      .where(eq(deliverySourceFilesTable.id, normalized.sourceFileId));
+    if (!sourceFile) {
+      res.status(404).json({ error: "Source file not found" });
+      return;
+    }
+    if (
+      !(await sourceFileIsConnectedToPolicyRecord(
+        reference.policyRecordId,
+        normalized.sourceFileId,
+      ))
+    ) {
+      res.status(400).json({
+        error: "Source file must belong to a COI connected to this Policy Record",
+      });
+      return;
+    }
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(commercialRiskProfilePolicySourceReferencesTable)
+        .set({
+          sourceFileId: normalized.sourceFileId,
+          mappedProfileField: normalized.mappedProfileField,
+          originalValue: normalized.originalValue,
+          normalizedValue: normalized.normalizedValue,
+          reviewStatus: normalized.reviewStatus,
+        })
+        .where(
+          eq(
+            commercialRiskProfilePolicySourceReferencesTable.id,
+            reference.id,
+          ),
+        );
+      await tx
+        .delete(commercialRiskProfilePolicySourceReferenceLocationsTable)
+        .where(
+          eq(
+            commercialRiskProfilePolicySourceReferenceLocationsTable.sourceReferenceId,
+            reference.id,
+          ),
+        );
+      await tx
+        .insert(commercialRiskProfilePolicySourceReferenceLocationsTable)
+        .values(
+          normalized.sourceLocations.map((value) => ({
+            id: `SRL-${randomUUID().toUpperCase()}`,
+            sourceReferenceId: reference.id,
+            value,
+          })),
+        );
+    });
+
+    const updated = await findProfileOrRespond(params.data.id, res);
+    if (!updated) return;
+    res
+      .json(
+        UpdateCommercialRiskProfilePolicySourceReferenceResponse.parse(updated),
+      );
+  },
+);
+
+router.delete(
+  "/commercial-risk-profiles/:id/policy-records/:policyRecordId/source-references/:sourceReferenceId",
+  async (req, res): Promise<void> => {
+    const params =
+      DeleteCommercialRiskProfilePolicySourceReferenceParams.safeParse(
+        req.params,
+      );
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const reference = await findPolicySourceReferenceForProfile(
+      params.data.id,
+      params.data.policyRecordId,
+      params.data.sourceReferenceId,
+    );
+    if (!reference) {
+      res.status(404).json({
+        error: "Source Reference not found for this Policy Record",
+      });
+      return;
+    }
+
+    await db
+      .delete(commercialRiskProfilePolicySourceReferencesTable)
+      .where(eq(commercialRiskProfilePolicySourceReferencesTable.id, reference.id));
+
+    const updated = await findProfileOrRespond(params.data.id, res);
+    if (!updated) return;
+    res
+      .json(
+        DeleteCommercialRiskProfilePolicySourceReferenceResponse.parse(updated),
+      );
   },
 );
 
