@@ -1,0 +1,84 @@
+Build only manual Source References for Policy Records.
+
+A Source Reference connects one Policy Record value to one existing Source File showing where that value came from.
+
+Use the existing Source Files. Do not create another Source Record or duplicate file information.
+
+Each Source Reference must contain:
+
+* Stable internal Source Reference ID
+* Source File
+* Related Information Group
+* Related Record ID
+* Mapped Profile Field
+* One or more Source Locations
+* Original Value
+* Normalized Value
+* Review Status
+
+Set Related Information Group to `Insurance Information`.
+
+Set Related Record ID to the Policy Record ID.
+
+For this task, Mapped Profile Field may only be:
+
+* Coverage
+* Carrier
+* Carrier Identifier
+* Policy Number
+* Effective Date
+* X-Date
+* Policy Form / Basis
+
+Review Status may only be:
+
+* Extracted
+* Verified
+* Unclear
+* Rejected
+
+Rules:
+
+* One Policy Record may have multiple Source References.
+* One Policy Record value may have multiple Source References.
+* Each Source Reference must remain connected to its Policy Record and Source File.
+* The Source File must come from a COI Record already connected to that Policy Record.
+* Store Original Value exactly as entered.
+* Store Normalized Value separately.
+* Store each Source Location as a separate repeatable text value.
+* Trim extra spaces and reject blank required values.
+* Do not automatically extract, match, verify, or normalize anything.
+* Do not add Extraction Method because no approved controlled values exist yet.
+* Keep all Source Reference information internal. Do not add it to buyer-facing output.
+
+Add a simple Source References section inside each Policy Record. Operators must be able to add, edit, and delete references manually. Do not create a separate page or navigation item.
+
+Include Source References inside Policy Records returned by the internal Commercial Risk Profile API.
+
+Protect relationships:
+
+* A Source Reference must belong to the Policy Record in the URL.
+* A Source File from another Policy Record, Company, or profile must be rejected.
+* Prevent deletion of a Source File while a Source Reference uses it.
+
+Do not add Source References to Limit Records, deductible amounts, group-level Insurance Information, Company Information, Profile Information, or Source Information fields yet.
+
+Do not add Source Record changes, readiness validation, authentication, buyer views, OCR, automation, or unrelated features.
+
+Test:
+
+* Creating, editing, and deleting Source References
+* Multiple Source References on one Policy Record
+* Multiple Source Locations on one Source Reference
+* All four Review Status values
+* Rejection of unsupported statuses and mapped fields
+* Cross-Policy, cross-Company, and cross-profile ownership protection
+* Source File deletion protection
+* Nested Source References in the internal profile response
+* Persistence after restart using the same Policy Record ID, Source Reference ID, Source File ID, values, status, and locations
+
+Do not access the production database. Do not add sample data. Remove all temporary test data.
+
+Run the tests, typecheck, and production build.
+
+Remove any task-prompt text file from `attached_assets`. Create one focused commit, push it to `github/main`, confirm the working tree is clean and synchronized, and stop without publishing.
