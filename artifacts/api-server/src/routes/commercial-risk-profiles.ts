@@ -87,6 +87,10 @@ import {
   recordsRequestsTable,
   returnedBusinessRecordsTable,
 } from "@workspace/db";
+import {
+  findInvalidatedSourceReferencesAfterPolicyCoiRemoval,
+  sourceReferenceConflictMessage,
+} from "./policy-source-reference-guards";
 
 const router: IRouter = Router();
 
@@ -284,7 +288,8 @@ const coiRecordSelection = {
 
 const policySourceReferenceSelection = {
   id: commercialRiskProfilePolicySourceReferencesTable.id,
-  policyRecordId: commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
+  policyRecordId:
+    commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
   relatedInformationGroup:
     commercialRiskProfilePolicySourceReferencesTable.relatedInformationGroup,
   relatedRecordId:
@@ -466,7 +471,8 @@ async function findPolicySourceReferenceForProfile(
       id: commercialRiskProfilePolicySourceReferencesTable.id,
       policyRecordId:
         commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
-      sourceFileId: commercialRiskProfilePolicySourceReferencesTable.sourceFileId,
+      sourceFileId:
+        commercialRiskProfilePolicySourceReferencesTable.sourceFileId,
     })
     .from(commercialRiskProfilePolicySourceReferencesTable)
     .innerJoin(
@@ -485,10 +491,7 @@ async function findPolicySourceReferenceForProfile(
     )
     .where(
       and(
-        eq(
-          commercialRiskProfileInsuranceInformationTable.profileId,
-          profileId,
-        ),
+        eq(commercialRiskProfileInsuranceInformationTable.profileId, profileId),
         eq(
           commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
           policyRecordIdValue,
@@ -663,52 +666,54 @@ async function findInsuranceInformation(
   const policyIds = policyRecords.map((record) => record.id);
   const [deductibles, policyCoiRecords, limitRecords, policySourceReferences] =
     await Promise.all([
-    policyIds.length === 0
-      ? []
-      : db
-          .select()
-          .from(commercialRiskProfilePolicyDeductiblesTable)
-          .where(
-            inArray(
-              commercialRiskProfilePolicyDeductiblesTable.policyRecordId,
-              policyIds,
+      policyIds.length === 0
+        ? []
+        : db
+            .select()
+            .from(commercialRiskProfilePolicyDeductiblesTable)
+            .where(
+              inArray(
+                commercialRiskProfilePolicyDeductiblesTable.policyRecordId,
+                policyIds,
+              ),
+            )
+            .orderBy(
+              asc(commercialRiskProfilePolicyDeductiblesTable.createdAt),
             ),
-          )
-          .orderBy(asc(commercialRiskProfilePolicyDeductiblesTable.createdAt)),
-    policyIds.length === 0
-      ? []
-      : db
-          .select({
-            policyRecordId:
-              commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
-            ...coiRecordSelection,
-          })
-          .from(commercialRiskProfilePolicyCoiRecordsTable)
-          .innerJoin(
-            coiRecordsTable,
-            eq(
-              commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
-              coiRecordsTable.id,
-            ),
-          )
-          .innerJoin(
-            returnedBusinessRecordsTable,
-            eq(
-              coiRecordsTable.returnedBusinessRecordId,
-              returnedBusinessRecordsTable.id,
-            ),
-          )
-          .innerJoin(
-            deliverySourceFilesTable,
-            eq(coiRecordsTable.sourceFileId, deliverySourceFilesTable.id),
-          )
-          .where(
-            inArray(
-              commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
-              policyIds,
-            ),
-          )
-          .orderBy(asc(commercialRiskProfilePolicyCoiRecordsTable.createdAt)),
+      policyIds.length === 0
+        ? []
+        : db
+            .select({
+              policyRecordId:
+                commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+              ...coiRecordSelection,
+            })
+            .from(commercialRiskProfilePolicyCoiRecordsTable)
+            .innerJoin(
+              coiRecordsTable,
+              eq(
+                commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
+                coiRecordsTable.id,
+              ),
+            )
+            .innerJoin(
+              returnedBusinessRecordsTable,
+              eq(
+                coiRecordsTable.returnedBusinessRecordId,
+                returnedBusinessRecordsTable.id,
+              ),
+            )
+            .innerJoin(
+              deliverySourceFilesTable,
+              eq(coiRecordsTable.sourceFileId, deliverySourceFilesTable.id),
+            )
+            .where(
+              inArray(
+                commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+                policyIds,
+              ),
+            )
+            .orderBy(asc(commercialRiskProfilePolicyCoiRecordsTable.createdAt)),
       policyIds.length === 0
         ? []
         : db
@@ -1681,7 +1686,9 @@ router.get(
     }
 
     const references = await listPolicySourceReferences([policyRecord.id]);
-    res.json(ListCommercialRiskProfilePolicySourceReferencesResponse.parse(references));
+    res.json(
+      ListCommercialRiskProfilePolicySourceReferencesResponse.parse(references),
+    );
   },
 );
 
@@ -1692,9 +1699,8 @@ router.post(
       CreateCommercialRiskProfilePolicySourceReferenceParams.safeParse(
         req.params,
       );
-    const parsed = CreateCommercialRiskProfilePolicySourceReferenceBody.safeParse(
-      req.body,
-    );
+    const parsed =
+      CreateCommercialRiskProfilePolicySourceReferenceBody.safeParse(req.body);
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1736,7 +1742,8 @@ router.post(
       ))
     ) {
       res.status(400).json({
-        error: "Source file must belong to a COI connected to this Policy Record",
+        error:
+          "Source file must belong to a COI connected to this Policy Record",
       });
       return;
     }
@@ -1782,9 +1789,8 @@ router.patch(
       UpdateCommercialRiskProfilePolicySourceReferenceParams.safeParse(
         req.params,
       );
-    const parsed = UpdateCommercialRiskProfilePolicySourceReferenceBody.safeParse(
-      req.body,
-    );
+    const parsed =
+      UpdateCommercialRiskProfilePolicySourceReferenceBody.safeParse(req.body);
     if (!params.success) {
       res.status(400).json({ error: params.error.message });
       return;
@@ -1827,7 +1833,8 @@ router.patch(
       ))
     ) {
       res.status(400).json({
-        error: "Source file must belong to a COI connected to this Policy Record",
+        error:
+          "Source file must belong to a COI connected to this Policy Record",
       });
       return;
     }
@@ -1843,10 +1850,7 @@ router.patch(
           reviewStatus: normalized.reviewStatus,
         })
         .where(
-          eq(
-            commercialRiskProfilePolicySourceReferencesTable.id,
-            reference.id,
-          ),
+          eq(commercialRiskProfilePolicySourceReferencesTable.id, reference.id),
         );
       await tx
         .delete(commercialRiskProfilePolicySourceReferenceLocationsTable)
@@ -1869,10 +1873,9 @@ router.patch(
 
     const updated = await findProfileOrRespond(params.data.id, res);
     if (!updated) return;
-    res
-      .json(
-        UpdateCommercialRiskProfilePolicySourceReferenceResponse.parse(updated),
-      );
+    res.json(
+      UpdateCommercialRiskProfilePolicySourceReferenceResponse.parse(updated),
+    );
   },
 );
 
@@ -1902,14 +1905,15 @@ router.delete(
 
     await db
       .delete(commercialRiskProfilePolicySourceReferencesTable)
-      .where(eq(commercialRiskProfilePolicySourceReferencesTable.id, reference.id));
+      .where(
+        eq(commercialRiskProfilePolicySourceReferencesTable.id, reference.id),
+      );
 
     const updated = await findProfileOrRespond(params.data.id, res);
     if (!updated) return;
-    res
-      .json(
-        DeleteCommercialRiskProfilePolicySourceReferenceResponse.parse(updated),
-      );
+    res.json(
+      DeleteCommercialRiskProfilePolicySourceReferenceResponse.parse(updated),
+    );
   },
 );
 
@@ -2200,25 +2204,44 @@ router.delete(
         .json({ error: "Policy Record not found for this profile" });
       return;
     }
-    const [deleted] = await db
-      .delete(commercialRiskProfilePolicyCoiRecordsTable)
-      .where(
-        and(
-          eq(
+    const result = await db.transaction(async (tx) => {
+      const conflicts =
+        await findInvalidatedSourceReferencesAfterPolicyCoiRemoval(
+          tx,
+          [policyRecord.id],
+          params.data.coiRecordId,
+        );
+      if (conflicts.length > 0) {
+        return { conflicts };
+      }
+
+      const [deleted] = await tx
+        .delete(commercialRiskProfilePolicyCoiRecordsTable)
+        .where(
+          and(
+            eq(
+              commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+              policyRecord.id,
+            ),
+            eq(
+              commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
+              params.data.coiRecordId,
+            ),
+          ),
+        )
+        .returning({
+          policyRecordId:
             commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
-            policyRecord.id,
-          ),
-          eq(
-            commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
-            params.data.coiRecordId,
-          ),
-        ),
-      )
-      .returning({
-        policyRecordId:
-          commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+        });
+      return { deleted };
+    });
+    if (result.conflicts) {
+      res.status(409).json({
+        error: sourceReferenceConflictMessage(result.conflicts),
       });
-    if (!deleted) {
+      return;
+    }
+    if (!result.deleted) {
       res.status(404).json({ error: "Policy Record COI connection not found" });
       return;
     }
@@ -2294,11 +2317,9 @@ router.post(
         profileId: commercialRiskProfileReturnedBusinessRecordsTable.profileId,
       });
     if (!created) {
-      res
-        .status(409)
-        .json({
-          error: "Returned business record is already linked to this profile",
-        });
+      res.status(409).json({
+        error: "Returned business record is already linked to this profile",
+      });
       return;
     }
 
@@ -2439,9 +2460,12 @@ router.delete(
       return;
     }
 
-    const deleted = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       const [profileLink] = await tx
-        .delete(commercialRiskProfileCoiRecordsTable)
+        .select({
+          profileId: commercialRiskProfileCoiRecordsTable.profileId,
+        })
+        .from(commercialRiskProfileCoiRecordsTable)
         .where(
           and(
             eq(commercialRiskProfileCoiRecordsTable.profileId, params.data.id),
@@ -2450,12 +2474,9 @@ router.delete(
               params.data.coiRecordId,
             ),
           ),
-        )
-        .returning({
-          profileId: commercialRiskProfileCoiRecordsTable.profileId,
-        });
+        );
 
-      if (!profileLink) return undefined;
+      if (!profileLink) return { profileLink: undefined };
 
       const policyRecords = await tx
         .select({ id: commercialRiskProfilePolicyRecordsTable.id })
@@ -2474,6 +2495,28 @@ router.delete(
           ),
         );
 
+      const conflicts =
+        await findInvalidatedSourceReferencesAfterPolicyCoiRemoval(
+          tx,
+          policyRecords.map((record) => record.id),
+          params.data.coiRecordId,
+        );
+      if (conflicts.length > 0) {
+        return { conflicts };
+      }
+
+      await tx
+        .delete(commercialRiskProfileCoiRecordsTable)
+        .where(
+          and(
+            eq(commercialRiskProfileCoiRecordsTable.profileId, params.data.id),
+            eq(
+              commercialRiskProfileCoiRecordsTable.coiRecordId,
+              params.data.coiRecordId,
+            ),
+          ),
+        );
+
       if (policyRecords.length > 0) {
         await tx.delete(commercialRiskProfilePolicyCoiRecordsTable).where(
           and(
@@ -2489,14 +2532,23 @@ router.delete(
         );
       }
 
-      return profileLink;
+      return { profileLink };
     });
-    if (!deleted) {
+    if (result.conflicts) {
+      res.status(409).json({
+        error: sourceReferenceConflictMessage(result.conflicts),
+      });
+      return;
+    }
+    if (!result.profileLink) {
       res.status(404).json({ error: "COI record link not found" });
       return;
     }
 
-    const profile = await findProfileOrRespond(deleted.profileId, res);
+    const profile = await findProfileOrRespond(
+      result.profileLink.profileId,
+      res,
+    );
     if (!profile) return;
     res.json(UnlinkCommercialRiskProfileCoiRecordResponse.parse(profile));
   },

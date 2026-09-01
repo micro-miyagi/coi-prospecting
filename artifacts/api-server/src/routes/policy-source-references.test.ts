@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   coiRecordsTable,
   commercialRiskProfileCoiRecordsTable,
@@ -19,19 +19,58 @@ import {
   returnedBusinessRecordsTable,
 } from "@workspace/db";
 import app from "../app";
+import {
+  coiScopeConflictMessage,
+  sourceReferenceChangeRequiredMessage,
+} from "./policy-source-reference-guards";
 
 const companyIds: string[] = [];
 const fixtureIds = {
   publicEntity: `TEST-${randomUUID()}`,
+  otherPublicEntity: `TEST-${randomUUID()}`,
   recordsRequest: `TEST-${randomUUID()}`,
+  otherRecordsRequest: `TEST-${randomUUID()}`,
   delivery: `TEST-${randomUUID()}`,
+  otherDelivery: `TEST-${randomUUID()}`,
   sourceFiles: [`TEST-${randomUUID()}`, `TEST-${randomUUID()}`],
+  otherSourceFile: `TEST-${randomUUID()}`,
   returnedBusinessRecord: `TEST-${randomUUID()}`,
+  otherReturnedBusinessRecord: `TEST-${randomUUID()}`,
   coiRecord: `TEST-${randomUUID()}`,
+  supportingCoiRecord: `TEST-${randomUUID()}`,
 };
-const server = app.listen(0);
-const address = server.address() as AddressInfo;
-const baseUrl = `http://127.0.0.1:${address.port}/api`;
+let server = app.listen(0);
+let address = server.address() as AddressInfo;
+let baseUrl = `http://127.0.0.1:${address.port}/api`;
+
+type SourceReferenceSnapshot = {
+  policyRecordId: string;
+  sourceReferenceId: string;
+  sourceFileId: string;
+  mappedProfileField: string;
+  originalValue: string;
+  normalizedValue: string;
+  reviewStatus: string;
+  sourceLocations: string[];
+};
+
+type ProfileWithSourceReferences = {
+  insuranceInformation: {
+    policyRecords: Array<{
+      id: string;
+      sourceReferences: Array<{
+        id: string;
+        policyRecordId: string;
+        sourceFileId: string;
+        mappedProfileField: string;
+        originalValue: string;
+        normalizedValue: string;
+        reviewStatus: string;
+        sourceLocations: string[];
+      }>;
+    }>;
+  };
+};
 
 async function api(path: string, init?: RequestInit) {
   return fetch(`${baseUrl}${path}`, {
@@ -43,7 +82,44 @@ async function api(path: string, init?: RequestInit) {
   });
 }
 
+async function closeServer() {
+  if (!server.listening) return;
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+async function restartServer() {
+  await closeServer();
+  server = app.listen(0);
+  address = server.address() as AddressInfo;
+  baseUrl = `http://127.0.0.1:${address.port}/api`;
+}
+
+function sourceReferenceSnapshot(
+  profile: ProfileWithSourceReferences,
+  policyRecordId: string,
+): SourceReferenceSnapshot {
+  const policyRecord = profile.insuranceInformation.policyRecords.find(
+    (record) => record.id === policyRecordId,
+  );
+  assert.ok(policyRecord);
+  assert.equal(policyRecord.sourceReferences.length, 1);
+  const [reference] = policyRecord.sourceReferences;
+  return {
+    policyRecordId,
+    sourceReferenceId: reference.id,
+    sourceFileId: reference.sourceFileId,
+    mappedProfileField: reference.mappedProfileField,
+    originalValue: reference.originalValue,
+    normalizedValue: reference.normalizedValue,
+    reviewStatus: reference.reviewStatus,
+    sourceLocations: reference.sourceLocations,
+  };
+}
+
 after(async () => {
+  const sourceFileIds = [...fixtureIds.sourceFiles, fixtureIds.otherSourceFile];
   await db
     .delete(commercialRiskProfilePolicySourceReferenceLocationsTable)
     .where(
@@ -55,7 +131,7 @@ after(async () => {
           .where(
             inArray(
               commercialRiskProfilePolicySourceReferencesTable.sourceFileId,
-              fixtureIds.sourceFiles,
+              sourceFileIds,
             ),
           ),
       ),
@@ -65,33 +141,54 @@ after(async () => {
     .where(
       inArray(
         commercialRiskProfilePolicySourceReferencesTable.sourceFileId,
-        fixtureIds.sourceFiles,
+        sourceFileIds,
       ),
     );
-  await db
-    .delete(companiesTable)
-    .where(inArray(companiesTable.id, companyIds));
+  await db.delete(companiesTable).where(inArray(companiesTable.id, companyIds));
   await db
     .delete(coiRecordsTable)
-    .where(eq(coiRecordsTable.id, fixtureIds.coiRecord));
+    .where(
+      inArray(coiRecordsTable.id, [
+        fixtureIds.coiRecord,
+        fixtureIds.supportingCoiRecord,
+      ]),
+    );
   await db
     .delete(returnedBusinessRecordsTable)
-    .where(eq(returnedBusinessRecordsTable.id, fixtureIds.returnedBusinessRecord));
+    .where(
+      inArray(returnedBusinessRecordsTable.id, [
+        fixtureIds.returnedBusinessRecord,
+        fixtureIds.otherReturnedBusinessRecord,
+      ]),
+    );
   await db
     .delete(deliverySourceFilesTable)
-    .where(inArray(deliverySourceFilesTable.id, fixtureIds.sourceFiles));
+    .where(inArray(deliverySourceFilesTable.id, sourceFileIds));
   await db
     .delete(deliveriesTable)
-    .where(eq(deliveriesTable.id, fixtureIds.delivery));
+    .where(
+      inArray(deliveriesTable.id, [
+        fixtureIds.delivery,
+        fixtureIds.otherDelivery,
+      ]),
+    );
   await db
     .delete(recordsRequestsTable)
-    .where(eq(recordsRequestsTable.id, fixtureIds.recordsRequest));
+    .where(
+      inArray(recordsRequestsTable.id, [
+        fixtureIds.recordsRequest,
+        fixtureIds.otherRecordsRequest,
+      ]),
+    );
   await db
     .delete(publicEntitiesTable)
-    .where(eq(publicEntitiesTable.id, fixtureIds.publicEntity));
-  await new Promise<void>((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
+    .where(
+      inArray(publicEntitiesTable.id, [
+        fixtureIds.publicEntity,
+        fixtureIds.otherPublicEntity,
+      ]),
+    );
+  await closeServer();
   await pool.end();
 });
 
@@ -109,6 +206,19 @@ test("Policy Record Source References enforce connected COIs and persist repeata
   });
   assert.equal(profileResponse.status, 201);
   const profile = (await profileResponse.json()) as { id: string };
+
+  const otherCompanyId = `TEST-${randomUUID()}`;
+  companyIds.push(otherCompanyId);
+  await db.insert(companiesTable).values({
+    id: otherCompanyId,
+    legalName: "Other Policy Source Reference Company",
+  });
+  const otherProfileResponse = await api("/commercial-risk-profiles", {
+    method: "POST",
+    body: JSON.stringify({ companyId: otherCompanyId }),
+  });
+  assert.equal(otherProfileResponse.status, 201);
+  const otherProfile = (await otherProfileResponse.json()) as { id: string };
 
   const policyResponse = await api(
     `/commercial-risk-profiles/${profile.id}/policy-records`,
@@ -164,6 +274,41 @@ test("Policy Record Source References enforce connected COIs and persist repeata
       storageGeneration: "1",
     })),
   );
+  await db.insert(publicEntitiesTable).values({
+    id: fixtureIds.otherPublicEntity,
+    officialName: "Other Source Reference Test Entity",
+    entityType: "Municipality",
+    city: "Albany",
+    state: "NY",
+  });
+  await db.insert(recordsRequestsTable).values({
+    id: fixtureIds.otherRecordsRequest,
+    publicEntityId: fixtureIds.otherPublicEntity,
+    state: "NY",
+    sequenceNumber: 900002,
+    shortTitle: "Other Source Reference fixtures",
+    stage: "Sent",
+    status: "Open",
+    requestText: "Other fixture",
+  });
+  await db.insert(deliveriesTable).values({
+    id: fixtureIds.otherDelivery,
+    recordsRequestId: fixtureIds.otherRecordsRequest,
+    dateReceived: "2026-08-31",
+    deliveryType: "Records produced",
+    deliveryMethod: "Email",
+    shortSummary: "Other fixture delivery",
+  });
+  await db.insert(deliverySourceFilesTable).values({
+    id: fixtureIds.otherSourceFile,
+    deliveryId: fixtureIds.otherDelivery,
+    objectPath: `test/source-reference-other-${randomUUID()}`,
+    originalFilename: "other-policy.pdf",
+    contentType: "application/pdf",
+    sizeBytes: 100,
+    sha256: `${fixtureIds.otherSourceFile}-sha`,
+    storageGeneration: "1",
+  });
   await db.insert(returnedBusinessRecordsTable).values({
     id: fixtureIds.returnedBusinessRecord,
     publicEntityId: fixtureIds.publicEntity,
@@ -173,6 +318,25 @@ test("Policy Record Source References enforce connected COIs and persist repeata
     companyId,
     businessName: "Policy Source Reference Fixture",
   });
+  await db.insert(returnedBusinessRecordsTable).values({
+    id: fixtureIds.otherReturnedBusinessRecord,
+    publicEntityId: fixtureIds.otherPublicEntity,
+    recordsRequestId: fixtureIds.otherRecordsRequest,
+    deliveryId: fixtureIds.otherDelivery,
+    sourceFileId: fixtureIds.otherSourceFile,
+    companyId: otherCompanyId,
+    businessName: "Other Policy Source Reference Fixture",
+  });
+  const linkOtherRecord = await api(
+    `/commercial-risk-profiles/${otherProfile.id}/returned-business-records`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        returnedBusinessRecordId: fixtureIds.otherReturnedBusinessRecord,
+      }),
+    },
+  );
+  assert.equal(linkOtherRecord.status, 200);
   await db.insert(coiRecordsTable).values({
     id: fixtureIds.coiRecord,
     returnedBusinessRecordId: fixtureIds.returnedBusinessRecord,
@@ -235,18 +399,7 @@ test("Policy Record Source References enforce connected COIs and persist repeata
   );
   const createBody = await create.text();
   assert.equal(create.status, 201, createBody);
-  const createdProfile = JSON.parse(createBody) as {
-    insuranceInformation: {
-      policyRecords: Array<{
-        id: string;
-        sourceReferences: Array<{
-          id: string;
-          sourceFileId: string;
-          sourceLocations: string[];
-        }>;
-      }>;
-    };
-  };
+  const createdProfile = JSON.parse(createBody) as ProfileWithSourceReferences;
   const references =
     createdProfile.insuranceInformation.policyRecords[0].sourceReferences;
   assert.equal(references.length, 1);
@@ -289,11 +442,45 @@ test("Policy Record Source References enforce connected COIs and persist repeata
     },
   );
   assert.equal(update.status, 200);
-  const updatedProfile = (await update.json()) as typeof createdProfile;
+  const updatedProfile = (await update.json()) as ProfileWithSourceReferences;
   assert.deepEqual(
     updatedProfile.insuranceInformation.policyRecords[0].sourceReferences[0]
       .sourceLocations,
     ["Page 3"],
+  );
+
+  const beforeRestartResponse = await api(
+    `/commercial-risk-profiles/${profile.id}`,
+  );
+  assert.equal(beforeRestartResponse.status, 200);
+  const beforeRestart = sourceReferenceSnapshot(
+    (await beforeRestartResponse.json()) as ProfileWithSourceReferences,
+    policyRecordId,
+  );
+  assert.deepEqual(beforeRestart, {
+    policyRecordId,
+    sourceReferenceId,
+    sourceFileId: fixtureIds.sourceFiles[0],
+    mappedProfileField: "Policy Number",
+    originalValue: "POL-123",
+    normalizedValue: "POL-123",
+    reviewStatus: "Verified",
+    sourceLocations: ["Page 3"],
+  });
+
+  await restartServer();
+
+  const afterRestartResponse = await api(
+    `/commercial-risk-profiles/${profile.id}`,
+  );
+  assert.equal(afterRestartResponse.status, 200);
+  const afterRestart = sourceReferenceSnapshot(
+    (await afterRestartResponse.json()) as ProfileWithSourceReferences,
+    policyRecordId,
+  );
+  assert.deepEqual(afterRestart, beforeRestart);
+  console.log(
+    `restart-persistence ${JSON.stringify({ before: beforeRestart, after: afterRestart })}`,
   );
 
   const crossPolicyDelete = await api(
@@ -301,6 +488,121 @@ test("Policy Record Source References enforce connected COIs and persist repeata
     { method: "DELETE" },
   );
   assert.equal(crossPolicyDelete.status, 404);
+
+  const policyUnlink = await api(
+    `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}/coi-records/${fixtureIds.coiRecord}`,
+    { method: "DELETE" },
+  );
+  assert.equal(policyUnlink.status, 409);
+  assert.match(
+    ((await policyUnlink.json()) as { error: string }).error,
+    new RegExp(`^${sourceReferenceChangeRequiredMessage}`),
+  );
+
+  const profileUnlink = await api(
+    `/commercial-risk-profiles/${profile.id}/coi-records/${fixtureIds.coiRecord}`,
+    { method: "DELETE" },
+  );
+  assert.equal(profileUnlink.status, 409);
+  assert.match(
+    ((await profileUnlink.json()) as { error: string }).error,
+    new RegExp(`^${sourceReferenceChangeRequiredMessage}`),
+  );
+
+  const sourceFileChange = await api(`/coi-records/${fixtureIds.coiRecord}`, {
+    method: "PATCH",
+    body: JSON.stringify({ sourceFileId: fixtureIds.sourceFiles[1] }),
+  });
+  assert.equal(sourceFileChange.status, 409);
+  assert.match(
+    ((await sourceFileChange.json()) as { error: string }).error,
+    new RegExp(`^${sourceReferenceChangeRequiredMessage}`),
+  );
+
+  const [policyLinkAfterRejection] = await db
+    .select()
+    .from(commercialRiskProfilePolicyCoiRecordsTable)
+    .where(
+      and(
+        eq(
+          commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+          policyRecordId,
+        ),
+        eq(
+          commercialRiskProfilePolicyCoiRecordsTable.coiRecordId,
+          fixtureIds.coiRecord,
+        ),
+      ),
+    );
+  assert.ok(policyLinkAfterRejection);
+  const [profileLinkAfterRejection] = await db
+    .select()
+    .from(commercialRiskProfileCoiRecordsTable)
+    .where(
+      and(
+        eq(commercialRiskProfileCoiRecordsTable.profileId, profile.id),
+        eq(
+          commercialRiskProfileCoiRecordsTable.coiRecordId,
+          fixtureIds.coiRecord,
+        ),
+      ),
+    );
+  assert.ok(profileLinkAfterRejection);
+  const [coiAfterRejection] = await db
+    .select()
+    .from(coiRecordsTable)
+    .where(eq(coiRecordsTable.id, fixtureIds.coiRecord));
+  assert.equal(coiAfterRejection.sourceFileId, fixtureIds.sourceFiles[0]);
+
+  const profileAfterRejectionsResponse = await api(
+    `/commercial-risk-profiles/${profile.id}`,
+  );
+  assert.equal(profileAfterRejectionsResponse.status, 200);
+  assert.deepEqual(
+    sourceReferenceSnapshot(
+      (await profileAfterRejectionsResponse.json()) as ProfileWithSourceReferences,
+      policyRecordId,
+    ),
+    beforeRestart,
+  );
+
+  await db.insert(coiRecordsTable).values({
+    id: fixtureIds.supportingCoiRecord,
+    returnedBusinessRecordId: fixtureIds.returnedBusinessRecord,
+    sourceFileId: fixtureIds.sourceFiles[0],
+    insuredName: "Supporting Policy Source Reference Fixture",
+  });
+  await db.insert(commercialRiskProfileCoiRecordsTable).values({
+    profileId: profile.id,
+    coiRecordId: fixtureIds.supportingCoiRecord,
+  });
+  await db.insert(commercialRiskProfilePolicyCoiRecordsTable).values({
+    policyRecordId,
+    coiRecordId: fixtureIds.supportingCoiRecord,
+  });
+
+  const allowedPolicyUnlink = await api(
+    `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}/coi-records/${fixtureIds.coiRecord}`,
+    { method: "DELETE" },
+  );
+  assert.equal(allowedPolicyUnlink.status, 200);
+  const allowedProfileUnlink = await api(
+    `/commercial-risk-profiles/${profile.id}/coi-records/${fixtureIds.coiRecord}`,
+    { method: "DELETE" },
+  );
+  assert.equal(allowedProfileUnlink.status, 200);
+
+  const profileAfterAllowedUnlinksResponse = await api(
+    `/commercial-risk-profiles/${profile.id}`,
+  );
+  assert.equal(profileAfterAllowedUnlinksResponse.status, 200);
+  assert.deepEqual(
+    sourceReferenceSnapshot(
+      (await profileAfterAllowedUnlinksResponse.json()) as ProfileWithSourceReferences,
+      policyRecordId,
+    ),
+    beforeRestart,
+  );
 
   const remove = await api(
     `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}/source-references/${sourceReferenceId}`,
@@ -312,4 +614,42 @@ test("Policy Record Source References enforce connected COIs and persist repeata
   );
   assert.equal(listed.status, 200);
   assert.deepEqual(await listed.json(), []);
+
+  const validSourceFileChange = await api(
+    `/coi-records/${fixtureIds.coiRecord}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ sourceFileId: fixtureIds.sourceFiles[1] }),
+    },
+  );
+  assert.equal(validSourceFileChange.status, 200);
+
+  const crossScopeChange = await api(
+    `/coi-records/${fixtureIds.supportingCoiRecord}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        returnedBusinessRecordId: fixtureIds.otherReturnedBusinessRecord,
+        sourceFileId: fixtureIds.otherSourceFile,
+      }),
+    },
+  );
+  assert.equal(crossScopeChange.status, 409);
+  assert.equal(
+    ((await crossScopeChange.json()) as { error: string }).error,
+    coiScopeConflictMessage,
+  );
+
+  const [coiAfterCrossScopeRejection] = await db
+    .select()
+    .from(coiRecordsTable)
+    .where(eq(coiRecordsTable.id, fixtureIds.supportingCoiRecord));
+  assert.equal(
+    coiAfterCrossScopeRejection.returnedBusinessRecordId,
+    fixtureIds.returnedBusinessRecord,
+  );
+  assert.equal(
+    coiAfterCrossScopeRejection.sourceFileId,
+    fixtureIds.sourceFiles[0],
+  );
 });

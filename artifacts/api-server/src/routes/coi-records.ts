@@ -19,6 +19,12 @@ import {
   deliverySourceFilesTable,
   returnedBusinessRecordsTable,
 } from "@workspace/db";
+import {
+  findCoiScopeConflict,
+  findInvalidatedSourceReferencesAfterCoiScopeChange,
+  findInvalidatedSourceReferencesAfterCoiSourceFileChange,
+  sourceReferenceConflictMessage,
+} from "./policy-source-reference-guards";
 
 const router: IRouter = Router();
 
@@ -148,7 +154,10 @@ async function validateRelationships(input: {
     };
   }
 
-  if (!returnedBusinessRecord.deliveryId && !returnedBusinessRecord.sourceFileId) {
+  if (
+    !returnedBusinessRecord.deliveryId &&
+    !returnedBusinessRecord.sourceFileId
+  ) {
     return {
       error: "Returned business record must have a delivery or source file",
       status: 400,
@@ -280,13 +289,56 @@ router.patch("/coi-records/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [updated] = await db
-    .update(coiRecordsTable)
-    .set(valuesFromInput(candidate))
-    .where(eq(coiRecordsTable.id, params.data.id))
-    .returning({ id: coiRecordsTable.id });
+  const relationshipChanged =
+    candidate.returnedBusinessRecordId !== existing.returnedBusinessRecordId ||
+    candidate.sourceFileId !== existing.sourceFileId;
+  const result = await db.transaction(async (tx) => {
+    if (relationshipChanged) {
+      if (candidate.sourceFileId !== existing.sourceFileId) {
+        const conflicts =
+          await findInvalidatedSourceReferencesAfterCoiSourceFileChange(
+            tx,
+            existing.id,
+            candidate.sourceFileId,
+          );
+        if (conflicts.length > 0) {
+          return { error: sourceReferenceConflictMessage(conflicts) };
+        }
+      }
 
-  const record = await findCoiRecord(updated.id);
+      const scopeConflict = await findCoiScopeConflict(
+        tx,
+        existing.id,
+        candidate.returnedBusinessRecordId,
+      );
+      if (scopeConflict) {
+        const references =
+          await findInvalidatedSourceReferencesAfterCoiScopeChange(
+            tx,
+            existing.id,
+          );
+        return {
+          error:
+            references.length > 0
+              ? sourceReferenceConflictMessage(references)
+              : scopeConflict,
+        };
+      }
+    }
+
+    const [updated] = await tx
+      .update(coiRecordsTable)
+      .set(valuesFromInput(candidate))
+      .where(eq(coiRecordsTable.id, params.data.id))
+      .returning({ id: coiRecordsTable.id });
+    return { updated };
+  });
+  if ("error" in result) {
+    res.status(409).json({ error: result.error });
+    return;
+  }
+
+  const record = await findCoiRecord(result.updated.id);
   res.json(UpdateCoiRecordResponse.parse(record));
 });
 
@@ -335,7 +387,10 @@ router.get(
           params.data.returnedBusinessRecordId,
         ),
       )
-      .orderBy(asc(coiRecordsTable.createdAt), asc(coiRecordsTable.insuredName));
+      .orderBy(
+        asc(coiRecordsTable.createdAt),
+        asc(coiRecordsTable.insuredName),
+      );
 
     res.json(
       ListReturnedBusinessRecordCoiRecordsResponse.parse(
