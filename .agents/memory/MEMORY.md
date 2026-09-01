@@ -3,3 +3,4 @@
 - [Legacy repeatable-value backfills](legacy-repeatable-value-backfills.md) — validate all legacy candidates before inserting; fail explicitly rather than creating invalid child records.
 - [Empty JSON request bodies](empty-json-request-bodies.md) — the API parser can represent an absent JSON body as `{}`, so required-body guards must handle both `undefined` and empty objects.
 - [Policy Source Reference eligibility](policy-source-reference-eligibility.md) — restrict manual policy evidence to Source Files connected through that exact Policy Record's COI relationship.
+- [GitHub remote naming](github-remote-workflow.md) — this workspace uses the `github` remote for the synchronized `main` branch, not `origin`.

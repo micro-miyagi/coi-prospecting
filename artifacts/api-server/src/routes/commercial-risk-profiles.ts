@@ -556,6 +556,7 @@ function derivePolicyStatus(
 
 async function findInsuranceInformation(
   profileId: string,
+  companyId: string,
   dataAsOfDate: string | null,
 ) {
   const [information] = await db
@@ -704,13 +705,29 @@ async function findInsuranceInformation(
               ),
             )
             .innerJoin(
+              commercialRiskProfileCoiRecordsTable,
+              and(
+                eq(
+                  commercialRiskProfileCoiRecordsTable.coiRecordId,
+                  coiRecordsTable.id,
+                ),
+                eq(
+                  commercialRiskProfileCoiRecordsTable.profileId,
+                  profileId,
+                ),
+              ),
+            )
+            .innerJoin(
               deliverySourceFilesTable,
               eq(coiRecordsTable.sourceFileId, deliverySourceFilesTable.id),
             )
             .where(
-              inArray(
-                commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
-                policyIds,
+              and(
+                inArray(
+                  commercialRiskProfilePolicyCoiRecordsTable.policyRecordId,
+                  policyIds,
+                ),
+                eq(returnedBusinessRecordsTable.companyId, companyId),
               ),
             )
             .orderBy(asc(commercialRiskProfilePolicyCoiRecordsTable.createdAt)),
@@ -789,6 +806,39 @@ async function findInsuranceInformation(
     producerPhoneNumbers: producerPhoneNumbers.map(({ value }) => value),
     producerEmailAddresses: producerEmailAddresses.map(({ value }) => value),
     policyRecords: policyRecordValues,
+  };
+}
+
+function derivePublicationReadiness(
+  profileStatus: string,
+  dataAsOfDate: string | null,
+  policyRecords: Array<{
+    expirationDate: string | null;
+    coiRecords: unknown[];
+  }>,
+) {
+  const missingRequirements: string[] = [];
+  if (profileStatus !== "Current") {
+    missingRequirements.push("Profile status must be Current");
+  }
+  if (!dataAsOfDate) {
+    missingRequirements.push("Data As-of Date is required");
+  }
+  if (policyRecords.length === 0) {
+    missingRequirements.push("At least one Policy Record is required");
+  }
+  if (!policyRecords.some((record) => Boolean(record.expirationDate))) {
+    missingRequirements.push("At least one Policy Record must have an X-Date");
+  }
+  if (policyRecords.some((record) => record.coiRecords.length === 0)) {
+    missingRequirements.push(
+      "Every Policy Record must be connected to at least one COI Record",
+    );
+  }
+
+  return {
+    isReady: missingRequirements.length === 0,
+    missingRequirements,
   };
 }
 
@@ -1011,11 +1061,18 @@ async function findProfile(id: string) {
 
   const insuranceInformation = await findInsuranceInformation(
     id,
+    profile.companyId,
     profile.dataAsOfDate,
+  );
+  const publicationReadiness = derivePublicationReadiness(
+    profile.profileStatus,
+    profile.dataAsOfDate,
+    insuranceInformation?.policyRecords ?? [],
   );
   const { company: _company, ...profileFields } = profile;
   return {
     ...profileFields,
+    publicationReadiness,
     companyName: profile.company.legalName,
     company: {
       ...profile.company,

@@ -3803,6 +3803,8 @@ components:
         - $ref: "#/components/schemas/CommercialRiskProfileSummary"
         - type: object
           properties:
+            publicationReadiness:
+              $ref: "#/components/schemas/CommercialRiskProfilePublicationReadiness"
             company:
               $ref: "#/components/schemas/CompanySummary"
             returnedBusinessRecords:
@@ -3818,10 +3820,23 @@ components:
                 - $ref: "#/components/schemas/CommercialRiskProfileInsuranceInformation"
                 - type: "null"
           required:
+            - publicationReadiness
             - company
             - returnedBusinessRecords
             - coiRecords
             - insuranceInformation
+    CommercialRiskProfilePublicationReadiness:
+      type: object
+      properties:
+        isReady:
+          type: boolean
+        missingRequirements:
+          type: array
+          items:
+            type: string
+      required:
+        - isReady
+        - missingRequirements
     CommercialRiskProfileInput:
       type: object
       properties:

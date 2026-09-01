@@ -850,6 +850,11 @@ export interface CommercialRiskProfileSummary {
   updatedAt: string;
 }
 
+export interface CommercialRiskProfilePublicationReadiness {
+  isReady: boolean;
+  missingRequirements: string[];
+}
+
 export interface CoiRecordReturnedBusinessReference {
   id: string;
   businessName: string;
@@ -1065,6 +1070,7 @@ export interface CommercialRiskProfileInsuranceInformation {
 }
 
 export type CommercialRiskProfile = CommercialRiskProfileSummary & ({
+  publicationReadiness: CommercialRiskProfilePublicationReadiness;
   company: CompanySummary;
   returnedBusinessRecords: CompanyReturnedBusinessRecord[];
   coiRecords: CoiRecord[];

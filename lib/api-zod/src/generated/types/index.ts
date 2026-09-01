@@ -24,6 +24,7 @@ export * from './commercialRiskProfilePolicyRecordPolicyStatus';
 export * from './commercialRiskProfilePolicySourceReference';
 export * from './commercialRiskProfilePolicySourceReferenceInput';
 export * from './commercialRiskProfilePolicySourceReferenceRelatedInformationGroup';
+export * from './commercialRiskProfilePublicationReadiness';
 export * from './commercialRiskProfileSummary';
 export * from './commercialRiskProfileSummaryProfileStatus';
 export * from './commercialRiskProfileUpdate';

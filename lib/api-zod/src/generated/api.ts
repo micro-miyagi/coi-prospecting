@@ -4613,6 +4613,10 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -4896,6 +4900,10 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -5187,6 +5195,10 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -5489,6 +5501,10 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -5788,6 +5804,10 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -6091,6 +6111,10 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -6379,6 +6403,10 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -6732,6 +6760,10 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -7037,6 +7069,10 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -7326,6 +7362,10 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -7624,6 +7664,10 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -7924,6 +7968,10 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -8214,6 +8262,10 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -8508,6 +8560,10 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -8796,6 +8852,10 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -9087,6 +9147,10 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -9372,6 +9436,10 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -9663,6 +9731,10 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),
@@ -9948,6 +10020,10 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
+  "publicationReadiness": zod.object({
+  "isReady": zod.boolean(),
+  "missingRequirements": zod.array(zod.string())
+}),
   "company": zod.object({
   "id": zod.string().describe('Permanent company ID'),
   "legalName": zod.string(),

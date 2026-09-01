@@ -7,11 +7,13 @@
  */
 import type { CoiRecord } from './coiRecord';
 import type { CommercialRiskProfileInsuranceInformation } from './commercialRiskProfileInsuranceInformation';
+import type { CommercialRiskProfilePublicationReadiness } from './commercialRiskProfilePublicationReadiness';
 import type { CommercialRiskProfileSummary } from './commercialRiskProfileSummary';
 import type { CompanyReturnedBusinessRecord } from './companyReturnedBusinessRecord';
 import type { CompanySummary } from './companySummary';
 
 export type CommercialRiskProfile = CommercialRiskProfileSummary & ({
+  publicationReadiness: CommercialRiskProfilePublicationReadiness;
   company: CompanySummary;
   returnedBusinessRecords: CompanyReturnedBusinessRecord[];
   coiRecords: CoiRecord[];
