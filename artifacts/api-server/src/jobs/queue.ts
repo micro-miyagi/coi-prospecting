@@ -33,6 +33,7 @@ export interface EnqueueJobInput {
 export interface ClaimJobOptions {
   claimLengthMs?: number;
   now?: Date;
+  jobType?: string;
 }
 
 export interface ClaimedJobUpdate {
@@ -62,8 +63,8 @@ function assertPositiveInteger(value: number, name: string) {
 }
 
 function assertDuration(value: number, name: string) {
-  if (!Number.isFinite(value) || value < 0) {
-    throw new Error(`${name} must be a nonnegative finite number.`);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${name} must be a positive finite number.`);
   }
 }
 
@@ -119,7 +120,11 @@ export async function enqueueJob(input: EnqueueJobInput): Promise<ProcessingJob>
 async function recoverExpiredJobsInTransaction(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   now: Date,
+  jobType?: string,
 ) {
+  const jobTypeCondition = jobType
+    ? eq(processingJobsTable.jobType, jobType)
+    : undefined;
   const failedExpired = await tx
     .update(processingJobsTable)
     .set({
@@ -136,6 +141,7 @@ async function recoverExpiredJobsInTransaction(
         eq(processingJobsTable.status, "Running"),
         lte(processingJobsTable.claimExpiresAt, now),
         gte(processingJobsTable.attemptCount, processingJobsTable.maxAttempts),
+        jobTypeCondition,
       ),
     )
     .returning({ id: processingJobsTable.id });
@@ -154,6 +160,7 @@ async function recoverExpiredJobsInTransaction(
         eq(processingJobsTable.status, "Running"),
         lte(processingJobsTable.claimExpiresAt, now),
         lt(processingJobsTable.attemptCount, processingJobsTable.maxAttempts),
+        jobTypeCondition,
       ),
     )
     .returning({ id: processingJobsTable.id });
@@ -164,8 +171,16 @@ async function recoverExpiredJobsInTransaction(
   };
 }
 
-export async function recoverExpiredJobs(now = new Date()) {
-  return db.transaction((tx) => recoverExpiredJobsInTransaction(tx, now));
+export async function recoverExpiredJobs(
+  now = new Date(),
+  options: Pick<ClaimJobOptions, "jobType"> = {},
+) {
+  if (options.jobType !== undefined && !options.jobType.trim()) {
+    throw new Error("jobType must not be blank.");
+  }
+  return db.transaction((tx) =>
+    recoverExpiredJobsInTransaction(tx, now, options.jobType),
+  );
 }
 
 export async function claimNextJob(
@@ -176,6 +191,9 @@ export async function claimNextJob(
 
   const claimLengthMs = options.claimLengthMs ?? DEFAULT_CLAIM_LENGTH_MS;
   assertDuration(claimLengthMs, "claimLengthMs");
+  if (options.jobType !== undefined && !options.jobType.trim()) {
+    throw new Error("jobType must not be blank.");
+  }
   const now = options.now ?? new Date();
 
   return db.transaction(async (tx) => {
@@ -189,6 +207,9 @@ export async function claimNextJob(
           eq(processingJobsTable.status, "Pending"),
           lte(processingJobsTable.runAt, now),
           lt(processingJobsTable.attemptCount, processingJobsTable.maxAttempts),
+          options.jobType
+            ? eq(processingJobsTable.jobType, options.jobType)
+            : undefined,
         ),
       )
       .orderBy(

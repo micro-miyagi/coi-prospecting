@@ -23,6 +23,7 @@ export type WorkerHandlerRegistry = Readonly<Record<string, WorkerHandler>>;
 
 export interface RunOnceOptions {
   handlers?: WorkerHandlerRegistry;
+  jobType?: string;
   maxJobs?: number;
   claimLengthMs?: number;
   retryDelayMs?: number;
@@ -80,10 +81,16 @@ export async function runWorkerOnce(
   if (!Number.isInteger(maxJobs) || maxJobs <= 0) {
     throw new Error("maxJobs must be a positive integer.");
   }
+  if (options.jobType !== undefined && !options.jobType.trim()) {
+    throw new Error("jobType must not be blank.");
+  }
 
   let processed = 0;
   while (processed < maxJobs) {
-    const job = await claimNextJob(workerId, { claimLengthMs });
+    const job = await claimNextJob(workerId, {
+      claimLengthMs,
+      jobType: options.jobType,
+    });
     if (!job) break;
 
     const handler = handlers[job.jobType];
