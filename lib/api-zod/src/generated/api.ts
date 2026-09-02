@@ -282,9 +282,7 @@ export const UpdateRecordsRequestParams = zod.object({
 
 
 
-
 export const UpdateRecordsRequestBody = zod.object({
-  "publicEntityId": zod.string().min(1).optional(),
   "shortTitle": zod.string().min(1).optional(),
   "stage": zod.enum(['Stage 1', 'Stage 2']).optional(),
   "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']).optional(),

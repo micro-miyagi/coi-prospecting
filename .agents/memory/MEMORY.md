@@ -5,3 +5,4 @@
 - [Policy Source Reference eligibility](policy-source-reference-eligibility.md) — restrict manual policy evidence to Source Files connected through that exact Policy Record's COI relationship.
 - [GitHub remote naming](github-remote-workflow.md) — this workspace uses the `github` remote for the synchronized `main` branch, not `origin`.
 - [Bun test pool isolation](bun-test-pool-isolation.md) — run database-backed test files in separate processes when teardown closes the shared pool.
+- [Integrity test fixture isolation](integrity-test-fixture-isolation.md) — clean dependency fixtures before later guard scenarios so one valid conflict does not mask another.

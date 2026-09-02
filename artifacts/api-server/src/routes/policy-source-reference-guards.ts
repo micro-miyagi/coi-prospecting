@@ -19,8 +19,63 @@ export const sourceReferenceChangeRequiredMessage =
 export const coiScopeConflictMessage =
   "COI must remain connected to the same Company and profile.";
 
+type PolicyFieldValues = {
+  coverage: string;
+  carrier: string;
+  carrierIdentifier: string | null;
+  policyNumber: string | null;
+  effectiveDate: string | null;
+  expirationDate: string | null;
+  policyFormBasis: string | null;
+};
+
 export function sourceReferenceConflictMessage(ids: string[]) {
   return `${sourceReferenceChangeRequiredMessage} Affected Source Reference${ids.length === 1 ? "" : "s"}: ${ids.join(", ")}.`;
+}
+
+export async function findInvalidatedSourceReferencesAfterPolicyFieldChange(
+  executor: QueryExecutor,
+  policyRecordId: string,
+  current: PolicyFieldValues,
+  candidate: PolicyFieldValues,
+) {
+  const changedFields = new Set<string>();
+  if (current.coverage !== candidate.coverage) changedFields.add("Coverage");
+  if (current.carrier !== candidate.carrier) changedFields.add("Carrier");
+  if (current.carrierIdentifier !== candidate.carrierIdentifier) {
+    changedFields.add("Carrier Identifier");
+  }
+  if (current.policyNumber !== candidate.policyNumber) {
+    changedFields.add("Policy Number");
+  }
+  if (current.effectiveDate !== candidate.effectiveDate) {
+    changedFields.add("Effective Date");
+  }
+  if (current.expirationDate !== candidate.expirationDate) {
+    changedFields.add("X-Date");
+  }
+  if (current.policyFormBasis !== candidate.policyFormBasis) {
+    changedFields.add("Policy Form / Basis");
+  }
+  if (changedFields.size === 0) return [];
+
+  const references = await executor
+    .select({
+      id: commercialRiskProfilePolicySourceReferencesTable.id,
+      mappedProfileField:
+        commercialRiskProfilePolicySourceReferencesTable.mappedProfileField,
+    })
+    .from(commercialRiskProfilePolicySourceReferencesTable)
+    .where(
+      eq(
+        commercialRiskProfilePolicySourceReferencesTable.policyRecordId,
+        policyRecordId,
+      ),
+    );
+
+  return references
+    .filter((reference) => changedFields.has(reference.mappedProfileField))
+    .map((reference) => reference.id);
 }
 
 async function sourceReferenceIdsForPolicies(

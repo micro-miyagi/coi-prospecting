@@ -190,6 +190,18 @@ router.patch("/records-requests/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  if (
+    req.body &&
+    typeof req.body === "object" &&
+    !Array.isArray(req.body) &&
+    Object.prototype.hasOwnProperty.call(req.body, "publicEntityId")
+  ) {
+    res.status(400).json({
+      error: "Public entity cannot be changed after a records request is created",
+    });
+    return;
+  }
+
   const parsed = UpdateRecordsRequestBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -201,22 +213,7 @@ router.patch("/records-requests/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  if (parsed.data.publicEntityId !== undefined) {
-    const [entity] = await db
-      .select({ id: publicEntitiesTable.id })
-      .from(publicEntitiesTable)
-      .where(eq(publicEntitiesTable.id, parsed.data.publicEntityId));
-
-    if (!entity) {
-      res.status(404).json({ error: "Public entity not found" });
-      return;
-    }
-  }
-
   const changes = {
-    ...(parsed.data.publicEntityId !== undefined
-      ? { publicEntityId: parsed.data.publicEntityId }
-      : {}),
     ...(parsed.data.shortTitle !== undefined
       ? { shortTitle: parsed.data.shortTitle.trim() }
       : {}),

@@ -2737,9 +2737,6 @@ components:
     RecordsRequestUpdate:
       type: object
       properties:
-        publicEntityId:
-          type: string
-          minLength: 1
         shortTitle:
           type: string
           minLength: 1

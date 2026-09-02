@@ -615,6 +615,194 @@ test("Policy Record Source References enforce connected COIs and persist repeata
   assert.equal(listed.status, 200);
   assert.deepEqual(await listed.json(), []);
 
+  const basePolicyUpdate = {
+    coverage: "General liability",
+    carrier: "Example Carrier",
+    carrierIdentifier: null,
+    policyNumber: null,
+    effectiveDate: null,
+    expirationDate: null,
+    policyFormBasis: null,
+    deductibleAmounts: [],
+  };
+  const coverageReferenceResponse = await api(
+    `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}/source-references`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        sourceFileId: fixtureIds.sourceFiles[0],
+        mappedProfileField: "Coverage",
+        sourceLocations: ["Page 1"],
+        originalValue: "GL",
+        normalizedValue: "General liability",
+        reviewStatus: "Verified",
+      }),
+    },
+  );
+  assert.equal(coverageReferenceResponse.status, 201);
+  const coverageReferenceProfile =
+    (await coverageReferenceResponse.json()) as ProfileWithSourceReferences;
+  const coverageReferenceId =
+    coverageReferenceProfile.insuranceInformation.policyRecords
+      .find((record) => record.id === policyRecordId)
+      ?.sourceReferences.find(
+        (reference) => reference.mappedProfileField === "Coverage",
+      )?.id;
+  assert.ok(coverageReferenceId);
+
+  const unrelatedFieldUpdate = await api(
+    `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        ...basePolicyUpdate,
+        carrier: "Changed Carrier",
+      }),
+    },
+  );
+  assert.equal(unrelatedFieldUpdate.status, 200);
+
+  const remainingPolicyFields = [
+    ["Carrier", "Carrier", "Changed Carrier", "Another Carrier"],
+    ["Carrier Identifier", "NAIC", null, "NAIC-123"],
+    ["Policy Number", "POL-123", null, "POL-123"],
+    ["Effective Date", "2026-01-01", null, "2026-01-01"],
+    ["X-Date", "2027-01-01", null, "2027-01-01"],
+    ["Policy Form / Basis", "Occurrence", null, "Occurrence"],
+  ] as const;
+  const referenceIdsByField = new Map<string, string>([
+    ["Coverage", coverageReferenceId],
+  ]);
+  for (const [mappedProfileField, originalValue] of remainingPolicyFields) {
+    const referenceResponse = await api(
+      `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}/source-references`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          sourceFileId: fixtureIds.sourceFiles[0],
+          mappedProfileField,
+          sourceLocations: ["Page 2"],
+          originalValue,
+          normalizedValue: originalValue,
+          reviewStatus: "Extracted",
+        }),
+      },
+    );
+    assert.equal(referenceResponse.status, 201);
+    const referenceProfile =
+      (await referenceResponse.json()) as ProfileWithSourceReferences;
+    const referenceId =
+      referenceProfile.insuranceInformation.policyRecords
+        .find((record) => record.id === policyRecordId)
+        ?.sourceReferences.find(
+          (reference) => reference.mappedProfileField === mappedProfileField,
+        )?.id;
+    assert.ok(referenceId);
+    referenceIdsByField.set(mappedProfileField, referenceId);
+  }
+
+  const currentPolicyUpdate = {
+    ...basePolicyUpdate,
+    carrier: "Changed Carrier",
+  };
+  const changesByField = [
+    ["Coverage", { coverage: "Commercial auto" }],
+    ["Carrier", { carrier: "Another Carrier" }],
+    ["Carrier Identifier", { carrierIdentifier: "NAIC-123" }],
+    ["Policy Number", { policyNumber: "POL-123" }],
+    ["Effective Date", { effectiveDate: "2026-01-01" }],
+    ["X-Date", { expirationDate: "2027-01-01" }],
+    ["Policy Form / Basis", { policyFormBasis: "Occurrence" }],
+  ] as const;
+  for (const [mappedProfileField, change] of changesByField) {
+    const conflict = await api(
+      `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ ...currentPolicyUpdate, ...change }),
+      },
+    );
+    assert.equal(conflict.status, 409);
+    assert.equal(
+      ((await conflict.json()) as { error: string }).error,
+      `${sourceReferenceChangeRequiredMessage} Affected Source Reference: ${referenceIdsByField.get(mappedProfileField)}.`,
+    );
+  }
+
+  const unchangedWithDeductible = await api(
+    `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        ...currentPolicyUpdate,
+        deductibleAmounts: [1000],
+      }),
+    },
+  );
+  assert.equal(unchangedWithDeductible.status, 200);
+  const persistedReferencesResponse = await api(
+    `/commercial-risk-profiles/${profile.id}`,
+  );
+  assert.equal(persistedReferencesResponse.status, 200);
+  const persistedReferences =
+    (await persistedReferencesResponse.json()) as ProfileWithSourceReferences;
+  const persistedPolicy = persistedReferences.insuranceInformation.policyRecords
+    .find((record) => record.id === policyRecordId);
+  assert.ok(persistedPolicy);
+  assert.equal(persistedPolicy.sourceReferences.length, 7);
+  assert.deepEqual(
+    persistedPolicy.sourceReferences.map(
+      (reference) => reference.mappedProfileField,
+    ).sort(),
+    [
+      "Coverage",
+      "Policy Number",
+      "Carrier",
+      "Effective Date",
+      "X-Date",
+      "Policy Form / Basis",
+      "Carrier Identifier",
+    ].sort(),
+  );
+  assert.equal(
+    persistedPolicy.sourceReferences.find(
+      (reference) => reference.mappedProfileField === "Coverage",
+    )?.reviewStatus,
+    "Verified",
+  );
+
+  const limitCreate = await api(
+    `/commercial-risk-profiles/${profile.id}/policy-records/${policyRecordId}/limit-records`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        limitType: "Each occurrence",
+        limitAmount: 1000000,
+        statedLimitValue: null,
+        currency: "USD",
+      }),
+    },
+  );
+  assert.equal(limitCreate.status, 201);
+
+  const createdReferenceIds = [...referenceIdsByField.values()];
+  await db
+    .delete(commercialRiskProfilePolicySourceReferenceLocationsTable)
+    .where(
+      inArray(
+        commercialRiskProfilePolicySourceReferenceLocationsTable.sourceReferenceId,
+        createdReferenceIds,
+      ),
+    );
+  await db
+    .delete(commercialRiskProfilePolicySourceReferencesTable)
+    .where(
+      inArray(
+        commercialRiskProfilePolicySourceReferencesTable.id,
+        createdReferenceIds,
+      ),
+    );
+
   const validSourceFileChange = await api(
     `/coi-records/${fixtureIds.coiRecord}`,
     {

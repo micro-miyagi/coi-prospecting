@@ -88,6 +88,7 @@ import {
   returnedBusinessRecordsTable,
 } from "@workspace/db";
 import {
+  findInvalidatedSourceReferencesAfterPolicyFieldChange,
   findInvalidatedSourceReferencesAfterPolicyCoiRemoval,
   sourceReferenceConflictMessage,
 } from "./policy-source-reference-guards";
@@ -1118,6 +1119,14 @@ async function findPolicyRecordForProfile(
       insuranceInformationId:
         commercialRiskProfilePolicyRecordsTable.insuranceInformationId,
       companyId: commercialRiskProfilesTable.companyId,
+      coverage: commercialRiskProfilePolicyRecordsTable.coverage,
+      carrier: commercialRiskProfilePolicyRecordsTable.carrier,
+      carrierIdentifier:
+        commercialRiskProfilePolicyRecordsTable.carrierIdentifier,
+      policyNumber: commercialRiskProfilePolicyRecordsTable.policyNumber,
+      effectiveDate: commercialRiskProfilePolicyRecordsTable.effectiveDate,
+      expirationDate: commercialRiskProfilePolicyRecordsTable.expirationDate,
+      policyFormBasis: commercialRiskProfilePolicyRecordsTable.policyFormBasis,
     })
     .from(commercialRiskProfilePolicyRecordsTable)
     .innerJoin(
@@ -1652,17 +1661,42 @@ router.patch(
       return;
     }
 
+    const candidate = {
+      coverage: parsed.data.coverage,
+      carrier: parsed.data.carrier.trim(),
+      carrierIdentifier: normalizeOptional(parsed.data.carrierIdentifier),
+      policyNumber: normalizeOptional(parsed.data.policyNumber),
+      effectiveDate: normalizeDate(parsed.data.effectiveDate) ?? null,
+      expirationDate: normalizeDate(parsed.data.expirationDate) ?? null,
+      policyFormBasis: normalizeOptional(parsed.data.policyFormBasis),
+    };
+    const sourceReferenceConflicts =
+      await findInvalidatedSourceReferencesAfterPolicyFieldChange(
+        db,
+        record.id,
+        {
+          coverage: record.coverage,
+          carrier: record.carrier,
+          carrierIdentifier: record.carrierIdentifier,
+          policyNumber: record.policyNumber,
+          effectiveDate: record.effectiveDate,
+          expirationDate: record.expirationDate,
+          policyFormBasis: record.policyFormBasis,
+        },
+        candidate,
+      );
+    if (sourceReferenceConflicts.length > 0) {
+      res.status(409).json({
+        error: sourceReferenceConflictMessage(sourceReferenceConflicts),
+      });
+      return;
+    }
+
     await db.transaction(async (tx) => {
       await tx
         .update(commercialRiskProfilePolicyRecordsTable)
         .set({
-          coverage: parsed.data.coverage,
-          carrier: parsed.data.carrier.trim(),
-          carrierIdentifier: normalizeOptional(parsed.data.carrierIdentifier),
-          policyNumber: normalizeOptional(parsed.data.policyNumber),
-          effectiveDate: normalizeDate(parsed.data.effectiveDate) ?? null,
-          expirationDate: normalizeDate(parsed.data.expirationDate) ?? null,
-          policyFormBasis: normalizeOptional(parsed.data.policyFormBasis),
+          ...candidate,
         })
         .where(eq(commercialRiskProfilePolicyRecordsTable.id, record.id));
       await tx

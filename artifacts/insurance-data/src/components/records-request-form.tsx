@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ExternalLink, FileText, LoaderCircle, Save } from 'lucide-react';
+import { ExternalLink, FileText, LoaderCircle, MapPin, Save } from 'lucide-react';
 import { useListPublicEntities } from '@workspace/api-client-react';
 import type { PublicEntity, RecordsRequest } from '@workspace/api-client-react';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -103,20 +103,31 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
             <span className="rounded-full bg-accent/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">Core fields</span>
           </div>
           <div className="grid gap-5 md:grid-cols-2">
-            <FormField control={form.control} name="publicEntityId" render={({ field }) => (
+            {request ? (
               <FormItem className="md:col-span-2">
-                <FormLabel className="text-xs font-semibold text-foreground">Public entity <span className="text-destructive">*</span></FormLabel>
-                <FormControl>
-                  <select {...field} disabled={entitiesLoading} className={selectClass} data-testid="select-records-request-entity">
-                    <option value="">{entitiesLoading ? 'Loading public entities…' : 'Select a public entity'}</option>
-                    {entityList.map((entity: PublicEntity) => <option value={entity.id} key={entity.id}>{entity.officialName} · {entity.city}, {entity.state}</option>)}
-                  </select>
-                </FormControl>
-                {entitiesError && <FormDescription className="text-destructive">The public entity directory could not be loaded.</FormDescription>}
-                {!entitiesError && <FormDescription className="text-[11px]">Requests stay connected to the organization that will receive them.</FormDescription>}
-                <FormMessage />
+                <FormLabel className="text-xs font-semibold text-foreground">Public entity <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">(read-only)</span></FormLabel>
+                <div className="flex min-h-11 items-center gap-2 rounded-md border border-input bg-muted/35 px-3.5 text-sm text-foreground" data-testid="text-records-request-entity-readonly">
+                  <MapPin size={15} className="shrink-0 text-primary/70" />
+                  <span>{request.publicEntity.officialName} · {request.publicEntity.city}, {request.publicEntity.state}</span>
+                </div>
+                <FormDescription className="text-[11px]">The receiving public entity is permanent once this request is created.</FormDescription>
               </FormItem>
-            )} />
+            ) : (
+              <FormField control={form.control} name="publicEntityId" render={({ field }) => (
+                <FormItem className="md:col-span-2">
+                  <FormLabel className="text-xs font-semibold text-foreground">Public entity <span className="text-destructive">*</span></FormLabel>
+                  <FormControl>
+                    <select {...field} disabled={entitiesLoading} className={selectClass} data-testid="select-records-request-entity">
+                      <option value="">{entitiesLoading ? 'Loading public entities…' : 'Select a public entity'}</option>
+                      {entityList.map((entity: PublicEntity) => <option value={entity.id} key={entity.id}>{entity.officialName} · {entity.city}, {entity.state}</option>)}
+                    </select>
+                  </FormControl>
+                  {entitiesError && <FormDescription className="text-destructive">The public entity directory could not be loaded.</FormDescription>}
+                  {!entitiesError && <FormDescription className="text-[11px]">Requests stay connected to the organization that will receive them.</FormDescription>}
+                  <FormMessage />
+                </FormItem>
+              )} />
+            )}
             <FormField control={form.control} name="shortTitle" render={({ field }) => (
               <FormItem className="md:col-span-2">
                 <FormLabel className="text-xs font-semibold text-foreground">Short title <span className="text-destructive">*</span></FormLabel>

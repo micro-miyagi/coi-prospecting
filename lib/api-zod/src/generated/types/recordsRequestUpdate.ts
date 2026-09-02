@@ -10,8 +10,6 @@ import type { RecordsRequestStatus } from './recordsRequestStatus';
 
 export interface RecordsRequestUpdate {
   /** @minLength 1 */
-  publicEntityId?: string;
-  /** @minLength 1 */
   shortTitle?: string;
   stage?: RecordsRequestStage;
   status?: RecordsRequestStatus;

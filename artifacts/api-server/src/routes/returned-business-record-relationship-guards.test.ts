@@ -23,6 +23,7 @@ const ids = {
   company: `TEST-${randomUUID()}`,
   otherCompany: `TEST-${randomUUID()}`,
   publicEntity: `TEST-${randomUUID()}`,
+  otherPublicEntity: `TEST-${randomUUID()}`,
   request: `TEST-${randomUUID()}`,
   delivery: `TEST-${randomUUID()}`,
   otherDelivery: `TEST-${randomUUID()}`,
@@ -91,7 +92,12 @@ after(async () => {
     .where(eq(recordsRequestsTable.id, ids.request));
   await db
     .delete(publicEntitiesTable)
-    .where(eq(publicEntitiesTable.id, ids.publicEntity));
+    .where(
+      inArray(publicEntitiesTable.id, [
+        ids.publicEntity,
+        ids.otherPublicEntity,
+      ]),
+    );
   await db
     .delete(commercialRiskProfilesTable)
     .where(eq(commercialRiskProfilesTable.id, profileId ?? ""));
@@ -116,6 +122,13 @@ test("Returned Business Record relationship changes preserve dependent state", a
     officialName: "Returned Record Guard Entity",
     entityType: "Municipality",
     city: "New York",
+    state: "NY",
+  });
+  await db.insert(publicEntitiesTable).values({
+    id: ids.otherPublicEntity,
+    officialName: "Other Returned Record Guard Entity",
+    entityType: "Municipality",
+    city: "Albany",
     state: "NY",
   });
   await db.insert(recordsRequestsTable).values({
@@ -225,6 +238,55 @@ test("Returned Business Record relationship changes preserve dependent state", a
     profileId,
     returnedBusinessRecordId: ids.dependentRecord,
   });
+
+  const beforeRequestReassignment = await db
+    .select()
+    .from(recordsRequestsTable)
+    .where(eq(recordsRequestsTable.id, ids.request));
+  const beforeReassignmentRecord = await db
+    .select()
+    .from(returnedBusinessRecordsTable)
+    .where(eq(returnedBusinessRecordsTable.id, ids.dependentRecord));
+  const beforeReassignmentCoi = await db
+    .select()
+    .from(coiRecordsTable)
+    .where(eq(coiRecordsTable.id, ids.coi));
+  const rejectedRequestReassignment = await api(
+    `/records-requests/${ids.request}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        publicEntityId: ids.otherPublicEntity,
+        shortTitle: "Must remain immutable",
+      }),
+    },
+  );
+  assert.equal(rejectedRequestReassignment.status, 400);
+  assert.match(
+    ((await rejectedRequestReassignment.json()) as { error: string }).error,
+    /Public entity cannot be changed/,
+  );
+  assert.deepEqual(
+    await db
+      .select()
+      .from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, ids.request)),
+    beforeRequestReassignment,
+  );
+  assert.deepEqual(
+    await db
+      .select()
+      .from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.id, ids.dependentRecord)),
+    beforeReassignmentRecord,
+  );
+  assert.deepEqual(
+    await db
+      .select()
+      .from(coiRecordsTable)
+      .where(eq(coiRecordsTable.id, ids.coi)),
+    beforeReassignmentCoi,
+  );
 
   const beforeCompanyGuard = await db
     .select()

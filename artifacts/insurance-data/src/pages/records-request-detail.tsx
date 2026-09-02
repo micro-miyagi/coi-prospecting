@@ -104,7 +104,6 @@ function payloadFromValues(values: RecordsRequestFormValues) {
     return trimmed ? trimmed : null;
   };
   return {
-    publicEntityId: values.publicEntityId,
     shortTitle: values.shortTitle.trim(),
     stage: values.stage,
     status: values.status,
