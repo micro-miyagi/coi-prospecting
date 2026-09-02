@@ -1,0 +1,89 @@
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import {
+  db,
+  insertReviewItemSchema,
+  reviewItemsTable,
+  type ReviewItem,
+  type ReviewItemStatus,
+} from "@workspace/db";
+
+export interface CreateReviewItemInput {
+  reviewType: string;
+  idempotencyKey: string;
+  processingJobId?: string | null;
+  relatedRecordType?: string | null;
+  relatedRecordId?: string | null;
+  summary: string;
+  proposedData?: Record<string, unknown> | null;
+  status?: ReviewItemStatus;
+  resolutionNotes?: string | null;
+  resolvedAt?: Date | null;
+}
+
+function normalizeOptional(value: string | null | undefined) {
+  if (value === undefined || value === null) return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+function permanentId() {
+  return `REV-${randomUUID().toUpperCase()}`;
+}
+
+export async function createReviewItem(
+  input: CreateReviewItemInput,
+): Promise<ReviewItem> {
+  const relatedRecordType = normalizeOptional(input.relatedRecordType);
+  const relatedRecordId = normalizeOptional(input.relatedRecordId);
+
+  if ((relatedRecordType === null) !== (relatedRecordId === null)) {
+    throw new Error(
+      "relatedRecordType and relatedRecordId must be supplied together.",
+    );
+  }
+
+  const values = {
+    id: permanentId(),
+    reviewType: input.reviewType.trim(),
+    idempotencyKey: input.idempotencyKey.trim(),
+    processingJobId: normalizeOptional(input.processingJobId),
+    relatedRecordType,
+    relatedRecordId,
+    summary: input.summary.trim(),
+    proposedData: input.proposedData ?? null,
+    status: input.status ?? "Open",
+    resolutionNotes: normalizeOptional(input.resolutionNotes),
+    resolvedAt: input.resolvedAt ?? null,
+  };
+
+  insertReviewItemSchema.parse(values);
+
+  const [created] = await db
+    .insert(reviewItemsTable)
+    .values(values)
+    .onConflictDoNothing({
+      target: [reviewItemsTable.reviewType, reviewItemsTable.idempotencyKey],
+    })
+    .returning();
+
+  if (created) return created;
+
+  const [existing] = await db
+    .select()
+    .from(reviewItemsTable)
+    .where(
+      and(
+        eq(reviewItemsTable.reviewType, values.reviewType),
+        eq(reviewItemsTable.idempotencyKey, values.idempotencyKey),
+      ),
+    );
+
+  if (!existing) {
+    throw new Error(
+      "Review item creation conflicted, but the existing item could not be read.",
+    );
+  }
+
+  return existing;
+}

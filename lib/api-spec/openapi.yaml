@@ -26,6 +26,8 @@ tags:
     description: Normalized business identities connected manually to returned source evidence
   - name: commercial-risk-profiles
     description: Internal commercial risk profiles and their source evidence links
+  - name: review-items
+    description: Review items awaiting or recording human review
 paths:
   /healthz:
     get:
@@ -40,6 +42,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /review-items:
+    get:
+      operationId: listReviewItems
+      tags: [review-items]
+      summary: List review items
+      description: Returns review items with open items first.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ReviewItemStatus"
+        - name: reviewType
+          in: query
+          required: false
+          description: Filter by review type
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Review items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewItem"
+        "400":
+          description: Invalid review item filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /review-items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent review item ID
+        schema:
+          type: string
+          minLength: 1
+    get:
+      operationId: getReviewItem
+      tags: [review-items]
+      summary: Get a review item
+      responses:
+        "200":
+          description: Review item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewItem"
+        "400":
+          description: Invalid review item ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Review item not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /public-entities:
     get:
       operationId: listPublicEntities
@@ -2492,6 +2560,61 @@ components:
           type: string
       required:
         - status
+    ReviewItemStatus:
+      type: string
+      enum:
+        - Open
+        - Approved
+        - Rejected
+        - Resolved
+    ReviewItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Permanent review item ID
+        reviewType:
+          type: string
+        idempotencyKey:
+          type: string
+        processingJobId:
+          type: ["string", "null"]
+        relatedRecordType:
+          type: ["string", "null"]
+        relatedRecordId:
+          type: ["string", "null"]
+        summary:
+          type: string
+        proposedData:
+          type: ["object", "null"]
+          additionalProperties: true
+        status:
+          $ref: "#/components/schemas/ReviewItemStatus"
+        resolutionNotes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - id
+        - reviewType
+        - idempotencyKey
+        - processingJobId
+        - relatedRecordType
+        - relatedRecordId
+        - summary
+        - proposedData
+        - status
+        - resolutionNotes
+        - createdAt
+        - updatedAt
+        - resolvedAt
     PublicEntity:
       type: object
       properties:

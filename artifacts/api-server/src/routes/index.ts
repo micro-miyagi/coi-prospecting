@@ -10,6 +10,7 @@ import returnedBusinessRecordsRouter from "./returned-business-records";
 import coiRecordsRouter from "./coi-records";
 import companiesRouter from "./companies";
 import commercialRiskProfilesRouter from "./commercial-risk-profiles";
+import reviewItemsRouter from "./review-items";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(returnedBusinessRecordsRouter);
 router.use(coiRecordsRouter);
 router.use(companiesRouter);
 router.use(commercialRiskProfilesRouter);
+router.use(reviewItemsRouter);
 
 export default router;

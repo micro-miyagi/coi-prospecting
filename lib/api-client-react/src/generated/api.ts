@@ -59,6 +59,7 @@ import type {
   GmailReplyCandidate,
   GmailReplyImportInput,
   HealthStatus,
+  ListReviewItemsParams,
   ProfileCoiRecordConnectionInput,
   ProfileReturnedBusinessRecordConnectionInput,
   PublicEntity,
@@ -70,6 +71,7 @@ import type {
   ReturnedBusinessRecord,
   ReturnedBusinessRecordInput,
   ReturnedBusinessRecordUpdate,
+  ReviewItem,
   SourceFile,
   SourceFileInput,
   UploadUrlRequest,
@@ -169,6 +171,168 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListReviewItemsUrl = (params?: ListReviewItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/review-items?${stringifiedParams}` : `/api/review-items`
+}
+
+/**
+ * Returns review items with open items first.
+ * @summary List review items
+ */
+export const listReviewItems = async (params?: ListReviewItemsParams, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem[]> => {
+
+  return customFetch<ReviewItem[]>(getListReviewItemsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReviewItemsQueryKey = (params?: ListReviewItemsParams,) => {
+    return [
+    `/api/review-items`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListReviewItemsQueryOptions = <TData = Awaited<ReturnType<typeof listReviewItems>>, TError = ErrorType<Error>>(params?: ListReviewItemsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReviewItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReviewItemsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReviewItems>>> = ({ signal }) => listReviewItems(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReviewItems>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListReviewItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listReviewItems>>>
+export type ListReviewItemsQueryError = ErrorType<Error>
+
+
+/**
+ * @summary List review items
+ */
+
+export function useListReviewItems<TData = Awaited<ReturnType<typeof listReviewItems>>, TError = ErrorType<Error>>(
+ params?: ListReviewItemsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReviewItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListReviewItemsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetReviewItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/review-items/${id}`
+}
+
+/**
+ * @summary Get a review item
+ */
+export const getReviewItem = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+
+  return customFetch<ReviewItem>(getGetReviewItemUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReviewItemQueryKey = (id: string,) => {
+    return [
+    `/api/review-items/${id}`
+    ] as const;
+    }
+
+
+export const getGetReviewItemQueryOptions = <TData = Awaited<ReturnType<typeof getReviewItem>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewItemQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewItem>>> = ({ signal }) => getReviewItem(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReviewItemQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewItem>>>
+export type GetReviewItemQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get a review item
+ */
+
+export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReviewItem>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReviewItemQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

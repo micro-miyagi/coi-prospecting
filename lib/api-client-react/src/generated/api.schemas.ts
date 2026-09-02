@@ -9,6 +9,44 @@ export interface HealthStatus {
   status: string;
 }
 
+export type ReviewItemStatus = typeof ReviewItemStatus[keyof typeof ReviewItemStatus];
+
+
+export const ReviewItemStatus = {
+  Open: 'Open',
+  Approved: 'Approved',
+  Rejected: 'Rejected',
+  Resolved: 'Resolved',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReviewItemProposedData = { [key: string]: unknown } | null;
+
+export interface ReviewItem {
+  /** Permanent review item ID */
+  id: string;
+  reviewType: string;
+  idempotencyKey: string;
+  /** @nullable */
+  processingJobId: string | null;
+  /** @nullable */
+  relatedRecordType: string | null;
+  /** @nullable */
+  relatedRecordId: string | null;
+  summary: string;
+  /** @nullable */
+  proposedData: ReviewItemProposedData;
+  status: ReviewItemStatus;
+  /** @nullable */
+  resolutionNotes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  resolvedAt: string | null;
+}
+
 export interface PublicEntity {
   /** Permanent public entity ID */
   id: string;
@@ -1234,4 +1272,13 @@ export interface CoiRecordUpdate {
 export interface Error {
   error: string;
 }
+
+export type ListReviewItemsParams = {
+status?: ReviewItemStatus;
+/**
+ * Filter by review type
+ * @minLength 1
+ */
+reviewType?: string;
+};
 

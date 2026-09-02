@@ -25,6 +25,8 @@ import CompanyDetail from '@/pages/company-detail';
 import CommercialRiskProfilesList from '@/pages/commercial-risk-profiles-list';
 import CommercialRiskProfileNew from '@/pages/commercial-risk-profile-new';
 import CommercialRiskProfileDetail from '@/pages/commercial-risk-profile-detail';
+import ReviewItemsList from '@/pages/review-items-list';
+import ReviewItemDetail from '@/pages/review-item-detail';
 import {
   Route,
   Switch,
@@ -60,6 +62,8 @@ function Router() {
           <Route path="/commercial-risk-profiles" component={CommercialRiskProfilesList} />
           <Route path="/commercial-risk-profiles/new" component={CommercialRiskProfileNew} />
           <Route path="/commercial-risk-profiles/:id" component={CommercialRiskProfileDetail} />
+          <Route path="/review-items" component={ReviewItemsList} />
+          <Route path="/review-items/:id" component={ReviewItemDetail} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

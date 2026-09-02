@@ -18,6 +18,63 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * Returns review items with open items first.
+ * @summary List review items
+ */
+
+
+
+export const ListReviewItemsQueryParams = zod.object({
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']).optional(),
+  "reviewType": zod.coerce.string().min(1).optional().describe('Filter by review type')
+})
+
+export const ListReviewItemsResponseItem = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+export const ListReviewItemsResponse = zod.array(ListReviewItemsResponseItem)
+
+
+/**
+ * @summary Get a review item
+ */
+
+
+
+export const GetReviewItemParams = zod.object({
+  "id": zod.coerce.string().min(1).describe('Permanent review item ID')
+})
+
+export const GetReviewItemResponse = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+
+
+/**
  * Returns all public entities ordered by official name.
  * @summary List public entities
  */
