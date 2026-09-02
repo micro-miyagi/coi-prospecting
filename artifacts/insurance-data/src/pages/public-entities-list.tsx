@@ -5,10 +5,7 @@ import { useListPublicEntities } from '@workspace/api-client-react';
 import type { PublicEntity } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-
-function formatContact(entity: PublicEntity) {
-  return entity.publicRecordsContactName || entity.publicRecordsEmail || 'No contact listed';
-}
+import { formatContact, hasRecordsContact } from './public-entities-list-helpers';
 
 function formatLocation(entity: PublicEntity) {
   return [entity.city, entity.state].filter(Boolean).join(', ');
@@ -73,7 +70,7 @@ export default function PublicEntitiesList() {
           </div>
           <div className="px-1 sm:px-5">
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">With records contact</p>
-            <p className="mt-1 font-serif text-[27px] leading-none tracking-[-0.03em]" data-testid="text-contact-count">{isLoading ? '—' : entityList.filter((entity) => entity.publicRecordsEmail || entity.publicRecordsContactName).length}</p>
+            <p className="mt-1 font-serif text-[27px] leading-none tracking-[-0.03em]" data-testid="text-contact-count">{isLoading ? '—' : entityList.filter(hasRecordsContact).length}</p>
           </div>
           <div className="px-1 sm:px-5">
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Entity types</p>
