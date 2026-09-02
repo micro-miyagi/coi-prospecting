@@ -9,6 +9,7 @@
 export interface PublicEntityReference {
   id: string;
   officialName: string;
-  city: string;
+  /** @nullable */
+  city: string | null;
   state: string;
 }

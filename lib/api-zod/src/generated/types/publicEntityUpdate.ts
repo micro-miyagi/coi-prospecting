@@ -11,8 +11,8 @@ export interface PublicEntityUpdate {
   officialName?: string;
   /** @minLength 1 */
   entityType?: string;
-  /** @minLength 1 */
-  city?: string;
+  /** @nullable */
+  city?: string | null;
   /**
      * @minLength 2
      * @maxLength 2
@@ -24,6 +24,8 @@ export interface PublicEntityUpdate {
   publicRecordsContactName?: string | null;
   /** @nullable */
   publicRecordsEmail?: string | null;
+  /** @nullable */
+  publicRecordsPortalUrl?: string | null;
   /** @nullable */
   notes?: string | null;
 }

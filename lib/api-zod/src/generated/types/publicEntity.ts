@@ -11,7 +11,8 @@ export interface PublicEntity {
   id: string;
   officialName: string;
   entityType: string;
-  city: string;
+  /** @nullable */
+  city: string | null;
   state: string;
   /** @nullable */
   website: string | null;
@@ -19,6 +20,8 @@ export interface PublicEntity {
   publicRecordsContactName: string | null;
   /** @nullable */
   publicRecordsEmail: string | null;
+  /** @nullable */
+  publicRecordsPortalUrl: string | null;
   /** @nullable */
   notes: string | null;
   createdAt: Date;

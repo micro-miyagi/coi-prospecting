@@ -61,7 +61,8 @@ function DetailView({ entity, onEdit }: { entity: PublicEntity; onEdit: () => vo
           <div className="mt-7 space-y-4 border-t border-border/75 pt-5">
             {entity.publicRecordsContactName && <div className="flex items-center gap-3 text-sm"><UserRound size={15} className="text-muted-foreground" /><span data-testid="text-contact-name">{entity.publicRecordsContactName}</span></div>}
             {entity.publicRecordsEmail && <a href={`mailto:${entity.publicRecordsEmail}`} className="flex items-center gap-3 text-sm text-primary underline-offset-4 hover:underline" data-testid="link-contact-email"><Mail size={15} className="text-primary/70" /><span>{entity.publicRecordsEmail}</span></a>}
-            {!entity.publicRecordsContactName && !entity.publicRecordsEmail && <p className="text-sm italic text-muted-foreground">No records contact has been added.</p>}
+            {entity.publicRecordsPortalUrl && <a href={entity.publicRecordsPortalUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 break-all text-sm text-primary underline-offset-4 hover:underline" data-testid="link-contact-portal"><ExternalLink size={15} className="shrink-0 text-primary/70" /><span>{entity.publicRecordsPortalUrl}</span></a>}
+            {!entity.publicRecordsContactName && !entity.publicRecordsEmail && !entity.publicRecordsPortalUrl && <p className="text-sm italic text-muted-foreground">No records contact has been added.</p>}
           </div>
         </section>
       </div>
@@ -99,11 +100,12 @@ export default function PublicEntityDetail() {
     mutateRef.current({ id, data: {
       officialName: values.officialName.trim(),
       entityType: values.entityType.trim(),
-      city: values.city.trim(),
+      city: nullable(values.city),
       state: values.state.trim().toUpperCase(),
       website: nullable(values.website),
       publicRecordsContactName: nullable(values.publicRecordsContactName),
       publicRecordsEmail: nullable(values.publicRecordsEmail),
+      publicRecordsPortalUrl: nullable(values.publicRecordsPortalUrl),
       notes: nullable(values.notes),
     } }, {
       onSuccess: (updated) => {

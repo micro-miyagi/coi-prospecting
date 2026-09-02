@@ -153,6 +153,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /public-entities/import/preview:
+    post:
+      operationId: previewPublicEntityImport
+      tags: [public-entities]
+      summary: Preview a public entity CSV import
+      description: Validates and classifies a CSV without changing stored data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicEntityImportPreviewInput"
+      responses:
+        "200":
+          description: CSV validation and preview report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicEntityImportReport"
+        "400":
+          description: Invalid import request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /public-entities/{id}:
     parameters:
       - name: id
@@ -174,6 +199,12 @@ paths:
                 $ref: "#/components/schemas/PublicEntity"
         "404":
           description: Public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Public entity already exists
           content:
             application/json:
               schema:
@@ -204,6 +235,37 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Public entity already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /public-entities/import:
+    post:
+      operationId: importPublicEntities
+      tags: [public-entities]
+      summary: Import public entities from CSV
+      description: Revalidates and imports an approved CSV batch atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicEntityImportInput"
+      responses:
+        "201":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicEntityImportResult"
+        "400":
+          description: Invalid or unconfirmed import
           content:
             application/json:
               schema:
@@ -2626,7 +2688,7 @@ components:
         entityType:
           type: string
         city:
-          type: string
+          type: ["string", "null"]
         state:
           type: string
         website:
@@ -2634,6 +2696,8 @@ components:
         publicRecordsContactName:
           type: ["string", "null"]
         publicRecordsEmail:
+          type: ["string", "null"]
+        publicRecordsPortalUrl:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
@@ -2652,6 +2716,7 @@ components:
         - website
         - publicRecordsContactName
         - publicRecordsEmail
+        - publicRecordsPortalUrl
         - notes
         - createdAt
         - updatedAt
@@ -2665,8 +2730,7 @@ components:
           type: string
           minLength: 1
         city:
-          type: string
-          minLength: 1
+          type: ["string", "null"]
         state:
           type: string
           minLength: 2
@@ -2677,12 +2741,13 @@ components:
           type: ["string", "null"]
         publicRecordsEmail:
           type: ["string", "null"]
+        publicRecordsPortalUrl:
+          type: ["string", "null"]
         notes:
           type: ["string", "null"]
       required:
         - officialName
         - entityType
-        - city
         - state
     PublicEntityUpdate:
       type: object
@@ -2694,8 +2759,7 @@ components:
           type: string
           minLength: 1
         city:
-          type: string
-          minLength: 1
+          type: ["string", "null"]
         state:
           type: string
           minLength: 2
@@ -2706,8 +2770,150 @@ components:
           type: ["string", "null"]
         publicRecordsEmail:
           type: ["string", "null"]
+        publicRecordsPortalUrl:
+          type: ["string", "null"]
         notes:
           type: ["string", "null"]
+    PublicEntityImportPreviewInput:
+      type: object
+      properties:
+        csv:
+          type: string
+      required:
+        - csv
+    PublicEntityImportInput:
+      type: object
+      properties:
+        csv:
+          type: string
+        confirmed:
+          type: boolean
+      required:
+        - csv
+        - confirmed
+    PublicEntityImportStatus:
+      type: string
+      enum:
+        - ready
+        - already_exists
+        - duplicate_in_csv
+        - invalid
+    PublicEntityImportRow:
+      type: object
+      properties:
+        rowNumber:
+          type: number
+          description: Integer CSV row number
+        officialName:
+          type: string
+        entityType:
+          type: string
+        state:
+          type: string
+        city:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        publicRecordsContactName:
+          type: ["string", "null"]
+        publicRecordsEmail:
+          type: ["string", "null"]
+        publicRecordsPortalUrl:
+          type: ["string", "null"]
+        status:
+          $ref: "#/components/schemas/PublicEntityImportStatus"
+        errors:
+          type: array
+          items:
+            type: string
+      required:
+        - rowNumber
+        - officialName
+        - entityType
+        - state
+        - city
+        - website
+        - publicRecordsContactName
+        - publicRecordsEmail
+        - publicRecordsPortalUrl
+        - status
+        - errors
+    PublicEntityImportCounts:
+      type: object
+      properties:
+        readyToImport:
+          type: number
+          description: Integer count
+        alreadyExists:
+          type: number
+          description: Integer count
+        duplicateInCsv:
+          type: number
+          description: Integer count
+        invalid:
+          type: number
+          description: Integer count
+      required:
+        - readyToImport
+        - alreadyExists
+        - duplicateInCsv
+        - invalid
+    PublicEntityImportReport:
+      type: object
+      properties:
+        columns:
+          type: array
+          items:
+            type: string
+        ignoredColumns:
+          type: array
+          items:
+            type: string
+        csvErrors:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicEntityImportRow"
+        counts:
+          $ref: "#/components/schemas/PublicEntityImportCounts"
+        canImport:
+          type: boolean
+      required:
+        - columns
+        - ignoredColumns
+        - csvErrors
+        - rows
+        - counts
+        - canImport
+    PublicEntityImportResult:
+      type: object
+      properties:
+        createdCount:
+          type: number
+          description: Integer count
+        skippedCount:
+          type: number
+          description: Integer count
+        reviewItemCount:
+          type: number
+          description: Integer count
+        createdEntityIds:
+          type: array
+          items:
+            type: string
+        reviewItemIds:
+          type: array
+          items:
+            type: string
+      required:
+        - createdCount
+        - skippedCount
+        - reviewItemCount
+        - createdEntityIds
+        - reviewItemIds
     RecordsRequestStage:
       type: string
       enum:
@@ -2732,7 +2938,7 @@ components:
         officialName:
           type: string
         city:
-          type: string
+          type: ["string", "null"]
         state:
           type: string
       required:

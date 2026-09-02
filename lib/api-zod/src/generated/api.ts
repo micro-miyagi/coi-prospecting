@@ -82,11 +82,12 @@ export const ListPublicEntitiesResponseItem = zod.object({
   "id": zod.string().describe('Permanent public entity ID'),
   "officialName": zod.string(),
   "entityType": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string(),
   "website": zod.string().nullable(),
   "publicRecordsContactName": zod.string().nullable(),
   "publicRecordsEmail": zod.string().nullable(),
+  "publicRecordsPortalUrl": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -100,7 +101,6 @@ export const ListPublicEntitiesResponse = zod.array(ListPublicEntitiesResponseIt
  */
 
 
-
 export const createPublicEntityBodyStateMin = 2;
 export const createPublicEntityBodyStateMax = 2;
 
@@ -109,11 +109,12 @@ export const createPublicEntityBodyStateMax = 2;
 export const CreatePublicEntityBody = zod.object({
   "officialName": zod.string().min(1),
   "entityType": zod.string().min(1),
-  "city": zod.string().min(1),
+  "city": zod.string().nullish(),
   "state": zod.string().min(createPublicEntityBodyStateMin).max(createPublicEntityBodyStateMax),
   "website": zod.string().nullish(),
   "publicRecordsContactName": zod.string().nullish(),
   "publicRecordsEmail": zod.string().nullish(),
+  "publicRecordsPortalUrl": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -121,14 +122,50 @@ export const CreatePublicEntityResponse = zod.object({
   "id": zod.string().describe('Permanent public entity ID'),
   "officialName": zod.string(),
   "entityType": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string(),
   "website": zod.string().nullable(),
   "publicRecordsContactName": zod.string().nullable(),
   "publicRecordsEmail": zod.string().nullable(),
+  "publicRecordsPortalUrl": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Validates and classifies a CSV without changing stored data.
+ * @summary Preview a public entity CSV import
+ */
+export const PreviewPublicEntityImportBody = zod.object({
+  "csv": zod.string()
+})
+
+export const PreviewPublicEntityImportResponse = zod.object({
+  "columns": zod.array(zod.string()),
+  "ignoredColumns": zod.array(zod.string()),
+  "csvErrors": zod.array(zod.string()),
+  "rows": zod.array(zod.object({
+  "rowNumber": zod.number().describe('Integer CSV row number'),
+  "officialName": zod.string(),
+  "entityType": zod.string(),
+  "state": zod.string(),
+  "city": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "publicRecordsContactName": zod.string().nullable(),
+  "publicRecordsEmail": zod.string().nullable(),
+  "publicRecordsPortalUrl": zod.string().nullable(),
+  "status": zod.enum(['ready', 'already_exists', 'duplicate_in_csv', 'invalid']),
+  "errors": zod.array(zod.string())
+})),
+  "counts": zod.object({
+  "readyToImport": zod.number().describe('Integer count'),
+  "alreadyExists": zod.number().describe('Integer count'),
+  "duplicateInCsv": zod.number().describe('Integer count'),
+  "invalid": zod.number().describe('Integer count')
+}),
+  "canImport": zod.boolean()
 })
 
 
@@ -143,11 +180,12 @@ export const GetPublicEntityResponse = zod.object({
   "id": zod.string().describe('Permanent public entity ID'),
   "officialName": zod.string(),
   "entityType": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string(),
   "website": zod.string().nullable(),
   "publicRecordsContactName": zod.string().nullable(),
   "publicRecordsEmail": zod.string().nullable(),
+  "publicRecordsPortalUrl": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -164,7 +202,6 @@ export const UpdatePublicEntityParams = zod.object({
 
 
 
-
 export const updatePublicEntityBodyStateMin = 2;
 export const updatePublicEntityBodyStateMax = 2;
 
@@ -173,11 +210,12 @@ export const updatePublicEntityBodyStateMax = 2;
 export const UpdatePublicEntityBody = zod.object({
   "officialName": zod.string().min(1).optional(),
   "entityType": zod.string().min(1).optional(),
-  "city": zod.string().min(1).optional(),
+  "city": zod.string().nullish(),
   "state": zod.string().min(updatePublicEntityBodyStateMin).max(updatePublicEntityBodyStateMax).optional(),
   "website": zod.string().nullish(),
   "publicRecordsContactName": zod.string().nullish(),
   "publicRecordsEmail": zod.string().nullish(),
+  "publicRecordsPortalUrl": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
@@ -185,14 +223,33 @@ export const UpdatePublicEntityResponse = zod.object({
   "id": zod.string().describe('Permanent public entity ID'),
   "officialName": zod.string(),
   "entityType": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string(),
   "website": zod.string().nullable(),
   "publicRecordsContactName": zod.string().nullable(),
   "publicRecordsEmail": zod.string().nullable(),
+  "publicRecordsPortalUrl": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Revalidates and imports an approved CSV batch atomically.
+ * @summary Import public entities from CSV
+ */
+export const ImportPublicEntitiesBody = zod.object({
+  "csv": zod.string(),
+  "confirmed": zod.boolean()
+})
+
+export const ImportPublicEntitiesResponse = zod.object({
+  "createdCount": zod.number().describe('Integer count'),
+  "skippedCount": zod.number().describe('Integer count'),
+  "reviewItemCount": zod.number().describe('Integer count'),
+  "createdEntityIds": zod.array(zod.string()),
+  "reviewItemIds": zod.array(zod.string())
 })
 
 
@@ -206,7 +263,7 @@ export const ListRecordsRequestsResponseItem = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "state": zod.string(),
@@ -264,7 +321,7 @@ export const CreateRecordsRequestResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "state": zod.string(),
@@ -302,7 +359,7 @@ export const GetRecordsRequestResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "state": zod.string(),
@@ -361,7 +418,7 @@ export const UpdateRecordsRequestResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "state": zod.string(),
@@ -403,7 +460,7 @@ export const CreateOrUpdateRecordsRequestGmailDraftResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "state": zod.string(),
@@ -601,7 +658,7 @@ export const ListReturnedBusinessRecordsResponseItem = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -674,7 +731,7 @@ export const CreateReturnedBusinessRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -729,7 +786,7 @@ export const GetReturnedBusinessRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -805,7 +862,7 @@ export const UpdateReturnedBusinessRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -1067,7 +1124,7 @@ export const ListRecordsRequestReturnedBusinessRecordsResponseItem = zod.object(
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -1283,7 +1340,7 @@ export const CreateCompanyResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -1414,7 +1471,7 @@ export const GetCompanyResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -1554,7 +1611,7 @@ export const UpdateCompanyResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -1719,7 +1776,7 @@ export const CreateCompanyAddressResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -1862,7 +1919,7 @@ export const UpdateCompanyAddressResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -1995,7 +2052,7 @@ export const DeleteCompanyAddressResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -2160,7 +2217,7 @@ export const CreateCompanyBusinessClassificationResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -2307,7 +2364,7 @@ export const UpdateCompanyBusinessClassificationResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -2440,7 +2497,7 @@ export const DeleteCompanyBusinessClassificationResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -2596,7 +2653,7 @@ export const CreateCompanyWebsiteResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -2736,7 +2793,7 @@ export const UpdateCompanyWebsiteResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -2869,7 +2926,7 @@ export const DeleteCompanyWebsiteResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -3044,7 +3101,7 @@ export const CreateCompanyContactResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -3182,7 +3239,7 @@ export const UpdateCompanyContactResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -3314,7 +3371,7 @@ export const DeleteCompanyContactResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -3453,7 +3510,7 @@ export const AddCompanyContactPhoneResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -3586,7 +3643,7 @@ export const DeleteCompanyContactPhoneResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -3725,7 +3782,7 @@ export const AddCompanyContactEmailResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -3858,7 +3915,7 @@ export const DeleteCompanyContactEmailResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -4013,7 +4070,7 @@ export const CreateCompanyAlternateNameResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -4152,7 +4209,7 @@ export const UpdateCompanyAlternateNameResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -4284,7 +4341,7 @@ export const DeleteCompanyAlternateNameResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -4423,7 +4480,7 @@ export const ConnectCompanyReturnedBusinessRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -4556,7 +4613,7 @@ export const DisconnectCompanyReturnedBusinessRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -4757,7 +4814,7 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -5044,7 +5101,7 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -5339,7 +5396,7 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -5645,7 +5702,7 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -5948,7 +6005,7 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -6255,7 +6312,7 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -6547,7 +6604,7 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -6904,7 +6961,7 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -7213,7 +7270,7 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -7506,7 +7563,7 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -7808,7 +7865,7 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -8112,7 +8169,7 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -8406,7 +8463,7 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -8704,7 +8761,7 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -8996,7 +9053,7 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -9291,7 +9348,7 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -9580,7 +9637,7 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -9875,7 +9932,7 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),
@@ -10164,7 +10221,7 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "publicEntity": zod.object({
   "id": zod.string(),
   "officialName": zod.string(),
-  "city": zod.string(),
+  "city": zod.string().nullable(),
   "state": zod.string()
 }),
   "recordsRequestId": zod.string(),

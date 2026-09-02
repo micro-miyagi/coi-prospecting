@@ -13,11 +13,12 @@ import { Textarea } from '@/components/ui/textarea';
 const entitySchema = z.object({
   officialName: z.string().trim().min(1, 'Official name is required.'),
   entityType: z.string().trim().min(1, 'Entity type is required.'),
-  city: z.string().trim().min(1, 'City is required.'),
+  city: z.string().trim(),
   state: z.string().trim().length(2, 'Use the two-letter state abbreviation.').transform((value) => value.toUpperCase()),
   website: z.string().trim().url('Enter a valid URL.').or(z.literal('')).optional(),
   publicRecordsContactName: z.string().trim().optional(),
   publicRecordsEmail: z.string().trim().email('Enter a valid email address.').or(z.literal('')).optional(),
+  publicRecordsPortalUrl: z.string().trim().url('Enter a valid portal URL.').or(z.literal('')).optional(),
   notes: z.string().trim().optional(),
 });
 
@@ -51,11 +52,12 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
       form.reset({
         officialName: entity.officialName,
         entityType: entity.entityType,
-        city: entity.city,
+        city: entity.city ?? '',
         state: entity.state,
         website: entity.website ?? '',
         publicRecordsContactName: entity.publicRecordsContactName ?? '',
         publicRecordsEmail: entity.publicRecordsEmail ?? '',
+        publicRecordsPortalUrl: entity.publicRecordsPortalUrl ?? '',
         notes: entity.notes ?? '',
       });
     }
@@ -90,7 +92,7 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
             <div className="grid grid-cols-[1fr_92px] gap-4">
               <FormField control={form.control} name="city" render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-xs font-semibold text-foreground">City <span className="text-destructive">*</span></FormLabel>
+                  <FormLabel className="text-xs font-semibold text-foreground">City</FormLabel>
                   <FormControl><Input {...field} className={inputClass} placeholder="Portland" data-testid="input-city" /></FormControl>
                   <FormMessage />
                 </FormItem>
@@ -124,6 +126,14 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
               <FormItem>
                 <FormLabel className="text-xs font-semibold text-foreground">Email address</FormLabel>
                 <FormControl><Input {...field} value={field.value ?? ''} type="email" className={inputClass} placeholder="records@agency.gov" data-testid="input-contact-email" /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="publicRecordsPortalUrl" render={({ field }) => (
+              <FormItem className="md:col-span-2">
+                <FormLabel className="text-xs font-semibold text-foreground">Public records portal</FormLabel>
+                <FormControl><div className="relative"><ExternalLink size={15} className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground" /><Input {...field} value={field.value ?? ''} className={`${inputClass} pl-10`} placeholder="https://records.example.gov" data-testid="input-public-records-portal" /></div></FormControl>
+                <FormDescription className="text-[11px]">Optional. Use this when the agency routes requests through an online portal instead of email.</FormDescription>
                 <FormMessage />
               </FormItem>
             )} />

@@ -52,7 +52,8 @@ export interface PublicEntity {
   id: string;
   officialName: string;
   entityType: string;
-  city: string;
+  /** @nullable */
+  city: string | null;
   state: string;
   /** @nullable */
   website: string | null;
@@ -60,6 +61,8 @@ export interface PublicEntity {
   publicRecordsContactName: string | null;
   /** @nullable */
   publicRecordsEmail: string | null;
+  /** @nullable */
+  publicRecordsPortalUrl: string | null;
   /** @nullable */
   notes: string | null;
   createdAt: string;
@@ -71,8 +74,8 @@ export interface PublicEntityInput {
   officialName: string;
   /** @minLength 1 */
   entityType: string;
-  /** @minLength 1 */
-  city: string;
+  /** @nullable */
+  city?: string | null;
   /**
      * @minLength 2
      * @maxLength 2
@@ -85,6 +88,8 @@ export interface PublicEntityInput {
   /** @nullable */
   publicRecordsEmail?: string | null;
   /** @nullable */
+  publicRecordsPortalUrl?: string | null;
+  /** @nullable */
   notes?: string | null;
 }
 
@@ -93,8 +98,8 @@ export interface PublicEntityUpdate {
   officialName?: string;
   /** @minLength 1 */
   entityType?: string;
-  /** @minLength 1 */
-  city?: string;
+  /** @nullable */
+  city?: string | null;
   /**
      * @minLength 2
      * @maxLength 2
@@ -107,7 +112,79 @@ export interface PublicEntityUpdate {
   /** @nullable */
   publicRecordsEmail?: string | null;
   /** @nullable */
+  publicRecordsPortalUrl?: string | null;
+  /** @nullable */
   notes?: string | null;
+}
+
+export interface PublicEntityImportPreviewInput {
+  csv: string;
+}
+
+export interface PublicEntityImportInput {
+  csv: string;
+  confirmed: boolean;
+}
+
+export type PublicEntityImportStatus = typeof PublicEntityImportStatus[keyof typeof PublicEntityImportStatus];
+
+
+export const PublicEntityImportStatus = {
+  ready: 'ready',
+  already_exists: 'already_exists',
+  duplicate_in_csv: 'duplicate_in_csv',
+  invalid: 'invalid',
+} as const;
+
+export interface PublicEntityImportRow {
+  /** Integer CSV row number */
+  rowNumber: number;
+  officialName: string;
+  entityType: string;
+  state: string;
+  /** @nullable */
+  city: string | null;
+  /** @nullable */
+  website: string | null;
+  /** @nullable */
+  publicRecordsContactName: string | null;
+  /** @nullable */
+  publicRecordsEmail: string | null;
+  /** @nullable */
+  publicRecordsPortalUrl: string | null;
+  status: PublicEntityImportStatus;
+  errors: string[];
+}
+
+export interface PublicEntityImportCounts {
+  /** Integer count */
+  readyToImport: number;
+  /** Integer count */
+  alreadyExists: number;
+  /** Integer count */
+  duplicateInCsv: number;
+  /** Integer count */
+  invalid: number;
+}
+
+export interface PublicEntityImportReport {
+  columns: string[];
+  ignoredColumns: string[];
+  csvErrors: string[];
+  rows: PublicEntityImportRow[];
+  counts: PublicEntityImportCounts;
+  canImport: boolean;
+}
+
+export interface PublicEntityImportResult {
+  /** Integer count */
+  createdCount: number;
+  /** Integer count */
+  skippedCount: number;
+  /** Integer count */
+  reviewItemCount: number;
+  createdEntityIds: string[];
+  reviewItemIds: string[];
 }
 
 export type RecordsRequestStage = typeof RecordsRequestStage[keyof typeof RecordsRequestStage];
@@ -135,7 +212,8 @@ export const RecordsRequestStatus = {
 export interface PublicEntityReference {
   id: string;
   officialName: string;
-  city: string;
+  /** @nullable */
+  city: string | null;
   state: string;
 }
 

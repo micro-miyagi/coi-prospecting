@@ -21,6 +21,8 @@ export interface CreateReviewItemInput {
   resolvedAt?: Date | null;
 }
 
+type ReviewItemDbExecutor = Pick<typeof db, "insert" | "select">;
+
 function normalizeOptional(value: string | null | undefined) {
   if (value === undefined || value === null) return null;
   const trimmed = value.trim();
@@ -33,6 +35,7 @@ function permanentId() {
 
 export async function createReviewItem(
   input: CreateReviewItemInput,
+  executor: ReviewItemDbExecutor = db,
 ): Promise<ReviewItem> {
   const relatedRecordType = normalizeOptional(input.relatedRecordType);
   const relatedRecordId = normalizeOptional(input.relatedRecordId);
@@ -59,7 +62,7 @@ export async function createReviewItem(
 
   insertReviewItemSchema.parse(values);
 
-  const [created] = await db
+  const [created] = await executor
     .insert(reviewItemsTable)
     .values(values)
     .onConflictDoNothing({
@@ -69,7 +72,7 @@ export async function createReviewItem(
 
   if (created) return created;
 
-  const [existing] = await db
+  const [existing] = await executor
     .select()
     .from(reviewItemsTable)
     .where(

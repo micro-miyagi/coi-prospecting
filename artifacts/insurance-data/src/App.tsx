@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import PublicEntitiesList from '@/pages/public-entities-list';
+import PublicEntitiesImport from '@/pages/public-entities-import';
 import PublicEntityNew from '@/pages/public-entity-new';
 import PublicEntityDetail from '@/pages/public-entity-detail';
 import RecordsRequestsList from '@/pages/records-requests-list';
@@ -43,6 +44,7 @@ function Router() {
         <Switch>
           <Route path="/" component={PublicEntitiesList} />
           <Route path="/public-entities" component={PublicEntitiesList} />
+          <Route path="/public-entities/import" component={PublicEntitiesImport} />
           <Route path="/public-entities/new" component={PublicEntityNew} />
           <Route path="/public-entities/:id" component={PublicEntityDetail} />
           <Route path="/records-requests" component={RecordsRequestsList} />

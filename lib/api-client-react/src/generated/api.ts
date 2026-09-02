@@ -63,6 +63,10 @@ import type {
   ProfileCoiRecordConnectionInput,
   ProfileReturnedBusinessRecordConnectionInput,
   PublicEntity,
+  PublicEntityImportInput,
+  PublicEntityImportPreviewInput,
+  PublicEntityImportReport,
+  PublicEntityImportResult,
   PublicEntityInput,
   PublicEntityUpdate,
   RecordsRequest,
@@ -495,6 +499,78 @@ export const useCreatePublicEntity = <TError = ErrorType<Error>,
       return useMutation(getCreatePublicEntityMutationOptions(options));
     }
 
+export const getPreviewPublicEntityImportUrl = () => {
+
+
+
+
+  return `/api/public-entities/import/preview`
+}
+
+/**
+ * Validates and classifies a CSV without changing stored data.
+ * @summary Preview a public entity CSV import
+ */
+export const previewPublicEntityImport = async (publicEntityImportPreviewInput: PublicEntityImportPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<PublicEntityImportReport> => {
+
+  return customFetch<PublicEntityImportReport>(getPreviewPublicEntityImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(publicEntityImportPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewPublicEntityImportMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPublicEntityImport>>, TError,{data: BodyType<PublicEntityImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewPublicEntityImport>>, TError,{data: BodyType<PublicEntityImportPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewPublicEntityImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewPublicEntityImport>>, {data: BodyType<PublicEntityImportPreviewInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewPublicEntityImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewPublicEntityImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewPublicEntityImport>>>
+    export type PreviewPublicEntityImportMutationBody = BodyType<PublicEntityImportPreviewInput>
+    export type PreviewPublicEntityImportMutationError = ErrorType<Error>
+
+    /**
+ * @summary Preview a public entity CSV import
+ */
+export const usePreviewPublicEntityImport = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPublicEntityImport>>, TError,{data: BodyType<PublicEntityImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewPublicEntityImport>>,
+        TError,
+        {data: BodyType<PublicEntityImportPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewPublicEntityImportMutationOptions(options));
+    }
+
 export const getGetPublicEntityUrl = (id: string,) => {
 
 
@@ -643,6 +719,78 @@ export const useUpdatePublicEntity = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getUpdatePublicEntityMutationOptions(options));
+    }
+
+export const getImportPublicEntitiesUrl = () => {
+
+
+
+
+  return `/api/public-entities/import`
+}
+
+/**
+ * Revalidates and imports an approved CSV batch atomically.
+ * @summary Import public entities from CSV
+ */
+export const importPublicEntities = async (publicEntityImportInput: PublicEntityImportInput, options?: Parameters<typeof customFetch>[1]): Promise<PublicEntityImportResult> => {
+
+  return customFetch<PublicEntityImportResult>(getImportPublicEntitiesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(publicEntityImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportPublicEntitiesMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPublicEntities>>, TError,{data: BodyType<PublicEntityImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importPublicEntities>>, TError,{data: BodyType<PublicEntityImportInput>}, TContext> => {
+
+const mutationKey = ['importPublicEntities'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importPublicEntities>>, {data: BodyType<PublicEntityImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importPublicEntities(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportPublicEntitiesMutationResult = NonNullable<Awaited<ReturnType<typeof importPublicEntities>>>
+    export type ImportPublicEntitiesMutationBody = BodyType<PublicEntityImportInput>
+    export type ImportPublicEntitiesMutationError = ErrorType<Error>
+
+    /**
+ * @summary Import public entities from CSV
+ */
+export const useImportPublicEntities = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPublicEntities>>, TError,{data: BodyType<PublicEntityImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importPublicEntities>>,
+        TError,
+        {data: BodyType<PublicEntityImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportPublicEntitiesMutationOptions(options));
     }
 
 export const getListRecordsRequestsUrl = () => {

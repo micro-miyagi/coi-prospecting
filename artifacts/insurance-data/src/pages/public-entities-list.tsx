@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { AlertCircle, ArrowUpRight, Building2, ChevronDown, Inbox, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Building2, ChevronDown, FileUp, Inbox, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useListPublicEntities } from '@workspace/api-client-react';
 import type { PublicEntity } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -51,9 +51,14 @@ export default function PublicEntitiesList() {
               <h1 className="mt-3 font-serif text-[clamp(2.2rem,5vw,3.55rem)] leading-[0.98] tracking-[-0.045em] text-foreground" data-testid="heading-public-entities">Public entities</h1>
               <p className="mt-3 max-w-[550px] text-[15px] leading-6 text-muted-foreground">The government organizations that receive records requests and produce source records.</p>
             </div>
-            <Link href="/public-entities/new" data-testid="link-add-public-entity">
-              <Button className="h-11 gap-2 rounded-md px-4"><Plus size={16} /> Add public entity</Button>
-            </Link>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Link href="/public-entities/import" data-testid="link-import-public-entities">
+                <Button variant="outline" className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><FileUp size={16} /> Import CSV</Button>
+              </Link>
+              <Link href="/public-entities/new" data-testid="link-add-public-entity">
+                <Button className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><Plus size={16} /> Add public entity</Button>
+              </Link>
+            </div>
           </div>
         </div>
 

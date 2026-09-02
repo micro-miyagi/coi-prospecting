@@ -23,11 +23,12 @@ export default function PublicEntityNew() {
     mutateRef.current({ data: {
       officialName: values.officialName.trim(),
       entityType: values.entityType.trim(),
-      city: values.city.trim(),
+      city: nullable(values.city),
       state: values.state.trim().toUpperCase(),
       website: nullable(values.website),
       publicRecordsContactName: nullable(values.publicRecordsContactName),
       publicRecordsEmail: nullable(values.publicRecordsEmail),
+      publicRecordsPortalUrl: nullable(values.publicRecordsPortalUrl),
       notes: nullable(values.notes),
     } }, {
       onSuccess: (entity) => {
