@@ -9,6 +9,8 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/api-server run build` — build the API and one-pass worker
+- `pnpm --filter @workspace/api-server run worker` — run one worker pass
 - Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
@@ -43,3 +45,8 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+
+## Background processing
+
+- Background work must run through the separate worker command, not an Express timer.
+- Processing jobs provide at-least-once execution; each future handler must protect itself against duplicate delivery.
