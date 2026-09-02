@@ -95,7 +95,10 @@ export function normalizePublicEntityIdentity(
   officialName: string,
   state: string,
 ): string {
-  return `${officialName.trim().toLowerCase()}\u0000${state.trim().toUpperCase()}`;
+  return JSON.stringify([
+    officialName.trim().toLowerCase(),
+    state.trim().toUpperCase(),
+  ]);
 }
 
 function isValidEmail(value: string): boolean {
@@ -369,6 +372,16 @@ export async function importPublicEntities(
   }
 
   const readyRows = report.rows.filter((row) => row.status === "ready");
+  if (readyRows.length === 0) {
+    return {
+      createdCount: 0,
+      skippedCount: report.rows.length,
+      reviewItemCount: 0,
+      createdEntityIds: [],
+      reviewItemIds: [],
+    };
+  }
+
   const result = await db.transaction(async (transaction) => {
     const inserted = await transaction
       .insert(publicEntitiesTable)

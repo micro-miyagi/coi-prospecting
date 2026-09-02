@@ -28,12 +28,59 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 const requiredColumns = ['officialName', 'entityType', 'state'];
+const maxFileBytes = 2 * 1024 * 1024;
+const maxDataRows = 2_000;
 const statusCopy: Record<PublicEntityImportRow['status'], { label: string; className: string }> = {
   ready: { label: 'Ready', className: 'border-chart-3/25 bg-chart-3/10 text-chart-3' },
   already_exists: { label: 'Already exists', className: 'border-border bg-muted text-muted-foreground' },
   duplicate_in_csv: { label: 'Duplicate in CSV', className: 'border-accent/45 bg-accent/15 text-primary' },
   invalid: { label: 'Invalid', className: 'border-destructive/25 bg-destructive/10 text-destructive' },
 };
+
+function countCsvRecords(csv: string) {
+  let records = 0;
+  let field = '';
+  let row: string[] = [];
+  let inQuotes = false;
+
+  const finishRecord = () => {
+    row.push(field);
+    if (row.some((value) => value.trim() !== '')) records += 1;
+    field = '';
+    row = [];
+  };
+
+  for (let index = 0; index < csv.length; index += 1) {
+    const character = csv[index];
+    if (inQuotes) {
+      if (character === '"') {
+        if (csv[index + 1] === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += character;
+      }
+      continue;
+    }
+    if (character === '"' && field.length === 0) {
+      inQuotes = true;
+    } else if (character === ',') {
+      row.push(field);
+      field = '';
+    } else if (character === '\n' || character === '\r') {
+      if (character === '\r' && csv[index + 1] === '\n') index += 1;
+      finishRecord();
+    } else {
+      field += character;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) finishRecord();
+  return records;
+}
 
 function CountCard({
   label,
@@ -153,10 +200,10 @@ function ConfirmDialog({
           </div>
           <button type="button" onClick={onCancel} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close confirmation" data-testid="button-close-confirm-import"><X size={17} /></button>
         </div>
-        <p className="mt-5 text-sm leading-6 text-muted-foreground">The server will revalidate <span className="font-semibold text-foreground">{report.counts.readyToImport} ready rows</span> from <span className="font-semibold text-foreground">{fileName}</span>. Existing, duplicate, and invalid rows will not create records.</p>
+        <p className="mt-5 text-sm leading-6 text-muted-foreground">The server will revalidate <span className="font-semibold text-foreground">{report.counts.readyToImport} ready rows</span> from <span className="font-semibold text-foreground">{fileName}</span>. Existing and duplicate rows are skipped. Invalid rows block the entire import.</p>
         <div className="mt-5 grid grid-cols-2 gap-3 rounded-lg border border-border/80 bg-muted/25 p-4 text-xs">
           <div><span className="text-muted-foreground">Will create</span><strong className="mt-1 block text-base text-chart-3">{report.counts.readyToImport}</strong></div>
-          <div><span className="text-muted-foreground">Will skip or review</span><strong className="mt-1 block text-base text-foreground">{report.rows.length - report.counts.readyToImport}</strong></div>
+          <div><span className="text-muted-foreground">Will skip</span><strong className="mt-1 block text-base text-foreground">{report.rows.length - report.counts.readyToImport}</strong></div>
         </div>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="ghost" onClick={onCancel} data-testid="button-cancel-confirm-import">Go back</Button>
@@ -176,7 +223,7 @@ function ImportSuccess({ result, onBack }: { result: PublicEntityImportResult; o
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-chart-3/30 bg-chart-3/10 text-chart-3"><CheckCircle2 size={27} /></span>
       <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.17em] text-chart-3">Directory updated</p>
       <h1 className="mt-2 font-serif text-[32px] tracking-[-0.04em]">Import complete</h1>
-      <p className="mx-auto mt-3 max-w-[440px] text-sm leading-6 text-muted-foreground">The import was accepted and the directory is ready to use. Records that needed attention were held for review.</p>
+      <p className="mx-auto mt-3 max-w-[460px] text-sm leading-6 text-muted-foreground">New entities were added. Existing entities were skipped, and invalid rows would have blocked the import. Only portal-only entities were sent to the Review Queue.</p>
       <div className="mt-8 grid grid-cols-3 divide-x divide-border rounded-lg border border-border/80 bg-muted/20 py-4">
         <div><strong className="block font-serif text-2xl text-chart-3" data-testid="text-created-count">{result.createdCount}</strong><span className="mt-1 block font-mono text-[9px] uppercase tracking-wider text-muted-foreground">Created</span></div>
         <div><strong className="block font-serif text-2xl" data-testid="text-skipped-count">{result.skippedCount}</strong><span className="mt-1 block font-mono text-[9px] uppercase tracking-wider text-muted-foreground">Skipped</span></div>
@@ -211,6 +258,12 @@ export default function PublicEntitiesImport() {
       setFileError('Choose a CSV file to continue.');
       return;
     }
+    if (file.size > maxFileBytes) {
+      setFileName('');
+      setCsvText('');
+      setFileError('Choose a CSV file that is 2 MB or smaller.');
+      return;
+    }
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
@@ -218,6 +271,12 @@ export default function PublicEntitiesImport() {
       if (!text.trim()) {
         setCsvText('');
         setFileError('This CSV is empty. Choose a file with a header row and at least one data row.');
+        return;
+      }
+      const dataRows = Math.max(0, countCsvRecords(text) - 1);
+      if (dataRows > maxDataRows) {
+        setCsvText('');
+        setFileError('Choose a CSV with 2,000 data rows or fewer.');
         return;
       }
       setCsvText(text);
@@ -288,7 +347,7 @@ export default function PublicEntitiesImport() {
             <button type="button" onClick={() => inputRef.current?.click()} className="mt-6 flex min-h-[150px] w-full flex-col items-center justify-center rounded-lg border border-dashed border-primary/30 bg-accent/7 px-5 text-center hover:border-primary/55 hover:bg-accent/12" data-testid="button-choose-import-file">
               <FileSpreadsheet size={25} className="text-primary/75" />
               <span className="mt-3 text-sm font-semibold text-foreground">{fileName || 'Select a CSV file'}</span>
-              <span className="mt-1 text-xs text-muted-foreground">{fileName ? 'Choose a different file' : 'UTF-8 files only · nothing is stored'}</span>
+              <span className="mt-1 text-xs text-muted-foreground">{fileName ? 'Choose a different file' : 'UTF-8 CSV · 2 MB maximum · 2,000 data rows maximum'}</span>
             </button>
             <Input ref={inputRef} type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => handleFile(event.target.files?.[0])} data-testid="input-import-file" />
             {fileError && <p className="mt-3 flex items-start gap-2 text-xs text-destructive" data-testid="error-import-file"><AlertCircle size={14} className="mt-0.5 shrink-0" />{fileError}</p>}
@@ -302,10 +361,11 @@ export default function PublicEntitiesImport() {
           <div className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Schema reference</p>
             <h2 className="mt-1 font-serif text-[24px] tracking-[-0.03em]">Columns we understand</h2>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">Headers are matched by name. Required fields must be present in the header row; the remaining supported fields are optional.</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">Headers are matched by name. Each row requires an official name, entity type, two-letter state, and at least one valid public-records email address or portal URL.</p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {requiredColumns.map((column) => <div key={column} className="flex items-center gap-2 rounded-md border border-primary/15 bg-accent/8 px-3 py-2.5 text-xs"><Check size={13} className="text-chart-3" /><code className="text-foreground">{column}</code><span className="ml-auto font-mono text-[9px] uppercase text-primary/65">Required</span></div>)}
-              {['city', 'website', 'publicRecordsContactName', 'publicRecordsEmail', 'publicRecordsPortalUrl'].map((column) => <div key={column} className="flex items-center gap-2 rounded-md border border-border/75 bg-muted/20 px-3 py-2.5 text-xs"><span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/45" /><code className="truncate text-muted-foreground">{column}</code><span className="ml-auto font-mono text-[9px] uppercase text-muted-foreground/75">Optional</span></div>)}
+              {['city', 'website', 'publicRecordsContactName'].map((column) => <div key={column} className="flex items-center gap-2 rounded-md border border-border/75 bg-muted/20 px-3 py-2.5 text-xs"><span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/45" /><code className="truncate text-muted-foreground">{column}</code><span className="ml-auto font-mono text-[9px] uppercase text-muted-foreground/75">Optional</span></div>)}
+              {['publicRecordsEmail', 'publicRecordsPortalUrl'].map((column) => <div key={column} className="flex items-center gap-2 rounded-md border border-primary/15 bg-accent/8 px-3 py-2.5 text-xs"><Check size={13} className="text-chart-3" /><code className="truncate text-foreground">{column}</code><span className="ml-auto font-mono text-[9px] uppercase text-primary/65">One required</span></div>)}
             </div>
             <p className="mt-5 flex items-start gap-2 border-t border-border/70 pt-4 text-[11px] leading-5 text-muted-foreground"><Info size={14} className="mt-0.5 shrink-0 text-primary/65" />Extra columns are ignored, never written to a public entity record.</p>
           </div>

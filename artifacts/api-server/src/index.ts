@@ -1,5 +1,10 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { pool } from "@workspace/db";
+
+pool.on("error", (err) => {
+  logger.error({ err }, "Unexpected idle PostgreSQL client error");
+});
 
 const rawPort = process.env["PORT"];
 

@@ -10,6 +10,10 @@ function formatContact(entity: PublicEntity) {
   return entity.publicRecordsContactName || entity.publicRecordsEmail || 'No contact listed';
 }
 
+function formatLocation(entity: PublicEntity) {
+  return [entity.city, entity.state].filter(Boolean).join(', ');
+}
+
 function EntitySkeleton() {
   return (
     <div className="space-y-2" data-testid="loading-entities">
@@ -125,7 +129,7 @@ export default function PublicEntitiesList() {
                       <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground" data-testid={`text-entity-id-${entity.id}`}>{entity.id}</p>
                     </div>
                     <div className="flex items-center gap-2 md:block"><span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">Type</span><span className="text-xs text-muted-foreground">{entity.entityType}</span></div>
-                    <div className="flex items-center gap-2 md:block"><span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">Location</span><span className="text-xs text-foreground/75">{entity.city}, {entity.state}</span></div>
+                    <div className="flex items-center gap-2 md:block"><span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">Location</span><span className="text-xs text-foreground/75">{formatLocation(entity)}</span></div>
                     <div className="flex items-center gap-2 md:block"><span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">Contact</span><span className={`truncate text-xs ${formatContact(entity) === 'No contact listed' ? 'italic text-muted-foreground/70' : 'text-foreground/75'}`}>{formatContact(entity)}</span></div>
                     <ArrowUpRight size={15} className="hidden text-muted-foreground/50 group-hover:text-primary md:block" />
                   </Link>

@@ -174,6 +174,21 @@ test("manual public entities require state and a valid request channel", async (
     }),
   });
   assert.equal(duplicate.status, 409);
+  assert.deepEqual(await duplicate.json(), {
+    error: "A public entity with this official name and state already exists.",
+  });
+
+  const duplicateUpdate = await api(`/public-entities/${both.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      officialName: ` ${emailOnly.officialName.toUpperCase()} `,
+      state: "ny",
+    }),
+  });
+  assert.equal(duplicateUpdate.status, 409);
+  assert.deepEqual(await duplicateUpdate.json(), {
+    error: "A public entity with this official name and state already exists.",
+  });
 
   const update = await api(`/public-entities/${both.id}`, {
     method: "PATCH",

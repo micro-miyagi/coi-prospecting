@@ -19,6 +19,7 @@ import {
   previewPublicEntityImport,
   PublicEntityImportValidationError,
 } from "../lib/public-entity-import";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -74,12 +75,20 @@ function duplicateError() {
 }
 
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: string }).code === "23505"
-  );
+  const seen = new Set<unknown>();
+  let current = error;
+
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    if ("code" in current && (current as { code?: string }).code === "23505") {
+      return true;
+    }
+    seen.add(current);
+    current = "cause" in current
+      ? (current as { cause?: unknown }).cause
+      : undefined;
+  }
+
+  return false;
 }
 
 router.get("/public-entities", async (_req, res): Promise<void> => {
@@ -135,7 +144,9 @@ router.post("/public-entities", async (req, res): Promise<void> => {
       res.status(409).json({ error: duplicateError() });
       return;
     }
-    throw error;
+    logger.error({ err: error }, "Public entity creation failed");
+    res.status(500).json({ error: "The public entity could not be created." });
+    return;
   }
 
   res.status(201).json(CreatePublicEntityResponse.parse(entity));
@@ -258,7 +269,9 @@ router.patch("/public-entities/:id", async (req, res): Promise<void> => {
       res.status(409).json({ error: duplicateError() });
       return;
     }
-    throw error;
+    logger.error({ err: error }, "Public entity update failed");
+    res.status(500).json({ error: "The public entity could not be updated." });
+    return;
   }
 
   if (!entity) {
@@ -297,7 +310,11 @@ router.post("/public-entities/import", async (req, res): Promise<void> => {
       res.status(400).json({ error: error.message, report: error.report });
       return;
     }
-    throw error;
+    logger.error({ err: error }, "Public entity import failed");
+    res.status(500).json({
+      error: "The import could not be completed. No records were changed.",
+    });
+    return;
   }
 });
 

@@ -23,6 +23,10 @@ function nullable(value?: string) {
   return trimmed ? trimmed : null;
 }
 
+function formatLocation(entity: PublicEntity) {
+  return [entity.city, entity.state].filter(Boolean).join(', ');
+}
+
 function DetailSkeleton() {
   return (
     <div className="animate-pulse space-y-5" data-testid="loading-entity">
@@ -46,7 +50,7 @@ function DetailView({ entity, onEdit }: { entity: PublicEntity; onEdit: () => vo
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-chart-3/25 bg-chart-3/10 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-chart-3"><CheckCircle2 size={12} /> Active</span>
           </div>
           <div className="mt-8 space-y-4 border-t border-border/75 pt-5">
-            <div className="flex items-center gap-3 text-sm"><MapPin size={16} className="text-primary/70" /><span data-testid="text-entity-location">{entity.city}, {entity.state}</span></div>
+            <div className="flex items-center gap-3 text-sm"><MapPin size={16} className="text-primary/70" /><span data-testid="text-entity-location">{formatLocation(entity)}</span></div>
             <div className="flex items-center gap-3 text-sm"><CalendarDays size={16} className="text-primary/70" /><span className="text-muted-foreground">Added {dateLabel(entity.createdAt)}</span></div>
           </div>
         </section>

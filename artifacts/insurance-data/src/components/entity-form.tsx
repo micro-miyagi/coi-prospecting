@@ -14,12 +14,26 @@ const entitySchema = z.object({
   officialName: z.string().trim().min(1, 'Official name is required.'),
   entityType: z.string().trim().min(1, 'Entity type is required.'),
   city: z.string().trim(),
-  state: z.string().trim().length(2, 'Use the two-letter state abbreviation.').transform((value) => value.toUpperCase()),
+  state: z.string().trim().regex(/^[A-Za-z]{2}$/, 'Use exactly two letters for the state abbreviation.').transform((value) => value.toUpperCase()),
   website: z.string().trim().url('Enter a valid URL.').or(z.literal('')).optional(),
   publicRecordsContactName: z.string().trim().optional(),
   publicRecordsEmail: z.string().trim().email('Enter a valid email address.').or(z.literal('')).optional(),
   publicRecordsPortalUrl: z.string().trim().url('Enter a valid portal URL.').or(z.literal('')).optional(),
   notes: z.string().trim().optional(),
+}).superRefine((values, context) => {
+  if (!values.publicRecordsEmail && !values.publicRecordsPortalUrl) {
+    const message = 'Enter a public-records email address or portal URL.';
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['publicRecordsEmail'],
+      message,
+    });
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['publicRecordsPortalUrl'],
+      message,
+    });
+  }
 });
 
 export type EntityFormValues = z.input<typeof entitySchema>;
@@ -43,6 +57,7 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
       website: '',
       publicRecordsContactName: '',
       publicRecordsEmail: '',
+      publicRecordsPortalUrl: '',
       notes: '',
     },
   });
@@ -112,7 +127,7 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
           <div className="mb-6">
             <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Records desk</p>
             <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Public records contact</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Add the most useful point of contact for future requests.</p>
+            <p className="mt-1 text-xs text-muted-foreground">At least one valid public-records email address or portal URL is required.</p>
           </div>
           <div className="grid gap-5 md:grid-cols-2">
             <FormField control={form.control} name="publicRecordsContactName" render={({ field }) => (
@@ -126,6 +141,7 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
               <FormItem>
                 <FormLabel className="text-xs font-semibold text-foreground">Email address</FormLabel>
                 <FormControl><Input {...field} value={field.value ?? ''} type="email" className={inputClass} placeholder="records@agency.gov" data-testid="input-contact-email" /></FormControl>
+                <FormDescription className="text-[11px]">Required when no portal URL is provided.</FormDescription>
                 <FormMessage />
               </FormItem>
             )} />
@@ -133,7 +149,7 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
               <FormItem className="md:col-span-2">
                 <FormLabel className="text-xs font-semibold text-foreground">Public records portal</FormLabel>
                 <FormControl><div className="relative"><ExternalLink size={15} className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground" /><Input {...field} value={field.value ?? ''} className={`${inputClass} pl-10`} placeholder="https://records.example.gov" data-testid="input-public-records-portal" /></div></FormControl>
-                <FormDescription className="text-[11px]">Optional. Use this when the agency routes requests through an online portal instead of email.</FormDescription>
+                <FormDescription className="text-[11px]">Required when no public-records email is provided.</FormDescription>
                 <FormMessage />
               </FormItem>
             )} />
