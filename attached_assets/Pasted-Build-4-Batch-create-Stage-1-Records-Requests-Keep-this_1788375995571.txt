@@ -1,0 +1,132 @@
+Build 4: Batch-create Stage 1 Records Requests
+
+Keep this build small. Do not create or send Gmail messages yet.
+
+Before coding:
+
+* Start from the current Replit and GitHub `main` branches after publishing finishes.
+* Confirm the current code includes the completed district CSV import.
+* Publishing may create an empty deployment commit. Do not treat that as a problem.
+* Stop only if there are real uncommitted source changes or real source-code differences.
+* Do not reset or discard existing work.
+
+Goal
+
+Let the operator select Ohio Public Entities and create Stage 1 Records Request records for them in one batch.
+
+Operator workflow
+
+1. Add a **Create Stage 1 requests** button to the Records Requests page.
+2. Open a simple batch-creation page.
+3. Require one records start date and one records end date.
+4. Require the start date to be on or before the end date.
+5. Show a searchable list of Ohio Public Entities.
+6. Allow individual selection, **Select all shown**, and **Clear selection**.
+7. Only entities with a valid public-records email can be selected.
+8. Entities with both an email and portal URL can be selected.
+9. Show portal-only entities as **Manual portal submission** and leave them unavailable for selection. Do not create another Review Item for them.
+10. Show a preview before creating anything. Include:
+
+* Selected entity count
+* Entity names and email addresses
+* Records date range
+* Existing requests that will be skipped
+* One completed request-text example
+
+11. Require confirmation before creating the records.
+12. Show the final created and skipped counts, with a link to the Records Requests list.
+
+Use this exact Stage 1 request template:
+
+Hello,
+
+Pursuant to Ohio Revised Code §149.43, please provide an electronic copy of an existing report, list, index, or database export that identifies all vendors or payees with financial activity involving [DISTRICT NAME] from [START DATE] through [END DATE].
+
+The record(s) must include:
+
+1. Vendor/payee name
+2. Vendor/payee ID, number, or code
+
+If available, please provide the record in CSV or Excel format.
+
+If this request cannot be fulfilled as stated, pursuant to Ohio Revised Code §149.43(B)(2), please explain how the relevant records are kept so that I may revise the request accordingly.
+
+Thank you for your time.
+
+Generate the text with ordinary application code. Do not use OpenAI.
+
+Replace:
+
+* `[DISTRICT NAME]` with the stored official Public Entity name.
+* `[START DATE]` and `[END DATE]` with readable dates such as `August 28, 2025`.
+
+Create each request with:
+
+* Stage: `Stage 1`
+* Status: `Draft`
+* Short title: `Vendor/payee list`
+* Recipient email copied from the Public Entity
+* Portal URL copied when available
+* Entered records start and end dates
+* Next action: `Create Gmail draft`
+* Date sent: empty
+* Gmail draft ID: empty
+* Gmail thread ID: empty
+* Gmail draft-created date: empty
+* Follow-up date: empty
+
+Reuse the existing state counter and permanent ID format, such as `OH-PRR-000001`.
+
+Duplicate protection
+
+Treat the Public Entity, Stage 1, records start date, and records end date as one unique request.
+
+* If that request already exists, skip it without changing it.
+* Repeating the batch must not create duplicates.
+* Two concurrent submissions must not create duplicates.
+* Add the smallest database-level unique protection needed.
+* Do not add a request-batch table.
+* Create the valid new records in one database transaction.
+* If the selection contains an invalid or non-Ohio entity, create nothing and return a clear error.
+
+Before adding the unique database rule, check existing records for conflicts. If conflicts exist, report them. Do not delete or merge existing records.
+
+Also fix the existing Records Request form so an entity without a city displays as `OH`, not `null, OH` or `, OH`.
+
+Follow the existing OpenAPI, generated client, Express, Drizzle, React Query, and testing patterns. Do not add new infrastructure or unnecessary dependencies.
+
+Tests must prove:
+
+* The exact template is used.
+* Entity names and dates are inserted correctly.
+* Date validation works.
+* Only eligible Ohio entities can be selected.
+* Email and portal values are copied correctly.
+* Permanent IDs remain unique.
+* Existing requests are skipped.
+* Repeated and concurrent submissions create no duplicates.
+* An invalid batch creates nothing.
+* No Gmail operation occurs.
+* Gmail fields and date sent remain empty.
+* Optional-city labels display correctly.
+* Existing tests still pass.
+
+Do not build:
+
+* Gmail drafts
+* Gmail sending
+* Request approval
+* Sending schedules or limits
+* Inbox monitoring
+* OpenAI processing
+* Portal automation
+* Other-state templates
+* A template editor
+* Dashboard changes
+* Stage 1 file extraction
+* Stage 2
+* Sample production data
+
+Run the focused tests, full test suite, typecheck, and production build.
+
+After everything passes, commit and push the work to GitHub `main`. Do not publish it. Report the commit SHA, changed files, and test results.
