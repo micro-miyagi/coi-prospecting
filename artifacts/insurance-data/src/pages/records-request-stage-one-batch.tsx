@@ -23,6 +23,7 @@ import type {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { serverErrorMessage } from '@/lib/server-error-message';
 import {
   formatPublicEntityLocation,
   isEligibleOhioBatchEntity,
@@ -209,6 +210,12 @@ export default function RecordsRequestStageOneBatch() {
     );
   };
 
+  const batchError = createMutation.isError
+    ? createMutation.error
+    : previewMutation.isError
+      ? previewMutation.error
+      : null;
+
   if (result) {
     return (
       <div className="app-grid min-h-[100dvh]">
@@ -264,7 +271,7 @@ export default function RecordsRequestStageOneBatch() {
             )}
           </div>
 
-          {(previewMutation.isError || createMutation.isError) && <p className="mt-4 flex items-center gap-2 text-sm text-destructive" data-testid="error-stage-one-batch-api"><AlertCircle size={15} />The batch could not be processed. Review the selection and try again.</p>}
+          {batchError && <p className="mt-4 flex items-center gap-2 text-sm text-destructive" data-testid="error-stage-one-batch-api"><AlertCircle size={15} />{serverErrorMessage(batchError) ?? 'The batch could not be processed. Review the selection and try again.'}</p>}
           <div className="mt-5 flex justify-end"><Button onClick={previewBatch} disabled={previewMutation.isPending} className="gap-2" data-testid="button-preview-stage-one-batch">{previewMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}{previewMutation.isPending ? 'Preparing preview…' : 'Preview requests'}</Button></div>
         </section>
 

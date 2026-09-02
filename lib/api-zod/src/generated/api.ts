@@ -351,7 +351,7 @@ export const CreateRecordsRequestResponse = zod.object({
  * @summary Preview a batch of Ohio Stage 1 records requests
  */
 
-export const previewStage1RecordsRequestBatchBodyPublicEntityIdsMax = 500;
+export const previewStage1RecordsRequestBatchBodyPublicEntityIdsMax = 1000;
 
 
 
@@ -385,7 +385,7 @@ export const PreviewStage1RecordsRequestBatchResponse = zod.object({
  * @summary Create a batch of Ohio Stage 1 records requests
  */
 
-export const createStage1RecordsRequestBatchBodyPublicEntityIdsMax = 500;
+export const createStage1RecordsRequestBatchBodyPublicEntityIdsMax = 1000;
 
 
 

@@ -30,7 +30,9 @@ import {
 import {
   allocateRecordsRequestIdentity,
   createStage1RecordsRequests,
+  isStageOneRequestConflict,
   previewStage1RecordsRequests,
+  stageOneRequestConflictMessage,
   Stage1BatchValidationError,
 } from "../lib/stage-one-records-requests";
 
@@ -130,34 +132,43 @@ router.post("/records-requests", async (req, res): Promise<void> => {
   }
 
   const state = entity.state.trim().toUpperCase();
-  const created = await db.transaction(async (tx) => {
-    const identity = await allocateRecordsRequestIdentity(tx, state);
+  let created: { id: string };
+  try {
+    created = await db.transaction(async (tx) => {
+      const identity = await allocateRecordsRequestIdentity(tx, state);
 
-    const [request] = await tx
-      .insert(recordsRequestsTable)
-      .values({
-        id: identity.id,
-        publicEntityId: parsed.data.publicEntityId,
-        state,
-        sequenceNumber: identity.sequenceNumber,
-        shortTitle: parsed.data.shortTitle.trim(),
-        stage: parsed.data.stage,
-        status: parsed.data.status,
-        requestText: parsed.data.requestText.trim(),
-        recipientEmail: normalizeOptional(parsed.data.recipientEmail),
-        portalUrl: normalizeOptional(parsed.data.portalUrl),
-        recordsStartDate: parsed.data.recordsStartDate ?? null,
-        recordsEndDate: parsed.data.recordsEndDate ?? null,
-        dateSent: parsed.data.dateSent ?? null,
-        externalCaseNumber: normalizeOptional(parsed.data.externalCaseNumber),
-        nextAction: normalizeOptional(parsed.data.nextAction),
-        followUpDate: parsed.data.followUpDate ?? null,
-        notes: normalizeOptional(parsed.data.notes),
-      })
-      .returning({ id: recordsRequestsTable.id });
+      const [request] = await tx
+        .insert(recordsRequestsTable)
+        .values({
+          id: identity.id,
+          publicEntityId: parsed.data.publicEntityId,
+          state,
+          sequenceNumber: identity.sequenceNumber,
+          shortTitle: parsed.data.shortTitle.trim(),
+          stage: parsed.data.stage,
+          status: parsed.data.status,
+          requestText: parsed.data.requestText.trim(),
+          recipientEmail: normalizeOptional(parsed.data.recipientEmail),
+          portalUrl: normalizeOptional(parsed.data.portalUrl),
+          recordsStartDate: parsed.data.recordsStartDate ?? null,
+          recordsEndDate: parsed.data.recordsEndDate ?? null,
+          dateSent: parsed.data.dateSent ?? null,
+          externalCaseNumber: normalizeOptional(parsed.data.externalCaseNumber),
+          nextAction: normalizeOptional(parsed.data.nextAction),
+          followUpDate: parsed.data.followUpDate ?? null,
+          notes: normalizeOptional(parsed.data.notes),
+        })
+        .returning({ id: recordsRequestsTable.id });
 
-    return request;
-  });
+      return request;
+    });
+  } catch (error) {
+    if (isStageOneRequestConflict(error)) {
+      res.status(409).json({ error: stageOneRequestConflictMessage });
+      return;
+    }
+    throw error;
+  }
 
   const request = await findRequest(created.id);
   res.status(201).json(CreateRecordsRequestResponse.parse(request));
@@ -189,9 +200,24 @@ router.post(
 router.post(
   "/records-requests/stage-1-batch",
   async (req, res): Promise<void> => {
-    const parsed = CreateStage1RecordsRequestBatchBody.safeParse(req.body);
-    if (!parsed.success || parsed.data.confirmed !== true) {
+    const batchInput = PreviewStage1RecordsRequestBatchBody.safeParse(req.body);
+    if (!batchInput.success) {
+      res.status(400).json({ error: batchInput.error.message });
+      return;
+    }
+    if (
+      !req.body ||
+      typeof req.body !== "object" ||
+      Array.isArray(req.body) ||
+      !("confirmed" in req.body) ||
+      req.body.confirmed !== true
+    ) {
       res.status(400).json({ error: "Valid confirmation is required." });
+      return;
+    }
+    const parsed = CreateStage1RecordsRequestBatchBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
       return;
     }
 
@@ -295,11 +321,20 @@ router.patch("/records-requests/:id", async (req, res): Promise<void> => {
       : {}),
   };
 
-  const [updated] = await db
-    .update(recordsRequestsTable)
-    .set(changes)
-    .where(eq(recordsRequestsTable.id, params.data.id))
-    .returning({ id: recordsRequestsTable.id });
+  let updated: { id: string } | undefined;
+  try {
+    [updated] = await db
+      .update(recordsRequestsTable)
+      .set(changes)
+      .where(eq(recordsRequestsTable.id, params.data.id))
+      .returning({ id: recordsRequestsTable.id });
+  } catch (error) {
+    if (isStageOneRequestConflict(error)) {
+      res.status(409).json({ error: stageOneRequestConflictMessage });
+      return;
+    }
+    throw error;
+  }
 
   if (!updated) {
     res.status(404).json({ error: "Records request not found" });

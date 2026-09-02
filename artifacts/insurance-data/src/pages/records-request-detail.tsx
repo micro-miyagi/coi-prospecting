@@ -9,6 +9,7 @@ import { RecordsRequestForm, type RecordsRequestFormValues } from '@/components/
 import { GmailDraftSection } from '@/components/gmail-draft-section';
 import { GmailReplyImportSection } from '@/components/gmail-reply-import-section';
 import { ReturnedBusinessRecordsSection } from '@/components/returned-business-records-section';
+import { serverErrorMessage } from '@/lib/server-error-message';
 
 function dateLabel(value: string | null) {
   if (!value) return 'Not recorded';
@@ -151,7 +152,7 @@ export default function RecordsRequestDetail() {
         ) : (
           <>
             <div className="mt-8 animate-rise-in"><p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Records request record</p><h1 className="mt-2 font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-none tracking-[-0.045em]" data-testid="heading-records-request-detail">{editing ? 'Edit records request' : request.shortTitle}</h1><p className="mt-3 max-w-[720px] text-sm leading-6 text-muted-foreground">{editing ? 'Update the request details used by your records operations team.' : `Permanent request record · ${request.id}`}</p></div>
-             <div className="mt-8">{editing ? <div className="max-w-[920px]"><RecordsRequestForm request={request} isSaving={updateRequest.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateRequest.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-records-request">We couldn’t save these changes. Please try again.</p>}</div> : <DetailView request={request} deliveries={deliveries ?? []} deliveriesLoading={deliveriesLoading} deliveriesError={deliveriesError} onEdit={() => setEditing(true)} />}</div>
+             <div className="mt-8">{editing ? <div className="max-w-[920px]"><RecordsRequestForm request={request} isSaving={updateRequest.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateRequest.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-records-request">{serverErrorMessage(updateRequest.error) ?? 'We couldn’t save these changes. Please try again.'}</p>}</div> : <DetailView request={request} deliveries={deliveries ?? []} deliveriesLoading={deliveriesLoading} deliveriesError={deliveriesError} onEdit={() => setEditing(true)} />}</div>
           </>
         )}
       </div>

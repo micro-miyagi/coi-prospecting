@@ -9,7 +9,7 @@
 export interface Stage1RecordsRequestBatchPreviewInput {
   /**
      * @minItems 1
-     * @maxItems 500
+     * @maxItems 1000
      * @items.minLength 1
      */
   publicEntityIds: string[];

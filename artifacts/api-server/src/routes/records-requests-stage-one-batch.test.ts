@@ -13,20 +13,52 @@ import type {
   Stage1RecordsRequestBatchPreview,
   Stage1RecordsRequestBatchResult,
 } from "@workspace/api-zod";
+import { PreviewStage1RecordsRequestBatchBody } from "@workspace/api-zod";
 import app from "../app";
-import { buildStage1RequestText } from "../lib/stage-one-records-requests";
+import {
+  buildStage1RequestText,
+  stageOneRequestConflictMessage,
+  validateStage1BatchInput,
+} from "../lib/stage-one-records-requests";
 
 const entityIds = new Set<string>();
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
 const baseUrl = `http://127.0.0.1:${address.port}/api`;
 
-async function api(path: string, body: unknown) {
+async function api(
+  path: string,
+  body: unknown,
+  method: "POST" | "PATCH" = "POST",
+) {
   return fetch(`${baseUrl}${path}`, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+function individualRequestInput(
+  publicEntityId: string,
+  recordsStartDate: string,
+  recordsEndDate: string,
+) {
+  return {
+    publicEntityId,
+    shortTitle: "Test vendor request",
+    stage: "Stage 1",
+    status: "Draft",
+    requestText: "Test request text",
+    recipientEmail: "records@example.gov",
+    portalUrl: null,
+    recordsStartDate,
+    recordsEndDate,
+    dateSent: null,
+    externalCaseNumber: null,
+    nextAction: null,
+    followUpDate: null,
+    notes: null,
+  };
 }
 
 async function createEntity({
@@ -93,6 +125,138 @@ If this request cannot be fulfilled as stated, pursuant to Ohio Revised Code §1
 
 Thank you for your time.`,
   );
+});
+
+test("batch validation allows 545 IDs and rejects more than 1,000", () => {
+  const dates = {
+    recordsStartDate: "2025-01-01",
+    recordsEndDate: "2025-12-31",
+  };
+  const allowed = {
+    publicEntityIds: Array.from({ length: 545 }, (_, index) => `PE-${index}`),
+    ...dates,
+  };
+  assert.equal(
+    PreviewStage1RecordsRequestBatchBody.safeParse(allowed).success,
+    true,
+  );
+  assert.doesNotThrow(() => validateStage1BatchInput(allowed));
+
+  const tooLarge = {
+    publicEntityIds: Array.from(
+      { length: 1001 },
+      (_, index) => `PE-${index}`,
+    ),
+    ...dates,
+  };
+  assert.equal(
+    PreviewStage1RecordsRequestBatchBody.safeParse(tooLarge).success,
+    false,
+  );
+  assert.throws(
+    () => validateStage1BatchInput(tooLarge),
+    /more than 1,000 public entities/,
+  );
+});
+
+test("invalid batch input and missing confirmation return separate errors", async () => {
+  const dates = {
+    recordsStartDate: "2025-01-01",
+    recordsEndDate: "2025-12-31",
+  };
+  const missingConfirmation = await api("/records-requests/stage-1-batch", {
+    publicEntityIds: ["PE-NOT-LOADED"],
+    ...dates,
+  });
+  assert.equal(missingConfirmation.status, 400);
+  assert.deepEqual(await missingConfirmation.json(), {
+    error: "Valid confirmation is required.",
+  });
+
+  const invalidInput = await api("/records-requests/stage-1-batch", {
+    publicEntityIds: [],
+    ...dates,
+    confirmed: true,
+  });
+  assert.equal(invalidInput.status, 400);
+  const invalidError = (await invalidInput.json()) as { error: string };
+  assert.match(invalidError.error, /publicEntityIds/);
+  assert.notEqual(invalidError.error, "Valid confirmation is required.");
+});
+
+test("individual creation returns 409 for a duplicate Stage 1 entity and date range", async () => {
+  const entity = await createEntity();
+  const input = individualRequestInput(
+    entity.id,
+    "2025-01-01",
+    "2025-12-31",
+  );
+  const first = await api("/records-requests", input);
+  assert.equal(first.status, 201);
+
+  const duplicate = await api("/records-requests", {
+    ...input,
+    shortTitle: "Duplicate should not be created",
+  });
+  assert.equal(duplicate.status, 409);
+  assert.deepEqual(await duplicate.json(), {
+    error: stageOneRequestConflictMessage,
+  });
+
+  const requests = await db
+    .select({ shortTitle: recordsRequestsTable.shortTitle })
+    .from(recordsRequestsTable)
+    .where(eq(recordsRequestsTable.publicEntityId, entity.id));
+  assert.deepEqual(requests, [{ shortTitle: input.shortTitle }]);
+});
+
+test("individual editing returns 409 and leaves the existing request unchanged", async () => {
+  const entity = await createEntity();
+  const firstInput = individualRequestInput(
+    entity.id,
+    "2024-01-01",
+    "2024-12-31",
+  );
+  const secondInput = individualRequestInput(
+    entity.id,
+    "2025-01-01",
+    "2025-12-31",
+  );
+  const first = await api("/records-requests", firstInput);
+  assert.equal(first.status, 201);
+  const second = await api("/records-requests", {
+    ...secondInput,
+    shortTitle: "Request that remains unchanged",
+  });
+  assert.equal(second.status, 201);
+  const secondRequest = (await second.json()) as { id: string };
+
+  const conflict = await api(
+    `/records-requests/${secondRequest.id}`,
+    {
+      recordsStartDate: firstInput.recordsStartDate,
+      recordsEndDate: firstInput.recordsEndDate,
+    },
+    "PATCH",
+  );
+  assert.equal(conflict.status, 409);
+  assert.deepEqual(await conflict.json(), {
+    error: stageOneRequestConflictMessage,
+  });
+
+  const [unchanged] = await db
+    .select({
+      shortTitle: recordsRequestsTable.shortTitle,
+      recordsStartDate: recordsRequestsTable.recordsStartDate,
+      recordsEndDate: recordsRequestsTable.recordsEndDate,
+    })
+    .from(recordsRequestsTable)
+    .where(eq(recordsRequestsTable.id, secondRequest.id));
+  assert.deepEqual(unchanged, {
+    shortTitle: "Request that remains unchanged",
+    recordsStartDate: secondInput.recordsStartDate,
+    recordsEndDate: secondInput.recordsEndDate,
+  });
 });
 
 test("preview writes nothing and confirmed creation copies fixed fields with permanent IDs", async () => {

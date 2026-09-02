@@ -43,6 +43,36 @@ export class Stage1BatchValidationError extends Error {
   }
 }
 
+export const stageOneRequestConflictMessage =
+  "A Stage 1 request already exists for this Public Entity and date range.";
+
+const stageOneRequestConstraint =
+  "records_requests_stage_one_entity_date_range_idx";
+
+export function isStageOneRequestConflict(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current = error;
+
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    if (
+      "code" in current &&
+      (current as { code?: string }).code === "23505" &&
+      "constraint" in current &&
+      (current as { constraint?: string }).constraint ===
+        stageOneRequestConstraint
+    ) {
+      return true;
+    }
+    seen.add(current);
+    current =
+      "cause" in current
+        ? (current as { cause?: unknown }).cause
+        : undefined;
+  }
+
+  return false;
+}
+
 export function permanentRecordsRequestId(
   state: string,
   sequenceNumber: number,
@@ -112,15 +142,15 @@ If this request cannot be fulfilled as stated, pursuant to Ohio Revised Code §1
 Thank you for your time.`;
 }
 
-function validateBatchInput(input: Stage1BatchInput) {
+export function validateStage1BatchInput(input: Stage1BatchInput) {
   if (input.publicEntityIds.length === 0) {
     throw new Stage1BatchValidationError(
       "Select at least one Ohio public entity.",
     );
   }
-  if (input.publicEntityIds.length > 500) {
+  if (input.publicEntityIds.length > 1000) {
     throw new Stage1BatchValidationError(
-      "A batch cannot contain more than 500 public entities.",
+      "A batch cannot contain more than 1,000 public entities.",
     );
   }
   if (new Set(input.publicEntityIds).size !== input.publicEntityIds.length) {
@@ -139,7 +169,7 @@ async function loadEligibleEntities(
   executor: SelectionExecutor,
   input: Stage1BatchInput,
 ): Promise<EligibleEntity[]> {
-  validateBatchInput(input);
+  validateStage1BatchInput(input);
   const selected = await executor
     .select({
       id: publicEntitiesTable.id,

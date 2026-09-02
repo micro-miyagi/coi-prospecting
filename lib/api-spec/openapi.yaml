@@ -315,6 +315,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: Duplicate Stage 1 request for the Public Entity and date range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /records-requests/stage-1-batch/preview:
     post:
       operationId: previewStage1RecordsRequestBatch
@@ -416,6 +422,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Records request or public entity not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Duplicate Stage 1 request for the Public Entity and date range
           content:
             application/json:
               schema:
@@ -2970,7 +2982,7 @@ components:
         publicEntityIds:
           type: array
           minItems: 1
-          maxItems: 500
+          maxItems: 1000
           uniqueItems: true
           items:
             type: string
@@ -2989,7 +3001,7 @@ components:
         publicEntityIds:
           type: array
           minItems: 1
-          maxItems: 500
+          maxItems: 1000
           uniqueItems: true
           items:
             type: string
