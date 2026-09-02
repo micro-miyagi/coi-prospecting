@@ -86,6 +86,41 @@ test("review item creation is idempotent under concurrent calls", async () => {
   assert.equal(rows[0]?.status, "Open");
 });
 
+test("sequential duplicate review item creation preserves original data", async () => {
+  const reviewType = `test.review.sequential.${randomUUID()}`;
+  const idempotencyKey = `sequential-${randomUUID()}`;
+  const originalProposedData = { source: "original", value: 1 };
+  const first = await createTestItem({
+    reviewType,
+    idempotencyKey,
+    summary: "Original summary",
+    proposedData: originalProposedData,
+  });
+  const second = await createTestItem({
+    reviewType,
+    idempotencyKey,
+    summary: "Replacement summary",
+    proposedData: { source: "replacement", value: 2 },
+  });
+
+  assert.equal(second.id, first.id);
+  assert.equal(second.summary, "Original summary");
+  assert.deepEqual(second.proposedData, originalProposedData);
+
+  const rows = await db
+    .select()
+    .from(reviewItemsTable)
+    .where(
+      and(
+        eq(reviewItemsTable.reviewType, reviewType),
+        eq(reviewItemsTable.idempotencyKey, idempotencyKey),
+      ),
+    );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.summary, "Original summary");
+  assert.deepEqual(rows[0]?.proposedData, originalProposedData);
+});
+
 test("review item creation rejects incomplete relationships", async () => {
   await assert.rejects(
     () =>

@@ -64,7 +64,7 @@ function ReviewItemSkeleton() {
 
 export default function ReviewItemsList() {
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | StatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | StatusFilter>('Open');
   const [reviewTypeFilter, setReviewTypeFilter] = useState('all');
   const params = useMemo(
     () => ({
@@ -109,7 +109,7 @@ export default function ReviewItemsList() {
   const openCount = itemList.filter((item) => item.status === 'Open').length;
   const otherCount = itemList.length - openCount;
   const hasFilters =
-    query.length > 0 || statusFilter !== 'all' || reviewTypeFilter !== 'all';
+    query.length > 0 || statusFilter !== 'Open' || reviewTypeFilter !== 'all';
 
   return (
     <div className="app-grid min-h-[100dvh]">
@@ -298,7 +298,7 @@ export default function ReviewItemsList() {
                   className="mt-6"
                   onClick={() => {
                     setQuery('');
-                    setStatusFilter('all');
+                    setStatusFilter('Open');
                     setReviewTypeFilter('all');
                   }}
                   data-testid="button-clear-review-filters"
@@ -312,7 +312,7 @@ export default function ReviewItemsList() {
               <div className="hidden grid-cols-[1.4fr_1fr_130px_120px_24px] gap-4 border-b border-border bg-muted/35 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.13em] text-muted-foreground md:grid">
                 <span>Review item</span>
                 <span>Related record</span>
-                <span>Updated</span>
+                    <span>Created</span>
                 <span>Status</span>
                 <span />
               </div>
@@ -341,8 +341,8 @@ export default function ReviewItemsList() {
                         className="mt-1 truncate font-mono text-[10px] text-muted-foreground"
                         data-testid={`text-review-meta-${item.id}`}
                       >
-                        {item.reviewType} · {item.id} · updated{' '}
-                        {dateLabel(item.updatedAt)}
+                        {item.reviewType} · {item.id} · created{' '}
+                        {dateLabel(item.createdAt)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 md:block">
@@ -360,10 +360,10 @@ export default function ReviewItemsList() {
                     </div>
                     <div className="flex items-center gap-2 md:block">
                       <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">
-                        Updated
+                        Created
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {dateLabel(item.updatedAt)}
+                        {dateLabel(item.createdAt)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 md:block">

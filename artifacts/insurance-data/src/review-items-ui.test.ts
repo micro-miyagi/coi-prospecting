@@ -18,8 +18,13 @@ test("Review Queue UI keeps the routed read-only surface wired", async () => {
   assert.match(app, /path="\/review-items\/:id" component=\{ReviewItemDetail\}/);
   assert.match(shell, /href="\/review-items"/);
   assert.match(list, /useListReviewItems/);
+  assert.match(list, /useState<'all' \| StatusFilter>\('Open'\)/);
   assert.match(list, /select-filter-review-status/);
   assert.match(list, /select-filter-review-type/);
+  assert.match(list, /<span>Created<\/span>/);
+  assert.match(list, /item\.createdAt/);
+  assert.doesNotMatch(list, /<span>Updated<\/span>/);
+  assert.doesNotMatch(list, /item\.updatedAt/);
   assert.match(list, /loading-review-items/);
   assert.match(list, /error-review-items/);
   assert.match(list, /empty-review-items/);
