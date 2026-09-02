@@ -59,7 +59,10 @@ export default function RecordsRequestsList() {
               <h1 className="mt-3 font-serif text-[clamp(2.2rem,5vw,3.55rem)] leading-[0.98] tracking-[-0.045em]" data-testid="heading-records-requests">Records requests</h1>
               <p className="mt-3 max-w-[570px] text-[15px] leading-6 text-muted-foreground">Track every public-records ask from first draft through an approved source return.</p>
             </div>
-            <Link href="/records-requests/new" data-testid="link-add-records-request"><Button className="h-11 gap-2 rounded-md px-4"><Plus size={16} /> Add records request</Button></Link>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Link href="/records-requests/stage-1-batch" data-testid="link-create-stage-one-requests"><Button variant="outline" className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><ClipboardList size={16} /> Create Stage 1 requests</Button></Link>
+              <Link href="/records-requests/new" data-testid="link-add-records-request"><Button className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><Plus size={16} /> Add records request</Button></Link>
+            </div>
           </div>
         </div>
 

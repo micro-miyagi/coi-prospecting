@@ -9,6 +9,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { formatPublicEntityLabel } from '@/pages/stage-one-records-request-helpers';
 
 const stageOptions = ['Stage 1', 'Stage 2'] as const;
 const statusOptions = ['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed'] as const;
@@ -108,7 +109,7 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
                 <FormLabel className="text-xs font-semibold text-foreground">Public entity <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">(read-only)</span></FormLabel>
                 <div className="flex min-h-11 items-center gap-2 rounded-md border border-input bg-muted/35 px-3.5 text-sm text-foreground" data-testid="text-records-request-entity-readonly">
                   <MapPin size={15} className="shrink-0 text-primary/70" />
-                  <span>{request.publicEntity.officialName} · {request.publicEntity.city}, {request.publicEntity.state}</span>
+                  <span>{formatPublicEntityLabel(request.publicEntity)}</span>
                 </div>
                 <FormDescription className="text-[11px]">The receiving public entity is permanent once this request is created.</FormDescription>
               </FormItem>
@@ -119,7 +120,7 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
                   <FormControl>
                     <select {...field} disabled={entitiesLoading} className={selectClass} data-testid="select-records-request-entity">
                       <option value="">{entitiesLoading ? 'Loading public entities…' : 'Select a public entity'}</option>
-                      {entityList.map((entity: PublicEntity) => <option value={entity.id} key={entity.id}>{entity.officialName} · {entity.city}, {entity.state}</option>)}
+                      {entityList.map((entity: PublicEntity) => <option value={entity.id} key={entity.id}>{formatPublicEntityLabel(entity)}</option>)}
                     </select>
                   </FormControl>
                   {entitiesError && <FormDescription className="text-destructive">The public entity directory could not be loaded.</FormDescription>}

@@ -1,13 +1,17 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   CreateRecordsRequestBody,
   CreateRecordsRequestResponse,
+  CreateStage1RecordsRequestBatchBody,
+  CreateStage1RecordsRequestBatchResponse,
   CreateOrUpdateRecordsRequestGmailDraftParams,
   CreateOrUpdateRecordsRequestGmailDraftResponse,
   GetRecordsRequestParams,
   GetRecordsRequestResponse,
   ListRecordsRequestsResponse,
+  PreviewStage1RecordsRequestBatchBody,
+  PreviewStage1RecordsRequestBatchResponse,
   UpdateRecordsRequestBody,
   UpdateRecordsRequestParams,
   UpdateRecordsRequestResponse,
@@ -15,7 +19,6 @@ import {
 import {
   db,
   publicEntitiesTable,
-  recordsRequestCountersTable,
   recordsRequestsTable,
 } from "@workspace/db";
 import {
@@ -24,6 +27,12 @@ import {
   GmailDraftError,
   updateGmailDraft,
 } from "../lib/gmailDrafts";
+import {
+  allocateRecordsRequestIdentity,
+  createStage1RecordsRequests,
+  previewStage1RecordsRequests,
+  Stage1BatchValidationError,
+} from "../lib/stage-one-records-requests";
 
 const router: IRouter = Router();
 
@@ -56,10 +65,6 @@ const requestSelection = {
     state: publicEntitiesTable.state,
   },
 };
-
-function permanentId(state: string, sequenceNumber: number): string {
-  return `${state}-PRR-${String(sequenceNumber).padStart(6, "0")}`;
-}
 
 function normalizeOptional(value: string | null | undefined): string | null | undefined {
   if (value === undefined || value === null) {
@@ -126,24 +131,15 @@ router.post("/records-requests", async (req, res): Promise<void> => {
 
   const state = entity.state.trim().toUpperCase();
   const created = await db.transaction(async (tx) => {
-    const [counter] = await tx
-      .insert(recordsRequestCountersTable)
-      .values({ state, lastNumber: 1 })
-      .onConflictDoUpdate({
-        target: recordsRequestCountersTable.state,
-        set: {
-          lastNumber: sql`${recordsRequestCountersTable.lastNumber} + 1`,
-        },
-      })
-      .returning({ lastNumber: recordsRequestCountersTable.lastNumber });
+    const identity = await allocateRecordsRequestIdentity(tx, state);
 
     const [request] = await tx
       .insert(recordsRequestsTable)
       .values({
-        id: permanentId(state, counter.lastNumber),
+        id: identity.id,
         publicEntityId: parsed.data.publicEntityId,
         state,
-        sequenceNumber: counter.lastNumber,
+        sequenceNumber: identity.sequenceNumber,
         shortTitle: parsed.data.shortTitle.trim(),
         stage: parsed.data.stage,
         status: parsed.data.status,
@@ -166,6 +162,56 @@ router.post("/records-requests", async (req, res): Promise<void> => {
   const request = await findRequest(created.id);
   res.status(201).json(CreateRecordsRequestResponse.parse(request));
 });
+
+router.post(
+  "/records-requests/stage-1-batch/preview",
+  async (req, res): Promise<void> => {
+    const parsed = PreviewStage1RecordsRequestBatchBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    try {
+      const preview = await previewStage1RecordsRequests(parsed.data);
+      res.json(PreviewStage1RecordsRequestBatchResponse.parse(preview));
+    } catch (error) {
+      if (error instanceof Stage1BatchValidationError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      req.log.error({ err: error }, "Stage 1 records request preview failed");
+      res.status(500).json({ error: "The batch preview could not be completed." });
+    }
+  },
+);
+
+router.post(
+  "/records-requests/stage-1-batch",
+  async (req, res): Promise<void> => {
+    const parsed = CreateStage1RecordsRequestBatchBody.safeParse(req.body);
+    if (!parsed.success || parsed.data.confirmed !== true) {
+      res.status(400).json({ error: "Valid confirmation is required." });
+      return;
+    }
+
+    try {
+      const result = await createStage1RecordsRequests(parsed.data);
+      res
+        .status(201)
+        .json(CreateStage1RecordsRequestBatchResponse.parse(result));
+    } catch (error) {
+      if (error instanceof Stage1BatchValidationError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      req.log.error({ err: error }, "Stage 1 records request batch failed");
+      res.status(500).json({
+        error: "The batch could not be completed. No records were changed.",
+      });
+    }
+  },
+);
 
 router.get("/records-requests/:id", async (req, res): Promise<void> => {
   const params = GetRecordsRequestParams.safeParse(req.params);

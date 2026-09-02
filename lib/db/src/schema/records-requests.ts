@@ -1,4 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
+import { sql } from "drizzle-orm";
 import { date, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { publicEntitiesTable } from "./public-entities";
@@ -43,6 +44,17 @@ export const recordsRequestsTable = pgTable(
       table.state,
       table.sequenceNumber,
     ),
+    stageOneEntityDateRangeUnique: uniqueIndex(
+      "records_requests_stage_one_entity_date_range_idx",
+    )
+      .on(
+        table.publicEntityId,
+        table.recordsStartDate,
+        table.recordsEndDate,
+      )
+      .where(
+        sql`${table.stage} = 'Stage 1' and ${table.recordsStartDate} is not null and ${table.recordsEndDate} is not null`,
+      ),
   }),
 );
 

@@ -78,6 +78,10 @@ import type {
   ReviewItem,
   SourceFile,
   SourceFileInput,
+  Stage1RecordsRequestBatchCreateInput,
+  Stage1RecordsRequestBatchPreview,
+  Stage1RecordsRequestBatchPreviewInput,
+  Stage1RecordsRequestBatchResult,
   UploadUrlRequest,
   UploadUrlResponse
 } from './api.schemas';
@@ -941,6 +945,150 @@ export const useCreateRecordsRequest = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getCreateRecordsRequestMutationOptions(options));
+    }
+
+export const getPreviewStage1RecordsRequestBatchUrl = () => {
+
+
+
+
+  return `/api/records-requests/stage-1-batch/preview`
+}
+
+/**
+ * Validates selected Ohio public entities and reports requests that already exist without creating records.
+ * @summary Preview a batch of Ohio Stage 1 records requests
+ */
+export const previewStage1RecordsRequestBatch = async (stage1RecordsRequestBatchPreviewInput: Stage1RecordsRequestBatchPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<Stage1RecordsRequestBatchPreview> => {
+
+  return customFetch<Stage1RecordsRequestBatchPreview>(getPreviewStage1RecordsRequestBatchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stage1RecordsRequestBatchPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewStage1RecordsRequestBatchMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStage1RecordsRequestBatch>>, TError,{data: BodyType<Stage1RecordsRequestBatchPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewStage1RecordsRequestBatch>>, TError,{data: BodyType<Stage1RecordsRequestBatchPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewStage1RecordsRequestBatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewStage1RecordsRequestBatch>>, {data: BodyType<Stage1RecordsRequestBatchPreviewInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewStage1RecordsRequestBatch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewStage1RecordsRequestBatchMutationResult = NonNullable<Awaited<ReturnType<typeof previewStage1RecordsRequestBatch>>>
+    export type PreviewStage1RecordsRequestBatchMutationBody = BodyType<Stage1RecordsRequestBatchPreviewInput>
+    export type PreviewStage1RecordsRequestBatchMutationError = ErrorType<Error>
+
+    /**
+ * @summary Preview a batch of Ohio Stage 1 records requests
+ */
+export const usePreviewStage1RecordsRequestBatch = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStage1RecordsRequestBatch>>, TError,{data: BodyType<Stage1RecordsRequestBatchPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewStage1RecordsRequestBatch>>,
+        TError,
+        {data: BodyType<Stage1RecordsRequestBatchPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewStage1RecordsRequestBatchMutationOptions(options));
+    }
+
+export const getCreateStage1RecordsRequestBatchUrl = () => {
+
+
+
+
+  return `/api/records-requests/stage-1-batch`
+}
+
+/**
+ * Revalidates the selection and creates all eligible non-duplicate requests in one transaction.
+ * @summary Create a batch of Ohio Stage 1 records requests
+ */
+export const createStage1RecordsRequestBatch = async (stage1RecordsRequestBatchCreateInput: Stage1RecordsRequestBatchCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<Stage1RecordsRequestBatchResult> => {
+
+  return customFetch<Stage1RecordsRequestBatchResult>(getCreateStage1RecordsRequestBatchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stage1RecordsRequestBatchCreateInput)
+  }
+);}
+
+
+
+
+
+export const getCreateStage1RecordsRequestBatchMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStage1RecordsRequestBatch>>, TError,{data: BodyType<Stage1RecordsRequestBatchCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createStage1RecordsRequestBatch>>, TError,{data: BodyType<Stage1RecordsRequestBatchCreateInput>}, TContext> => {
+
+const mutationKey = ['createStage1RecordsRequestBatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStage1RecordsRequestBatch>>, {data: BodyType<Stage1RecordsRequestBatchCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStage1RecordsRequestBatch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStage1RecordsRequestBatchMutationResult = NonNullable<Awaited<ReturnType<typeof createStage1RecordsRequestBatch>>>
+    export type CreateStage1RecordsRequestBatchMutationBody = BodyType<Stage1RecordsRequestBatchCreateInput>
+    export type CreateStage1RecordsRequestBatchMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create a batch of Ohio Stage 1 records requests
+ */
+export const useCreateStage1RecordsRequestBatch = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStage1RecordsRequestBatch>>, TError,{data: BodyType<Stage1RecordsRequestBatchCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createStage1RecordsRequestBatch>>,
+        TError,
+        {data: BodyType<Stage1RecordsRequestBatchCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateStage1RecordsRequestBatchMutationOptions(options));
     }
 
 export const getGetRecordsRequestUrl = (id: string,) => {

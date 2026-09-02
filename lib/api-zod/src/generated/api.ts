@@ -347,6 +347,64 @@ export const CreateRecordsRequestResponse = zod.object({
 
 
 /**
+ * Validates selected Ohio public entities and reports requests that already exist without creating records.
+ * @summary Preview a batch of Ohio Stage 1 records requests
+ */
+
+export const previewStage1RecordsRequestBatchBodyPublicEntityIdsMax = 500;
+
+
+
+export const PreviewStage1RecordsRequestBatchBody = zod.object({
+  "publicEntityIds": zod.array(zod.string().min(1)).min(1).max(previewStage1RecordsRequestBatchBodyPublicEntityIdsMax),
+  "recordsStartDate": zod.string(),
+  "recordsEndDate": zod.string()
+})
+
+export const PreviewStage1RecordsRequestBatchResponse = zod.object({
+  "selectedCount": zod.number(),
+  "readyCount": zod.number(),
+  "skippedCount": zod.number(),
+  "recordsStartDate": zod.string(),
+  "recordsEndDate": zod.string(),
+  "entities": zod.array(zod.object({
+  "publicEntityId": zod.string(),
+  "officialName": zod.string(),
+  "recipientEmail": zod.string(),
+  "portalUrl": zod.string().nullable(),
+  "status": zod.enum(['ready', 'already_exists']),
+  "existingRequestId": zod.string().nullable(),
+  "requestText": zod.string()
+})),
+  "exampleRequestText": zod.string()
+})
+
+
+/**
+ * Revalidates the selection and creates all eligible non-duplicate requests in one transaction.
+ * @summary Create a batch of Ohio Stage 1 records requests
+ */
+
+export const createStage1RecordsRequestBatchBodyPublicEntityIdsMax = 500;
+
+
+
+export const CreateStage1RecordsRequestBatchBody = zod.object({
+  "publicEntityIds": zod.array(zod.string().min(1)).min(1).max(createStage1RecordsRequestBatchBodyPublicEntityIdsMax),
+  "recordsStartDate": zod.string(),
+  "recordsEndDate": zod.string(),
+  "confirmed": zod.literal(true)
+})
+
+export const CreateStage1RecordsRequestBatchResponse = zod.object({
+  "createdCount": zod.number(),
+  "skippedCount": zod.number(),
+  "createdRequestIds": zod.array(zod.string()),
+  "skippedPublicEntityIds": zod.array(zod.string())
+})
+
+
+/**
  * @summary Get a records request
  */
 export const GetRecordsRequestParams = zod.object({

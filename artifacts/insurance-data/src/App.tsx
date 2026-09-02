@@ -11,6 +11,7 @@ import PublicEntityNew from '@/pages/public-entity-new';
 import PublicEntityDetail from '@/pages/public-entity-detail';
 import RecordsRequestsList from '@/pages/records-requests-list';
 import RecordsRequestNew from '@/pages/records-request-new';
+import RecordsRequestStageOneBatch from '@/pages/records-request-stage-one-batch';
 import RecordsRequestDetail from '@/pages/records-request-detail';
 import DeliveryNew from '@/pages/delivery-new';
 import DeliveryDetail from '@/pages/delivery-detail';
@@ -48,6 +49,7 @@ function Router() {
           <Route path="/public-entities/new" component={PublicEntityNew} />
           <Route path="/public-entities/:id" component={PublicEntityDetail} />
           <Route path="/records-requests" component={RecordsRequestsList} />
+          <Route path="/records-requests/stage-1-batch" component={RecordsRequestStageOneBatch} />
           <Route path="/records-requests/new" component={RecordsRequestNew} />
           <Route path="/records-requests/:requestId/deliveries/new" component={DeliveryNew} />
           <Route path="/records-requests/:id" component={RecordsRequestDetail} />

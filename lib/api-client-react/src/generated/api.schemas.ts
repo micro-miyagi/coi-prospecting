@@ -187,6 +187,66 @@ export interface PublicEntityImportResult {
   reviewItemIds: string[];
 }
 
+export interface Stage1RecordsRequestBatchPreviewInput {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.minLength 1
+     */
+  publicEntityIds: string[];
+  recordsStartDate: string;
+  recordsEndDate: string;
+}
+
+export interface Stage1RecordsRequestBatchCreateInput {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     * @items.minLength 1
+     */
+  publicEntityIds: string[];
+  recordsStartDate: string;
+  recordsEndDate: string;
+  confirmed: true;
+}
+
+export type Stage1RecordsRequestBatchEntityStatus = typeof Stage1RecordsRequestBatchEntityStatus[keyof typeof Stage1RecordsRequestBatchEntityStatus];
+
+
+export const Stage1RecordsRequestBatchEntityStatus = {
+  ready: 'ready',
+  already_exists: 'already_exists',
+} as const;
+
+export interface Stage1RecordsRequestBatchEntity {
+  publicEntityId: string;
+  officialName: string;
+  recipientEmail: string;
+  /** @nullable */
+  portalUrl: string | null;
+  status: Stage1RecordsRequestBatchEntityStatus;
+  /** @nullable */
+  existingRequestId: string | null;
+  requestText: string;
+}
+
+export interface Stage1RecordsRequestBatchPreview {
+  selectedCount: number;
+  readyCount: number;
+  skippedCount: number;
+  recordsStartDate: string;
+  recordsEndDate: string;
+  entities: Stage1RecordsRequestBatchEntity[];
+  exampleRequestText: string;
+}
+
+export interface Stage1RecordsRequestBatchResult {
+  createdCount: number;
+  skippedCount: number;
+  createdRequestIds: string[];
+  skippedPublicEntityIds: string[];
+}
+
 export type RecordsRequestStage = typeof RecordsRequestStage[keyof typeof RecordsRequestStage];
 
 
