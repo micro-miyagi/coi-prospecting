@@ -197,7 +197,7 @@ export async function claimNextJob(
   const now = options.now ?? new Date();
 
   return db.transaction(async (tx) => {
-    await recoverExpiredJobsInTransaction(tx, now);
+    await recoverExpiredJobsInTransaction(tx, now, options.jobType);
 
     const [candidate] = await tx
       .select()

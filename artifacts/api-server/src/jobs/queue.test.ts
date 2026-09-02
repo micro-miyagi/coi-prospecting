@@ -20,17 +20,21 @@ import {
 import { runWorkerOnce } from "../worker";
 
 const testJobType = `test.queue.${randomUUID()}`;
-const createdJobIds = new Set<string>();
+const unrelatedJobType = `test.unrelated.${randomUUID()}`;
+const createdJobs = new Map<string, string>();
 
 before(async () => {
-  const [existing] = await db
+  const existing = await db
     .select({ id: processingJobsTable.id })
     .from(processingJobsTable)
-    .where(eq(processingJobsTable.jobType, testJobType))
+    .where(inArray(processingJobsTable.jobType, [
+      testJobType,
+      unrelatedJobType,
+    ]))
     .limit(1);
-  if (existing) {
+  if (existing.length > 0) {
     throw new Error(
-      `Unsafe queue-test isolation: job type ${testJobType} already exists.`,
+      "Unsafe queue-test isolation: generated job type already exists.",
     );
   }
 });
@@ -51,18 +55,29 @@ async function enqueueTestJob(
     ...overrides,
     jobType: testJobType,
   });
-  createdJobIds.add(job.id);
+  createdJobs.set(job.id, job.jobType);
   return job;
 }
 
-async function readJob(id: string): Promise<ProcessingJob> {
+async function enqueueUnrelatedJob(runAt: Date) {
+  const job = await enqueueJob({
+    jobType: unrelatedJobType,
+    idempotencyKey: idempotencyKey(),
+    payload: { test: true, unrelated: true },
+    runAt,
+  });
+  createdJobs.set(job.id, job.jobType);
+  return job;
+}
+
+async function readJob(id: string, jobType = testJobType): Promise<ProcessingJob> {
   const [job] = await db
     .select()
     .from(processingJobsTable)
     .where(
       and(
         eq(processingJobsTable.id, id),
-        eq(processingJobsTable.jobType, testJobType),
+        eq(processingJobsTable.jobType, jobType),
       ),
     )
     .limit(1);
@@ -85,24 +100,24 @@ async function recoverTestJobs(now: Date) {
 }
 
 afterEach(async () => {
-  const ids = [...createdJobIds];
-  if (ids.length === 0) return;
-
-  const deleted = await db
+  const entries = [...createdJobs.entries()];
+  for (const [id, jobType] of entries) {
+    const deleted = await db
       .delete(processingJobsTable)
       .where(
         and(
-          eq(processingJobsTable.jobType, testJobType),
-          inArray(processingJobsTable.id, ids),
+          eq(processingJobsTable.id, id),
+          eq(processingJobsTable.jobType, jobType),
         ),
       )
       .returning({ id: processingJobsTable.id });
-  if (deleted.length !== ids.length) {
-    throw new Error(
-      `Unsafe queue-test cleanup: expected ${ids.length} exact records, deleted ${deleted.length}.`,
-    );
+    if (deleted.length !== 1) {
+      throw new Error(
+        `Unsafe queue-test cleanup: expected exact record ${id} to be deleted.`,
+      );
+    }
   }
-  createdJobIds.clear();
+  createdJobs.clear();
 });
 
 after(async () => {
@@ -246,6 +261,35 @@ test("a worker that no longer owns the claim cannot complete the job", async () 
     now: new Date(now.getTime() + 2_000),
   });
   assert.equal(completed.status, "Completed");
+});
+
+test("a test-scoped claim does not recover an expired job of another type", async () => {
+  const now = new Date("2026-09-02T02:00:00.000Z");
+  const unrelatedJob = await enqueueUnrelatedJob(now);
+  const unrelatedClaim = await claimNextJob("worker-unrelated-owner", {
+    now,
+    claimLengthMs: 1_000,
+    jobType: unrelatedJobType,
+  });
+  assert.equal(unrelatedClaim?.id, unrelatedJob.id);
+
+  const testJob = await enqueueTestJob({ runAt: now });
+  const testClaim = await claimTestJob("worker-test-owner", {
+    now: new Date(now.getTime() + 2_000),
+  });
+  assert.equal(testClaim?.id, testJob.id);
+
+  const unchangedUnrelatedJob = await readJob(
+    unrelatedJob.id,
+    unrelatedJobType,
+  );
+  assert.equal(unchangedUnrelatedJob.status, "Running");
+  assert.equal(unchangedUnrelatedJob.attemptCount, 1);
+  assert.equal(unchangedUnrelatedJob.claimedBy, "worker-unrelated-owner");
+  assert.equal(
+    unchangedUnrelatedJob.claimExpiresAt?.getTime(),
+    now.getTime() + 1_000,
+  );
 });
 
 test("rejects a zero-length claim duration", async () => {
