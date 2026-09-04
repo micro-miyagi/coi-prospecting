@@ -24,7 +24,7 @@ export function useDashboardPeriod() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("Today");
   const [selectedPeriod, setSelectedPeriod] = useState<DashboardPeriod>("Today");
@@ -99,7 +99,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           onClick={() => {
             setActivePrimarySection("accounts");
-            setAccountsOpen(!accountsOpen);
+            setAccountsOpen(true);
+            navigate("/public-entities");
           }}
           className={navItemClass(activePrimarySection === "accounts") + " justify-between group"}
           aria-expanded={accountsOpen}
@@ -121,7 +122,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           onClick={() => {
             setActivePrimarySection("records");
-            setRecordsOpen(!recordsOpen);
+            setRecordsOpen(true);
+            navigate("/records-requests");
           }}
           className={navItemClass(activePrimarySection === "records") + " justify-between group"}
           aria-expanded={recordsOpen}
