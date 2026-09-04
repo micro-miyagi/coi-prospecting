@@ -35,6 +35,7 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
   createDelayMs = 0;
   createError: Error | null = null;
   updateError: Error | null = null;
+  findSentError: Error | null = null;
   sendError: Error | null = null;
   sendErrorAfterSending: Error | null = null;
   sendDelayMs = 0;
@@ -75,6 +76,7 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
     input: { to: string; subject: string },
   ) => {
     this.findSentInputs.push({ threadId, input });
+    if (this.findSentError) throw this.findSentError;
     return this.sentMessage;
   };
 
@@ -518,7 +520,7 @@ test("sends the exact approved draft and records the New York sent date", async 
   assert.deepEqual(saved.gmailSentAt, fake.nextSentMessage.sentAt);
   assert.equal(saved.gmailThreadId, "confirmed-send-thread");
   assert.equal(saved.gmailDraftId, null);
-  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
+  assert.equal(saved.gmailDraftCreatedAt, null);
   assert.equal(saved.dateSent, "2026-09-03");
   assert.equal(saved.status, "Sent");
   assert.equal(saved.nextAction, "Monitor for response");
@@ -596,6 +598,7 @@ test("two concurrent send calls send no more than one email", async () => {
     status: "Ready to send",
     gmailDraftId: "concurrent-send-draft",
     gmailThreadId: "fake-thread-1",
+    gmailDraftCreatedAt: new Date("2026-09-02T18:00:00.000Z"),
   });
 
   const [first, second] = await Promise.all([
@@ -605,9 +608,17 @@ test("two concurrent send calls send no more than one email", async () => {
   assert.deepEqual([first.status, second.status], [200, 200]);
   assert.equal(fake.sentDraftIds.length, 1);
 
+  const retry = await sendDraft(request.id);
+  assert.equal(retry.status, 200);
+  const retryResult = await retry.json() as { action: string };
+  assert.equal(retryResult.action, "reconciled");
+  assert.equal(fake.sentDraftIds.length, 1);
+
   const saved = await readRequest(request.id);
   assert.equal(saved.status, "Sent");
   assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
+  assert.equal(saved.gmailDraftId, null);
+  assert.equal(saved.gmailDraftCreatedAt, null);
 });
 
 test("reconciles a Gmail error after Gmail successfully sent the draft", async () => {
@@ -737,4 +748,148 @@ test("a missing unsent draft returns the request to Draft without replacement", 
   assert.equal(saved.gmailThreadId, null);
   assert.equal(saved.gmailDraftCreatedAt, null);
   assert.equal(saved.nextAction, "Create Gmail draft");
+});
+
+test("a missing thread and missing draft return the request to Draft without sending", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.findSentError = new GmailDraftError("Thread not found", 404);
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "missing-draft-and-thread",
+    gmailThreadId: "missing-thread",
+    gmailDraftCreatedAt: new Date("2026-09-01T12:00:00.000Z"),
+    nextAction: "Send Gmail draft",
+  });
+
+  const response = await sendDraft(request.id);
+  assert.equal(response.status, 409);
+  assert.equal(fake.findSentInputs.length, 1);
+  assert.equal(fake.updatedInputs.length, 1);
+  assert.equal(fake.sentDraftIds.length, 0);
+  assert.equal(fake.createdInputs.length, 0);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Draft");
+  assert.equal(saved.gmailDraftId, null);
+  assert.equal(saved.gmailThreadId, null);
+  assert.equal(saved.gmailDraftCreatedAt, null);
+  assert.equal(saved.nextAction, "Create Gmail draft");
+});
+
+test("sent Gmail evidence locks delivery fields while follow-up fields stay editable", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const sentAt = new Date("2026-09-03T14:30:00.000Z");
+  const request = await createRequest({
+    status: "Sent",
+    gmailSentMessageId: `sent-lock-${randomUUID()}`,
+    gmailSentAt: sentAt,
+    gmailThreadId: "sent-lock-thread",
+    dateSent: "2026-09-03",
+  });
+
+  const protectedChanges = [
+    { status: "Draft" },
+    { status: "Ready to send" },
+    { dateSent: null },
+    { dateSent: "2026-09-04" },
+    { stage: "Stage 2" },
+    { recipientEmail: "different@example.gov" },
+    { shortTitle: "Changed title" },
+    { requestText: "Changed request text" },
+    { recordsStartDate: "2024-01-01" },
+    { recordsEndDate: "2026-01-01" },
+  ];
+  for (const change of protectedChanges) {
+    const response = await updateRequest(request.id, change);
+    assert.equal(response.status, 409);
+  }
+
+  const allowed = await updateRequest(request.id, {
+    notes: "Sent request note",
+    followUpDate: "2026-09-10",
+    nextAction: "Await response",
+    externalCaseNumber: "CASE-123",
+    portalUrl: "https://records.example.gov/case/123",
+  });
+  assert.equal(allowed.status, 200);
+
+  const resend = await sendDraft(request.id);
+  assert.equal(resend.status, 200);
+  const result = await resend.json() as { action: string; sentMessageId: string };
+  assert.equal(result.action, "reconciled");
+  assert.equal(result.sentMessageId, request.gmailSentMessageId);
+  assert.equal(fake.sentDraftIds.length, 0);
+  assert.equal(fake.updatedInputs.length, 0);
+
+  const create = await createDraft(request.id, false);
+  const approve = await approveDraft(request.id);
+  assert.equal(create.status, 400);
+  assert.equal(approve.status, 409);
+  assert.equal(fake.createdInputs.length, 0);
+});
+
+test("incomplete sent evidence stops all Gmail draft operations", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "inconsistent-sent-draft",
+    gmailThreadId: "inconsistent-sent-thread",
+    gmailSentMessageId: `incomplete-${randomUUID()}`,
+    gmailSentAt: null,
+    dateSent: null,
+  });
+
+  const update = await createDraft(request.id, false);
+  const approve = await approveDraft(request.id);
+  const send = await sendDraft(request.id);
+  assert.equal(update.status, 400);
+  assert.equal(approve.status, 409);
+  assert.equal(send.status, 409);
+  assert.deepEqual(await send.json(), {
+    error: "Sent records request evidence is incomplete or inconsistent. Nothing was sent.",
+  });
+  assert.equal(fake.createdInputs.length, 0);
+  assert.equal(fake.updatedInputs.length, 0);
+  assert.equal(fake.sentDraftIds.length, 0);
+  assert.equal(fake.findSentInputs.length, 0);
+});
+
+test("contradictory complete-looking sent evidence stops before Gmail", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const sentAt = new Date("2026-09-03T23:30:00.000Z");
+  const contradictoryRequests = [
+    await createRequest({
+      status: "Sent",
+      gmailSentMessageId: `date-mismatch-${randomUUID()}`,
+      gmailSentAt: sentAt,
+      gmailThreadId: "date-mismatch-thread",
+      dateSent: "2026-09-02",
+    }),
+    await createRequest({
+      status: "Sent",
+      gmailDraftId: "stale-draft-after-send",
+      gmailDraftCreatedAt: new Date("2026-09-03T20:00:00.000Z"),
+      gmailSentMessageId: `stale-draft-${randomUUID()}`,
+      gmailSentAt: sentAt,
+      gmailThreadId: "stale-draft-thread",
+      dateSent: "2026-09-03",
+    }),
+  ];
+
+  for (const request of contradictoryRequests) {
+    const response = await sendDraft(request.id);
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), {
+      error: "Sent records request evidence is incomplete or inconsistent. Nothing was sent.",
+    });
+  }
+
+  assert.equal(fake.findSentInputs.length, 0);
+  assert.equal(fake.updatedInputs.length, 0);
+  assert.equal(fake.sentDraftIds.length, 0);
 });

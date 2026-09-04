@@ -23,6 +23,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { isValidRecipientEmail } from '@/lib/gmail-draft-batch';
 import { serverErrorMessage } from '@/lib/server-error-message';
+import {
+  approvedGmailDraftFeedback,
+  gmailDraftSuccessMessages,
+  sentGmailDraftFeedback,
+} from './gmail-draft-section-helpers';
 
 function dateTimeLabel(value: string) {
   const date = new Date(value);
@@ -62,6 +67,10 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const sent = request.status === 'Sent'
     && Boolean(request.gmailSentMessageId)
     && Boolean(request.gmailSentAt);
+  const successMessages = gmailDraftSuccessMessages(
+    { canSend, sent },
+    { confirmation, approved },
+  );
   const subject = `${request.id} — ${request.shortTitle}`;
 
   const cacheRequest = (updated: RecordsRequest) => {
@@ -91,7 +100,9 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
       {
         onSuccess: (result) => {
           cacheRequest(result.request);
-          setApproved(true);
+          const feedback = approvedGmailDraftFeedback();
+          setConfirmation(feedback.confirmation);
+          setApproved(feedback.approved);
         },
         onError: () => {
           queryClient.invalidateQueries({
@@ -108,6 +119,9 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
       {
         onSuccess: (result) => {
           cacheRequest(result.request);
+          const feedback = sentGmailDraftFeedback();
+          setConfirmation(feedback.confirmation);
+          setApproved(feedback.approved);
         },
         onError: () => {
           queryClient.invalidateQueries({
@@ -247,19 +261,19 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
         </p>
       )}
 
-      {confirmation && (
+      {successMessages.draft && confirmation && (
         <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-3 text-sm text-foreground" role="status" data-testid="confirmation-gmail-draft">
           <span className="font-semibold">Draft {confirmation} — not sent.</span> Gmail saved the current recipient, subject, and current Request Text.
         </div>
       )}
 
-      {approved && (
+      {successMessages.approval && (
         <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-3 text-sm text-foreground" role="status" data-testid="confirmation-gmail-draft-approved">
           <span className="font-semibold">Draft approved — not sent.</span> Gmail saved the recipient, subject, and complete Request Text. The request is Ready to send.
         </div>
       )}
 
-      {sent && (
+      {successMessages.sent && (
         <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-4" role="status" data-testid="confirmation-gmail-sent">
           <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 size={16} className="text-chart-3" /> Sent</p>
           <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">

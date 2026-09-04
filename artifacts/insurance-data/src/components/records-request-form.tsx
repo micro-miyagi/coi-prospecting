@@ -88,7 +88,12 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
   const hasUnsentGmailDraft = Boolean(
     request?.gmailDraftId && !request.dateSent && request.status !== 'Sent',
   );
-  const availableStatusOptions = hasUnsentGmailDraft
+  const hasGmailSentEvidence = Boolean(
+    request?.gmailSentMessageId || request?.gmailSentAt,
+  );
+  const availableStatusOptions = hasGmailSentEvidence
+    ? statusOptions.filter((status) => status !== 'Draft' && status !== 'Ready to send')
+    : hasUnsentGmailDraft
     ? statusOptions.filter(
         (status) =>
           status !== 'Sent'
@@ -142,14 +147,14 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
             <FormField control={form.control} name="shortTitle" render={({ field }) => (
               <FormItem className="md:col-span-2">
                 <FormLabel className="text-xs font-semibold text-foreground">Short title <span className="text-destructive">*</span></FormLabel>
-                <FormControl><Input {...field} className={inputClass} placeholder="e.g. 2023–2024 use of force reports" data-testid="input-records-request-title" /></FormControl>
+                <FormControl><Input {...field} disabled={hasGmailSentEvidence} className={inputClass} placeholder="e.g. 2023–2024 use of force reports" data-testid="input-records-request-title" /></FormControl>
                 <FormMessage />
               </FormItem>
             )} />
             <FormField control={form.control} name="stage" render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-xs font-semibold text-foreground">Stage</FormLabel>
-                <FormControl><select {...field} className={selectClass} data-testid="select-records-request-stage">{stageOptions.map((stage) => <option value={stage} key={stage}>{stage}</option>)}</select></FormControl>
+                <FormControl><select {...field} disabled={hasGmailSentEvidence} className={selectClass} data-testid="select-records-request-stage">{stageOptions.map((stage) => <option value={stage} key={stage}>{stage}</option>)}</select></FormControl>
                 <FormDescription className="text-[11px]">The work phase for this request.</FormDescription>
                 <FormMessage />
               </FormItem>
@@ -174,7 +179,7 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
           <FormField control={form.control} name="requestText" render={({ field }) => (
             <FormItem>
               <FormLabel className="text-xs font-semibold text-foreground">Request text <span className="text-destructive">*</span></FormLabel>
-              <FormControl><Textarea {...field} className={textareaClass} placeholder="Paste or write the records request..." data-testid="textarea-records-request-text" /></FormControl>
+              <FormControl><Textarea {...field} disabled={hasGmailSentEvidence} className={textareaClass} placeholder="Paste or write the records request..." data-testid="textarea-records-request-text" /></FormControl>
               <FormMessage />
             </FormItem>
           )} />
@@ -189,7 +194,7 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
             <FormField control={form.control} name="recipientEmail" render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-xs font-semibold text-foreground">Recipient email</FormLabel>
-                <FormControl><Input {...field} type="email" className={inputClass} placeholder="records@agency.gov" data-testid="input-recipient-email" /></FormControl>
+                <FormControl><Input {...field} type="email" disabled={hasGmailSentEvidence} className={inputClass} placeholder="records@agency.gov" data-testid="input-recipient-email" /></FormControl>
                 <FormMessage />
               </FormItem>
             )} />
@@ -210,13 +215,13 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <FormField control={form.control} name="recordsStartDate" render={({ field }) => (
-              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Records from</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-records-start-date" /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Records from</FormLabel><FormControl><Input {...field} type="date" disabled={hasGmailSentEvidence} className={inputClass} data-testid="input-records-start-date" /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="recordsEndDate" render={({ field }) => (
-              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Records through</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-records-end-date" /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Records through</FormLabel><FormControl><Input {...field} type="date" disabled={hasGmailSentEvidence} className={inputClass} data-testid="input-records-end-date" /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="dateSent" render={({ field }) => (
-              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Date sent</FormLabel><FormControl><Input {...field} type="date" disabled={hasUnsentGmailDraft} className={inputClass} data-testid="input-date-sent" /></FormControl>{hasUnsentGmailDraft && <FormDescription>Recorded automatically after Gmail confirms the send.</FormDescription>}<FormMessage /></FormItem>
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Date sent</FormLabel><FormControl><Input {...field} type="date" disabled={hasUnsentGmailDraft || hasGmailSentEvidence} className={inputClass} data-testid="input-date-sent" /></FormControl>{(hasUnsentGmailDraft || hasGmailSentEvidence) && <FormDescription>Recorded automatically after Gmail confirms the send.</FormDescription>}<FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="followUpDate" render={({ field }) => (
               <FormItem><FormLabel className="text-xs font-semibold text-foreground">Follow up on</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-follow-up-date" /></FormControl><FormMessage /></FormItem>

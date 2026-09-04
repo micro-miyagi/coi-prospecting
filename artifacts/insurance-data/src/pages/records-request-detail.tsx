@@ -10,6 +10,7 @@ import { GmailDraftSection } from '@/components/gmail-draft-section';
 import { GmailReplyImportSection } from '@/components/gmail-reply-import-section';
 import { ReturnedBusinessRecordsSection } from '@/components/returned-business-records-section';
 import { serverErrorMessage } from '@/lib/server-error-message';
+import { formatPublicEntityLocation } from './stage-one-records-request-helpers';
 
 function dateLabel(value: string | null) {
   if (!value) return 'Not recorded';
@@ -49,7 +50,7 @@ function DetailView({ request, deliveries, deliveriesLoading, deliveriesError, o
           <Button variant="outline" className="gap-2 self-start" onClick={onEdit} data-testid="button-edit-records-request"><PencilLine size={15} /> Edit details</Button>
         </div>
         <div className="mt-7 grid gap-5 border-t border-border/75 pt-5 sm:grid-cols-3">
-          <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Public entity</p><Link href={`/public-entities/${request.publicEntity.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline" data-testid="link-related-public-entity"><MapPin size={15} className="mt-0.5 shrink-0 text-primary/70" /><span>{request.publicEntity.officialName}<span className="block text-xs font-normal text-muted-foreground">{request.publicEntity.city}, {request.publicEntity.state}</span></span></Link></div>
+          <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Public entity</p><Link href={`/public-entities/${request.publicEntity.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline" data-testid="link-related-public-entity"><MapPin size={15} className="mt-0.5 shrink-0 text-primary/70" /><span>{request.publicEntity.officialName}<span className="block text-xs font-normal text-muted-foreground">{formatPublicEntityLocation(request.publicEntity)}</span></span></Link></div>
           <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Record state</p><p className="mt-2 text-sm" data-testid="text-records-request-state">{request.state}</p></div>
           <div><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Created</p><p className="mt-2 flex items-center gap-2 text-sm" data-testid="text-records-request-created"><CalendarDays size={14} className="text-primary/70" />{dateTimeLabel(request.createdAt)}</p></div>
         </div>

@@ -386,12 +386,61 @@ router.patch("/records-requests/:id", async (req, res): Promise<void> => {
           requestText: recordsRequestsTable.requestText,
           recipientEmail: recordsRequestsTable.recipientEmail,
           gmailDraftId: recordsRequestsTable.gmailDraftId,
+          gmailSentMessageId: recordsRequestsTable.gmailSentMessageId,
+          gmailSentAt: recordsRequestsTable.gmailSentAt,
+          stage: recordsRequestsTable.stage,
+          recordsStartDate: recordsRequestsTable.recordsStartDate,
+          recordsEndDate: recordsRequestsTable.recordsEndDate,
           dateSent: recordsRequestsTable.dateSent,
         })
         .from(recordsRequestsTable)
         .where(eq(recordsRequestsTable.id, params.data.id))
         .for("update", { of: recordsRequestsTable });
       if (!current) return [];
+
+      const hasGmailSentEvidence = Boolean(
+        current.gmailSentMessageId || current.gmailSentAt,
+      );
+      const sentProtectedFieldChanged =
+        (
+          parsed.data.status !== undefined &&
+          ["Draft", "Ready to send"].includes(parsed.data.status) &&
+          parsed.data.status !== current.status
+        ) ||
+        (
+          parsed.data.dateSent !== undefined &&
+          parsed.data.dateSent !== current.dateSent
+        ) ||
+        (
+          parsed.data.stage !== undefined &&
+          parsed.data.stage !== current.stage
+        ) ||
+        (
+          parsed.data.shortTitle !== undefined &&
+          parsed.data.shortTitle.trim() !== current.shortTitle
+        ) ||
+        (
+          parsed.data.requestText !== undefined &&
+          parsed.data.requestText.trim() !== current.requestText
+        ) ||
+        (
+          parsed.data.recipientEmail !== undefined &&
+          normalizeOptional(parsed.data.recipientEmail) !== current.recipientEmail
+        ) ||
+        (
+          parsed.data.recordsStartDate !== undefined &&
+          parsed.data.recordsStartDate !== current.recordsStartDate
+        ) ||
+        (
+          parsed.data.recordsEndDate !== undefined &&
+          parsed.data.recordsEndDate !== current.recordsEndDate
+        );
+      if (hasGmailSentEvidence && sentProtectedFieldChanged) {
+        throw new GmailDraftEligibilityError(
+          "Sent records request delivery details cannot be changed",
+          409,
+        );
+      }
 
       if (
         current.gmailDraftId &&
@@ -516,7 +565,12 @@ router.post(
             400,
           );
         }
-        if (request.dateSent || request.status === "Sent") {
+        if (
+          request.dateSent ||
+          request.status === "Sent" ||
+          request.gmailSentMessageId ||
+          request.gmailSentAt
+        ) {
           throw new GmailDraftEligibilityError(
             "Sent records requests cannot have Gmail drafts created",
             400,
@@ -668,7 +722,12 @@ router.post(
             400,
           );
         }
-        if (request.status !== "Draft" || request.dateSent) {
+        if (
+          request.status !== "Draft" ||
+          request.dateSent ||
+          request.gmailSentMessageId ||
+          request.gmailSentAt
+        ) {
           throw new GmailDraftEligibilityError(
             "The records request must be an unsent Draft before approval",
             409,
@@ -842,6 +901,7 @@ router.post(
               gmailSentAt: message.sentAt,
               gmailThreadId: message.threadId,
               gmailDraftId: null,
+              gmailDraftCreatedAt: null,
               status: "Sent",
               dateSent,
               nextAction: "Monitor for response",
@@ -850,12 +910,21 @@ router.post(
           return { kind: "sent" as const, action, message, dateSent };
         };
 
+        const hasAnySentEvidence = Boolean(
+          request.gmailSentMessageId ||
+          request.gmailSentAt ||
+          request.dateSent ||
+          request.status === "Sent",
+        );
         if (
-          request.status === "Sent" &&
           request.gmailSentMessageId &&
           request.gmailSentAt &&
           request.gmailThreadId &&
-          request.dateSent
+          request.dateSent &&
+          !request.gmailDraftId &&
+          !request.gmailDraftCreatedAt &&
+          !["Draft", "Ready to send"].includes(request.status) &&
+          request.dateSent === newYorkCalendarDate(request.gmailSentAt)
         ) {
           return {
             kind: "sent" as const,
@@ -867,6 +936,12 @@ router.post(
             },
             dateSent: request.dateSent,
           };
+        }
+        if (hasAnySentEvidence) {
+          throw new GmailDraftEligibilityError(
+            "Sent records request evidence is incomplete or inconsistent. Nothing was sent.",
+            409,
+          );
         }
         if (request.stage !== "Stage 1") {
           throw new GmailDraftEligibilityError(
@@ -904,10 +979,17 @@ router.post(
           subject: input.subject,
         };
 
-        const existingSent = await gmailDraftOperations.findSent(
-          request.gmailThreadId,
-          input,
-        );
+        let existingSent: ConfirmedSentGmailMessage | null = null;
+        try {
+          existingSent = await gmailDraftOperations.findSent(
+            request.gmailThreadId,
+            input,
+          );
+        } catch (error) {
+          if (!(error instanceof GmailDraftError && error.status === 404)) {
+            throw error;
+          }
+        }
         if (existingSent) {
           return markSent("reconciled", existingSent);
         }
@@ -1029,6 +1111,7 @@ router.post(
                   gmailSentAt: reconciled.sentAt,
                   gmailThreadId: reconciled.threadId,
                   gmailDraftId: null,
+                  gmailDraftCreatedAt: null,
                   status: "Sent",
                   dateSent,
                   nextAction: "Monitor for response",
