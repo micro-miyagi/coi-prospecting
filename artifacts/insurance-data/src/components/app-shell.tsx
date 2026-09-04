@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="h-[100dvh] overflow-hidden bg-[#FFFFFF] text-[#111111] font-sans">
       {/* Desktop Rail */}
       <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col border-r border-[#DDDDDD] bg-[#FFFFFF] md:flex">
-        <div className="h-[60px] flex items-center px-[20px] border-b border-[#DDDDDD] shrink-0">
+        <div className="h-[60px] flex items-center px-[20px] shrink-0">
           <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.025em] text-[#111111]" data-testid="link-brand">
             <span data-testid="icon-brand">Insurance Data</span>
           </Link>
@@ -149,7 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-[#111111]/50 md:hidden" />
           <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-4/5 max-w-[280px] flex-col border-r border-[#DDDDDD] bg-[#FFFFFF] shadow-none focus:outline-none md:hidden">
-            <div className="h-[60px] flex items-center justify-between px-[20px] border-b border-[#DDDDDD] shrink-0">
+            <div className="h-[60px] flex items-center justify-between px-[20px] shrink-0">
               <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.025em] text-[#111111]" onClick={() => setMobileOpen(false)} data-testid="link-mobile-brand">
                 Insurance Data
               </Link>
