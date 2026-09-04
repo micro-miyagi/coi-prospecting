@@ -1,0 +1,162 @@
+Your design review is mostly approved. Do not begin implementation yet.
+
+Please revise the plan using these corrections.
+
+## Navigation
+
+Use the exact approved nested navigation:
+
+* HOME
+* ACCOUNTS
+
+  * Custodians
+  * Vendors
+* RECORDS
+
+  * Requests
+  * Vendor Lists
+  * COIs
+* REVIEW QUEUE
+* RISK PROFILES
+
+Do not replace this with a flat list.
+
+Follow the handoff’s approved expansion, active-state, spacing, and caret behavior.
+
+## Home route
+
+Use `/` for the Home dashboard.
+
+Use `/public-entities` for Custodians.
+
+Do not add a separate `/dashboard` route. It is unnecessary.
+
+All other existing routes and deep links must remain valid.
+
+## Vendor Lists
+
+The proposed Vendor List structure is approved:
+
+Custodian → Stage 1 Request/Vendor List → Source Files → Vendor/Payee Records → Matched Vendor
+
+Keep:
+
+* `/returned-business-records` as the Vendor Lists collection
+* `/returned-business-records/:id` as an individual Vendor/Payee Record
+* `/returned-business-records/new` as the existing manual creation workflow
+
+Add the request-level Vendor List detail only when the Vendor Lists page is implemented.
+
+A Vendor List is one Stage 1 Request containing at least one Returned Business Record. Use that same definition for the dashboard KPI.
+
+Do not add a Vendor List database table.
+
+## Home dashboard
+
+Keep the approved four KPI cards:
+
+* Custodians
+* Vendor lists
+* Vendors
+* COIs
+
+Use total real counts. These cards are not affected by the period filter.
+
+Keep the approved lower columns:
+
+* Activity
+* Requests
+* Review Queue
+
+Do not omit Activity. Populate it only with events the current data can prove, such as:
+
+* Request created
+* Request sent
+* Custodian created
+* Vendor created
+* Vendor/payee record created
+* COI created
+* Review item created
+
+Do not describe this as a complete audit history.
+
+Add one compact period selector:
+
+* Today
+* This Week
+* This Month
+* This Quarter
+
+Use `America/New_York`.
+
+The selected period applies to Activity and Requests. Review Queue always shows all unresolved work.
+
+Do not add future dashboard metrics until their underlying workflows exist.
+
+## Header
+
+Use the approved 60-pixel header.
+
+The Search field should control the current page’s existing search on searchable list pages. Do not build global search.
+
+On pages without search, the left side of the header may remain empty. Do not show a search box that does nothing.
+
+Show `MC` on the right as approved. Do not add fake Account, Settings, or Log Out behavior. Those actions can be added later when real routes or authentication exist.
+
+## Visual rules
+
+Follow the approved grayscale palette and Play plus Inter typography.
+
+Do not use status icons. Use clear labels, fill, border weight, text weight, and grayscale contrast.
+
+Remove decorative brand, navigation, page-heading, and status icons where required by the handoff. Functional carets remain.
+
+Preserve accessible focus states and never communicate status through shade alone.
+
+## Implementation sequence
+
+Reduce the proposed eight builds to three:
+
+### Design Build 1: Foundation and shell
+
+* Fonts
+* Grayscale tokens
+* Shared buttons, badges, cards, form controls, tables, dialogs, alerts, loading, empty, and error states
+* Desktop rail
+* Mobile navigation drawer
+* Header
+* Approved navigation labels and nesting
+
+No workflow or backend changes.
+
+### Design Build 2: Home and collection pages
+
+* Home dashboard
+* Custodians
+* Requests
+* Vendors
+* Vendor Lists
+* COIs
+* Risk Profiles
+* Review Queue
+* Request-level Vendor List detail
+
+Use real data only.
+
+### Design Build 3: Details and operational workflows
+
+* All detail pages
+* All create and edit forms
+* Public Entity import
+* Stage 1 batch creation
+* Gmail draft creation
+* Gmail approval
+* Gmail sending
+* Delivery and source-file workflows
+* Final desktop, mobile, keyboard, overflow, and state verification
+
+Each build must preserve existing tests and end with focused tests, the full test suite, typecheck, and production build.
+
+Do not create a broad new component framework. Add a shared component only when it removes genuine repetition and preserves existing behavior.
+
+Return the corrected plan. Stop before implementation.
