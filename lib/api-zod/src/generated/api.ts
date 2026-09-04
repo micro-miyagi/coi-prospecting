@@ -502,10 +502,14 @@ export const UpdateRecordsRequestResponse = zod.object({
 
 
 /**
- * @summary Create or update an unsent Gmail draft for a records request
+ * @summary Create or update an unsent Gmail draft for an eligible Stage 1 records request
  */
 export const CreateOrUpdateRecordsRequestGmailDraftParams = zod.object({
   "id": zod.coerce.string()
+})
+
+export const CreateOrUpdateRecordsRequestGmailDraftBody = zod.object({
+  "createOnly": zod.boolean()
 })
 
 export const CreateOrUpdateRecordsRequestGmailDraftResponse = zod.object({

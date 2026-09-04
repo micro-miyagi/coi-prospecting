@@ -70,6 +70,7 @@ import type {
   PublicEntityInput,
   PublicEntityUpdate,
   RecordsRequest,
+  RecordsRequestGmailDraftInput,
   RecordsRequestInput,
   RecordsRequestUpdate,
   ReturnedBusinessRecord,
@@ -1250,16 +1251,17 @@ export const getCreateOrUpdateRecordsRequestGmailDraftUrl = (id: string,) => {
 }
 
 /**
- * @summary Create or update an unsent Gmail draft for a records request
+ * @summary Create or update an unsent Gmail draft for an eligible Stage 1 records request
  */
-export const createOrUpdateRecordsRequestGmailDraft = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<GmailDraftResult> => {
+export const createOrUpdateRecordsRequestGmailDraft = async (id: string,
+    recordsRequestGmailDraftInput: RecordsRequestGmailDraftInput, options?: Parameters<typeof customFetch>[1]): Promise<GmailDraftResult> => {
 
   return customFetch<GmailDraftResult>(getCreateOrUpdateRecordsRequestGmailDraftUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(recordsRequestGmailDraftInput)
   }
 );}
 
@@ -1268,8 +1270,8 @@ export const createOrUpdateRecordsRequestGmailDraft = async (id: string, options
 
 
 export const getCreateOrUpdateRecordsRequestGmailDraftMutationOptions = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<RecordsRequestGmailDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<RecordsRequestGmailDraftInput>}, TContext> => {
 
 const mutationKey = ['createOrUpdateRecordsRequestGmailDraft'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1281,10 +1283,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, {id: string;data: BodyType<RecordsRequestGmailDraftInput>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  createOrUpdateRecordsRequestGmailDraft(id,requestOptions)
+          return  createOrUpdateRecordsRequestGmailDraft(id,data,requestOptions)
         }
 
 
@@ -1295,18 +1297,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateOrUpdateRecordsRequestGmailDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>>
-
+    export type CreateOrUpdateRecordsRequestGmailDraftMutationBody = BodyType<RecordsRequestGmailDraftInput>
     export type CreateOrUpdateRecordsRequestGmailDraftMutationError = ErrorType<Error>
 
     /**
- * @summary Create or update an unsent Gmail draft for a records request
+ * @summary Create or update an unsent Gmail draft for an eligible Stage 1 records request
  */
 export const useCreateOrUpdateRecordsRequestGmailDraft = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<RecordsRequestGmailDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createOrUpdateRecordsRequestGmailDraft>>,
         TError,
-        {id: string},
+        {id: string;data: BodyType<RecordsRequestGmailDraftInput>},
         TContext
       > => {
       return useMutation(getCreateOrUpdateRecordsRequestGmailDraftMutationOptions(options));

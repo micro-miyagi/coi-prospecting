@@ -102,3 +102,15 @@ export async function deleteGmailDraft(draftId: string): Promise<void> {
     "DELETE",
   );
 }
+
+export interface GmailDraftOperations {
+  create: typeof createGmailDraft;
+  update: typeof updateGmailDraft;
+  delete: typeof deleteGmailDraft;
+}
+
+export const gmailDraftOperations: GmailDraftOperations = {
+  create: createGmailDraft,
+  update: updateGmailDraft,
+  delete: deleteGmailDraft,
+};

@@ -87,6 +87,7 @@ export * from './publicEntityInput';
 export * from './publicEntityReference';
 export * from './publicEntityUpdate';
 export * from './recordsRequest';
+export * from './recordsRequestGmailDraftInput';
 export * from './recordsRequestInput';
 export * from './recordsRequestReference';
 export * from './recordsRequestStage';

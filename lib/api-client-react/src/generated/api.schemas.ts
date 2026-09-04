@@ -380,6 +380,10 @@ export interface RecordsRequestUpdate {
   notes?: string | null;
 }
 
+export interface RecordsRequestGmailDraftInput {
+  createOnly: boolean;
+}
+
 export type GmailDraftResultAction = typeof GmailDraftResultAction[keyof typeof GmailDraftResultAction];
 
 

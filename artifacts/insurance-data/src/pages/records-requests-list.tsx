@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { AlertCircle, ArrowUpRight, ClipboardList, Inbox, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, ClipboardList, Inbox, Plus, Search, SlidersHorizontal, MailPlus } from 'lucide-react';
 import { useListRecordsRequests } from '@workspace/api-client-react';
 import type { RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -60,6 +60,7 @@ export default function RecordsRequestsList() {
               <p className="mt-3 max-w-[570px] text-[15px] leading-6 text-muted-foreground">Track every public-records ask from first draft through an approved source return.</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
+              <Link href="/records-requests/gmail-drafts" data-testid="link-create-gmail-drafts"><Button variant="outline" className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><MailPlus size={16} /> Create Gmail drafts</Button></Link>
               <Link href="/records-requests/stage-1-batch" data-testid="link-create-stage-one-requests"><Button variant="outline" className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><ClipboardList size={16} /> Create Stage 1 requests</Button></Link>
               <Link href="/records-requests/new" data-testid="link-add-records-request"><Button className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><Plus size={16} /> Add records request</Button></Link>
             </div>

@@ -5,6 +5,7 @@ import {
   CreateRecordsRequestResponse,
   CreateStage1RecordsRequestBatchBody,
   CreateStage1RecordsRequestBatchResponse,
+  CreateOrUpdateRecordsRequestGmailDraftBody,
   CreateOrUpdateRecordsRequestGmailDraftParams,
   CreateOrUpdateRecordsRequestGmailDraftResponse,
   GetRecordsRequestParams,
@@ -22,10 +23,8 @@ import {
   recordsRequestsTable,
 } from "@workspace/db";
 import {
-  createGmailDraft,
-  deleteGmailDraft,
   GmailDraftError,
-  updateGmailDraft,
+  gmailDraftOperations,
 } from "../lib/gmailDrafts";
 import {
   allocateRecordsRequestIdentity,
@@ -83,6 +82,16 @@ function isValidRecipientEmail(value: string | null): value is string {
       !/[\r\n]/.test(value) &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
   );
+}
+
+class GmailDraftEligibilityError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 409,
+  ) {
+    super(message);
+    this.name = "GmailDraftEligibilityError";
+  }
 }
 
 async function findRequest(id: string) {
@@ -355,66 +364,112 @@ router.post(
       res.status(400).json({ error: params.error.message });
       return;
     }
-
-    const request = await findRequest(params.data.id);
-    if (!request) {
-      res.status(404).json({ error: "Records request not found" });
-      return;
-    }
-    if (request.status !== "Ready to send") {
-      res.status(400).json({
-        error: "The records request must be Ready to send before creating a draft",
-      });
-      return;
-    }
-    if (!isValidRecipientEmail(request.recipientEmail)) {
-      res.status(400).json({
-        error: "A valid recipient email is required before creating a draft",
-      });
+    const body = CreateOrUpdateRecordsRequestGmailDraftBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
       return;
     }
 
-    const draftInput = {
-      to: request.recipientEmail,
-      subject: `${request.id} — ${request.shortTitle}`,
-      body: request.requestText,
-    };
-    const existingDraftId = request.gmailDraftId;
     let createdDraftId: string | null = null;
+    let existingDraftId: string | null = null;
+    let requestId = params.data.id;
 
     try {
-      const draft = existingDraftId
-        ? await updateGmailDraft(existingDraftId, draftInput)
-        : await createGmailDraft(draftInput);
-      if (!existingDraftId) createdDraftId = draft.draftId;
-      const draftCreatedAt = request.gmailDraftCreatedAt ?? new Date();
+      const result = await db.transaction(async (tx) => {
+        const [request] = await tx
+          .select(requestSelection)
+          .from(recordsRequestsTable)
+          .innerJoin(
+            publicEntitiesTable,
+            eq(recordsRequestsTable.publicEntityId, publicEntitiesTable.id),
+          )
+          .where(eq(recordsRequestsTable.id, params.data.id))
+          .for("update", { of: recordsRequestsTable });
 
-      const [persisted] = await db
-        .update(recordsRequestsTable)
-        .set({
-          gmailDraftId: draft.draftId,
-          gmailThreadId: draft.threadId,
-          gmailDraftCreatedAt: draftCreatedAt,
-        })
-        .where(eq(recordsRequestsTable.id, request.id))
-        .returning({ id: recordsRequestsTable.id });
-      if (!persisted) {
-        throw new Error("Records request disappeared while saving Gmail draft");
-      }
+        if (!request) {
+          throw new GmailDraftEligibilityError(
+            "Records request not found",
+            404,
+          );
+        }
+        requestId = request.id;
+        if (request.stage !== "Stage 1") {
+          throw new GmailDraftEligibilityError(
+            "Only Stage 1 records requests can have Gmail drafts",
+            400,
+          );
+        }
+        if (request.dateSent || request.status === "Sent") {
+          throw new GmailDraftEligibilityError(
+            "Sent records requests cannot have Gmail drafts created",
+            400,
+          );
+        }
+        if (!["Draft", "Ready to send"].includes(request.status)) {
+          throw new GmailDraftEligibilityError(
+            "The records request must be Draft or Ready to send before creating a draft",
+            400,
+          );
+        }
+        if (!isValidRecipientEmail(request.recipientEmail)) {
+          throw new GmailDraftEligibilityError(
+            "A valid recipient email is required before creating a draft",
+            400,
+          );
+        }
 
-      const updatedRequest = await findRequest(request.id);
+        const draftInput = {
+          to: request.recipientEmail,
+          subject: `${request.id} — ${request.shortTitle}`,
+          body: request.requestText,
+        };
+        existingDraftId = request.gmailDraftId;
+        if (body.data.createOnly && existingDraftId) {
+          throw new GmailDraftEligibilityError(
+            "A Gmail draft already exists for this records request",
+            409,
+          );
+        }
+        const draft = existingDraftId
+          ? await gmailDraftOperations.update(existingDraftId, draftInput)
+          : await gmailDraftOperations.create(draftInput);
+        if (!existingDraftId) createdDraftId = draft.draftId;
+        const draftCreatedAt = request.gmailDraftCreatedAt ?? new Date();
+
+        const [persisted] = await tx
+          .update(recordsRequestsTable)
+          .set({
+            gmailDraftId: draft.draftId,
+            gmailThreadId: draft.threadId,
+            gmailDraftCreatedAt: draftCreatedAt,
+            nextAction: "Review Gmail draft",
+          })
+          .where(eq(recordsRequestsTable.id, request.id))
+          .returning({ id: recordsRequestsTable.id });
+        if (!persisted) {
+          throw new Error("Records request disappeared while saving Gmail draft");
+        }
+
+        return {
+          action: existingDraftId ? "updated" as const : "created" as const,
+          draftId: draft.draftId,
+          draftCreatedAt,
+        };
+      });
+
+      const updatedRequest = await findRequest(requestId);
       res.status(201).json(
         CreateOrUpdateRecordsRequestGmailDraftResponse.parse({
-          action: existingDraftId ? "updated" : "created",
-          draftId: draft.draftId,
-          createdAt: draftCreatedAt,
+          action: result.action,
+          draftId: result.draftId,
+          createdAt: result.draftCreatedAt,
           request: updatedRequest,
         }),
       );
     } catch (error) {
       if (createdDraftId) {
         try {
-          await deleteGmailDraft(createdDraftId);
+          await gmailDraftOperations.delete(createdDraftId);
         } catch (cleanupError) {
           req.log.error(
             { err: cleanupError, draftId: createdDraftId },
@@ -422,10 +477,14 @@ router.post(
           );
         }
       }
+      if (error instanceof GmailDraftEligibilityError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
       req.log.error(
         {
           err: error,
-          requestId: request.id,
+          requestId,
           gmailStatus: error instanceof GmailDraftError ? error.status : undefined,
         },
         "Failed to create or update Gmail draft",

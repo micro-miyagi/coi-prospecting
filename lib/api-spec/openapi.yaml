@@ -434,7 +434,7 @@ paths:
                 $ref: "#/components/schemas/Error"
   /records-requests/{id}/gmail-draft:
     post:
-      summary: Create or update an unsent Gmail draft for a records request
+      summary: Create or update an unsent Gmail draft for an eligible Stage 1 records request
       operationId: createOrUpdateRecordsRequestGmailDraft
       parameters:
         - name: id
@@ -442,6 +442,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordsRequestGmailDraftInput"
       responses:
         "201":
           description: Gmail draft created or updated
@@ -457,6 +463,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: A Gmail draft already exists when create-only behavior was requested
           content:
             application/json:
               schema:
@@ -3273,6 +3285,13 @@ components:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
+    RecordsRequestGmailDraftInput:
+      type: object
+      properties:
+        createOnly:
+          type: boolean
+      required:
+        - createOnly
     GmailDraftResult:
       type: object
       properties:

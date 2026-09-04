@@ -30,7 +30,10 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const mutation = useCreateOrUpdateRecordsRequestGmailDraft();
   const [confirmation, setConfirmation] = useState<GmailDraftResultAction | null>(null);
   const hasEmail = validEmail(request.recipientEmail);
-  const eligible = request.status === 'Ready to send' && hasEmail;
+  const eligible = request.stage === 'Stage 1'
+    && ['Draft', 'Ready to send'].includes(request.status)
+    && !request.dateSent
+    && hasEmail;
 
   if (!hasEmail) return null;
 
@@ -40,7 +43,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const handleDraft = () => {
     setConfirmation(null);
     mutation.mutate(
-      { id: request.id },
+      { id: request.id, data: { createOnly: false } },
       {
         onSuccess: (result) => {
           queryClient.setQueryData(getGetRecordsRequestQueryKey(request.id), result.request);
@@ -100,7 +103,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
 
       {!eligible && (
         <p className="mt-5 rounded-md border border-border bg-muted/35 px-4 py-3 text-xs text-muted-foreground" data-testid="status-gmail-draft-ineligible">
-          Set this request to Ready to send before updating its Gmail draft.
+          Only unsent Stage 1 requests in Draft or Ready to send status can use Gmail drafts.
         </p>
       )}
 

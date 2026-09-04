@@ -49,9 +49,14 @@ function ResultView({ result }: { result: Stage1RecordsRequestBatchResult }) {
         <div className="rounded-md border border-border bg-muted/25 p-4"><p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Skipped existing</p><p className="mt-2 font-serif text-3xl" data-testid="text-stage-one-skipped-count">{result.skippedCount}</p></div>
       </div>
       <p className="mt-5 text-sm text-muted-foreground">No Gmail drafts or messages were created.</p>
-      <Link href="/records-requests" data-testid="link-stage-one-result-requests">
-        <Button className="mt-6">View records requests</Button>
-      </Link>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href="/records-requests/gmail-drafts" data-testid="link-stage-one-result-drafts">
+          <Button>Continue to Gmail drafts</Button>
+        </Link>
+        <Link href="/records-requests" data-testid="link-stage-one-result-requests">
+          <Button variant="outline">View records requests</Button>
+        </Link>
+      </div>
     </section>
   );
 }
