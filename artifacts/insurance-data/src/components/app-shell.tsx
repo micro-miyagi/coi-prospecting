@@ -1,6 +1,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarRange, ChevronDown, ChevronRight, Menu, X } from "lucide-react";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, useLocation } from "wouter";
 import {
   Select,
@@ -10,10 +17,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
-  PopoverTrigger,
 } from "@/components/ui/popover";
 import {
   getNewYorkDateInputValue,
@@ -40,11 +48,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("Today");
+  const [selectedPeriod, setSelectedPeriod] =
+    useState<DashboardPeriod>("Today");
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
+  const customRangeAutoOpeningRef = useRef(false);
   const [customRange, setCustomRange] = useState<DashboardDateRange>(() => {
     const today = getNewYorkDateInputValue();
     return { start: today, end: today };
   });
+  const [draftCustomRange, setDraftCustomRange] =
+    useState<DashboardDateRange>(customRange);
+
+  const openCustomRangeAfterSelect = () => {
+    if (customRangeAutoOpeningRef.current) return;
+    customRangeAutoOpeningRef.current = true;
+    window.setTimeout(() => {
+      setCustomRangeOpen(true);
+      window.setTimeout(() => {
+        customRangeAutoOpeningRef.current = false;
+      }, 500);
+    }, 150);
+  };
 
   const isHome = location === '/';
   const isCustodians = location.startsWith('/public-entities');
@@ -177,11 +201,22 @@ export function AppShell({ children }: { children: ReactNode }) {
            {isHome && (
              <div className="flex shrink-0 items-center gap-2">
                <Select
-                 value={period}
+                 value={selectedPeriod}
+                 onOpenChange={(open) => {
+                   if (!open && selectedPeriod === "Custom") {
+                     openCustomRangeAfterSelect();
+                   }
+                 }}
                  onValueChange={(value) => {
                    const nextPeriod = value as DashboardPeriod;
-                   setPeriod(nextPeriod);
-                   if (nextPeriod === "Custom") setCustomRangeOpen(true);
+                   if (nextPeriod === "Custom") {
+                     setSelectedPeriod("Custom");
+                     setDraftCustomRange(customRange);
+                     openCustomRangeAfterSelect();
+                   } else {
+                     setSelectedPeriod(nextPeriod);
+                     setPeriod(nextPeriod);
+                   }
                  }}
                >
                  <SelectTrigger
@@ -205,33 +240,35 @@ export function AppShell({ children }: { children: ReactNode }) {
                    <SelectItem value="Custom">Custom</SelectItem>
                  </SelectContent>
                </Select>
-               {period === "Custom" && (
-                 <Popover open={customRangeOpen} onOpenChange={setCustomRangeOpen}>
-                   <PopoverTrigger asChild>
-                     <button
-                       type="button"
-                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#DDDDDD] bg-[#FFFFFF] text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
-                       aria-label="Choose custom date range"
-                       data-testid="button-custom-dashboard-range"
-                     >
-                       <CalendarRange size={16} />
-                     </button>
-                   </PopoverTrigger>
+               {selectedPeriod === "Custom" && (
+                 <Popover
+                   open={customRangeOpen}
+                   onOpenChange={(open) => {
+                     if (!open && customRangeAutoOpeningRef.current) return;
+                     if (open) setDraftCustomRange(customRange);
+                     setCustomRangeOpen(open);
+                   }}
+                 >
+                   <PopoverAnchor asChild>
+                     <span className="h-0 w-0" aria-hidden="true" />
+                   </PopoverAnchor>
                    <PopoverContent align="end" className="w-[min(320px,calc(100vw-32px))] border-[#DDDDDD] bg-[#FFFFFF]">
                      <div className="space-y-4">
                        <div>
                          <p className="text-sm font-semibold text-[#111111]">Custom date range</p>
-                         <p className="mt-1 text-xs text-[#666666]">Dates use America/New_York.</p>
                        </div>
                        <div className="grid grid-cols-2 gap-3">
                          <label className="space-y-1.5 text-xs font-medium text-[#333333]">
                            <span>Start</span>
                            <Input
                              type="date"
-                             value={customRange.start}
-                             max={customRange.end}
+                             value={draftCustomRange.start}
+                             max={draftCustomRange.end}
                              onChange={(event) =>
-                               setCustomRange({ ...customRange, start: event.target.value })
+                               setDraftCustomRange({
+                                 ...draftCustomRange,
+                                 start: event.target.value,
+                               })
                              }
                              aria-label="Custom range start date"
                              data-testid="input-custom-range-start"
@@ -241,21 +278,57 @@ export function AppShell({ children }: { children: ReactNode }) {
                            <span>End</span>
                            <Input
                              type="date"
-                             value={customRange.end}
-                             min={customRange.start}
+                             value={draftCustomRange.end}
+                             min={draftCustomRange.start}
                              onChange={(event) =>
-                               setCustomRange({ ...customRange, end: event.target.value })
+                               setDraftCustomRange({
+                                 ...draftCustomRange,
+                                 end: event.target.value,
+                               })
                              }
                              aria-label="Custom range end date"
                              data-testid="input-custom-range-end"
                            />
                          </label>
                        </div>
-                       {customRange.start > customRange.end && (
+                       {draftCustomRange.start > draftCustomRange.end && (
                          <p className="text-xs font-medium text-destructive" role="alert">
                            Start date must be on or before end date.
                          </p>
                        )}
+                       <div className="flex justify-end gap-2 border-t border-[#EEEEEE] pt-3">
+                         <Button
+                           type="button"
+                           variant="outline"
+                           size="sm"
+                           onClick={() => {
+                             setDraftCustomRange(customRange);
+                             setSelectedPeriod(period);
+                             setCustomRangeOpen(false);
+                           }}
+                           data-testid="button-cancel-custom-range"
+                         >
+                           Cancel
+                         </Button>
+                         <Button
+                           type="button"
+                           size="sm"
+                           disabled={
+                             !draftCustomRange.start ||
+                             !draftCustomRange.end ||
+                             draftCustomRange.start > draftCustomRange.end
+                           }
+                           onClick={() => {
+                             setCustomRange(draftCustomRange);
+                             setPeriod("Custom");
+                             setSelectedPeriod("Custom");
+                             setCustomRangeOpen(false);
+                           }}
+                           data-testid="button-apply-custom-range"
+                         >
+                           Apply
+                         </Button>
+                       </div>
                      </div>
                    </PopoverContent>
                  </Popover>

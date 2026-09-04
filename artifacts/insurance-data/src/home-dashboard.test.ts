@@ -189,6 +189,13 @@ test("App shell uses requested dimensions and active states", () => {
   }
   assert.match(shellSrc, /input-custom-range-start/);
   assert.match(shellSrc, /input-custom-range-end/);
+  assert.match(shellSrc, /customRangeAutoOpeningRef\.current = true/);
+  assert.match(shellSrc, /setCustomRangeOpen\(true\)/);
+  assert.doesNotMatch(shellSrc, /CalendarRange/);
+  assert.doesNotMatch(shellSrc, /button-custom-dashboard-range/);
+  assert.match(shellSrc, /button-cancel-custom-range/);
+  assert.match(shellSrc, /button-apply-custom-range/);
+  assert.doesNotMatch(shellSrc, /Dates use America\/New_York/);
   assert.doesNotMatch(shellSrc, />MC</);
   assert.doesNotMatch(shellSrc, /navChildClass\s*=\s*\(isActive/);
 });
