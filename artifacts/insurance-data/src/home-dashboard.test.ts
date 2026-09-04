@@ -197,7 +197,9 @@ test("App shell uses requested dimensions and active states", () => {
   assert.match(shellSrc, /button-apply-custom-range/);
   assert.doesNotMatch(shellSrc, /Dates use America\/New_York/);
   assert.doesNotMatch(shellSrc, />MC</);
-  assert.doesNotMatch(shellSrc, /navChildClass\s*=\s*\(isActive/);
+  assert.match(shellSrc, /navChildClass\s*=\s*\(isActive/);
+  assert.match(shellSrc, /navChildClass\(isCustodians\)/);
+  assert.match(shellSrc, /navChildClass\(isRequests\)/);
 });
 
 test("App keeps Home and Custodian route mapping", () => {

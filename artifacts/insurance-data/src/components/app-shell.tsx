@@ -86,8 +86,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navItemClass = (isActive: boolean) =>
     `w-full flex items-center px-[12px] py-[8px] text-[12px] font-display font-bold uppercase tracking-[0.14em] transition-colors rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#111111] hover:bg-[#F5F5F5]"}`;
 
-  const navChildClass =
-    "block rounded-[6px] px-[12px] py-[6px] font-sans text-[14px] text-[#444444] transition-colors hover:bg-[#F5F5F5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2";
+  const navChildClass = (isActive: boolean) =>
+    `block rounded-[6px] px-[12px] py-[6px] font-sans text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] font-medium text-[#111111]" : "text-[#444444] hover:bg-[#F5F5F5] hover:text-[#111111]"}`;
 
   const NavContent = ({ idSuffix }: { idSuffix: string }) => (
     <nav className="flex flex-col space-y-[20px]" aria-label="Primary navigation">
@@ -112,8 +112,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
         {accountsOpen && (
           <div id={`accounts-navigation-${idSuffix}`} className="ml-[12px] mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5] pl-[12px]">
-             <Link href="/public-entities" onClick={() => setActivePrimarySection("accounts")} className={navChildClass} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
-             <Link href="/companies" onClick={() => setActivePrimarySection("accounts")} className={navChildClass} data-testid={idSuffix === "desktop" ? "link-companies" : "link-companies-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
+             <Link href="/public-entities" onClick={() => setActivePrimarySection("accounts")} className={navChildClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
+             <Link href="/companies" onClick={() => setActivePrimarySection("accounts")} className={navChildClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-companies" : "link-companies-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
           </div>
         )}
       </div>
@@ -135,9 +135,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
         {recordsOpen && (
           <div id={`records-navigation-${idSuffix}`} className="ml-[12px] mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5] pl-[12px]">
-             <Link href="/records-requests" onClick={() => setActivePrimarySection("records")} className={navChildClass} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
-             <Link href="/returned-business-records" onClick={() => setActivePrimarySection("records")} className={navChildClass} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
-             <Link href="/coi-records" onClick={() => setActivePrimarySection("records")} className={navChildClass} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
+             <Link href="/records-requests" onClick={() => setActivePrimarySection("records")} className={navChildClass(isRequests)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
+             <Link href="/returned-business-records" onClick={() => setActivePrimarySection("records")} className={navChildClass(isVendorLists)} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
+             <Link href="/coi-records" onClick={() => setActivePrimarySection("records")} className={navChildClass(isCOIs)} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
           </div>
         )}
       </div>
