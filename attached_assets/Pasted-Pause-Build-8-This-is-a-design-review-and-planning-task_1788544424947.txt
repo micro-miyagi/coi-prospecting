@@ -1,0 +1,71 @@
+Pause Build 8. This is a design review and planning task only.
+
+Do not change code, the database, APIs, Gmail behavior, routes, or deployment. Do not commit, push, or publish anything.
+
+First, inspect the current Replit codebase and understand every existing page, route, workflow, form, action, validation rule, relationship, and Gmail safeguard.
+
+Then review the attached Standard Record Design and UX Handoff.
+
+Treat the handoff as the approved visual and UX direction. Do not treat its TanStack Start, Cloudflare, single-page architecture, file locations, or mock data as instructions for rebuilding the live application.
+
+The current application must continue using its existing React, Vite, Wouter, Express, PostgreSQL, and generated API-client architecture.
+
+Use this navigation mapping:
+
+* Public Entities → Custodians
+* Records Requests → Requests
+* Companies → Vendors
+* Returned Business Records → Vendor Lists
+* COI Records → COIs
+* Risk Profiles → Risk Profiles
+* Review Queue → Review Queue
+
+For Vendor Lists, use this hierarchy:
+
+* Custodian
+
+  * Vendor List
+
+    * Source Files
+
+      * Vendor/Payee Records
+
+        * Matched Vendor
+
+A Vendor List should be a UI view of one Stage 1 Records Request and its returned records. Do not create a new database object unless you find a clear reason the existing relationships cannot support this view.
+
+The Vendor Lists page should show one row per Stage 1 request containing at least one Returned Business Record. The dashboard Vendor Lists KPI should use the same definition.
+
+Prepare a design integration plan that explains:
+
+1. How the approved navigation maps to every current route.
+2. How the new shell, rail, header, typography, grayscale colors, cards, tables, forms, dialogs, status treatments, loading states, empty states, and error states should apply across the current app.
+3. Which shared elements can be changed through shared styles or components.
+4. Which pages need individual design work.
+5. How the Home dashboard can use real current data.
+6. How the Vendor Lists list and detail pages should work using current records.
+7. How existing search and filtering should work within the new header.
+8. How the mobile navigation should work.
+9. Any handoff element that cannot work yet, including Account, Settings, Log Out, global search, or complete activity history.
+10. The smallest safe sequence of design builds.
+
+Do not use mock data in the live app. Do not add controls that appear functional but do nothing.
+
+Preserve:
+
+* All current business logic
+* All routes and record relationships
+* All create, edit, save, cancel, retry, preview, approve, and send actions
+* Gmail duplicate-send and reconciliation protections
+* Required confirmations and warning language
+* Form validation and disabled states
+* Loading, empty, error, and retry states
+* Responsive layouts and overflow handling
+* Accessibility behavior
+* Existing test coverage and test identifiers
+
+Follow the handoff’s approved grayscale palette, Play and Inter typography, navigation labels, rail structure, and general layout.
+
+Do not introduce a new framework, design library, backend system, database table, dependency, or authentication system during this review.
+
+Return the review and recommended design-build sequence. Stop before implementation so the plan can be approved.
