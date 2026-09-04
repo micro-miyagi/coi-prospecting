@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   useListCoiRecords,
   useListCompanies,
@@ -9,25 +9,18 @@ import {
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useDashboardPeriod } from "@/components/app-shell";
 import {
   countVendorLists,
   dashboardDateFormatter,
   dashboardDateTimeFormatter,
   getDashboardPeriodBounds,
   isDateInDashboardPeriod,
-  type DashboardPeriod,
 } from "@/lib/home-dashboard";
 import { Link } from "wouter";
 
 export default function Home() {
-  const [period, setPeriod] = useState<DashboardPeriod>("This Week");
+  const { period } = useDashboardPeriod();
 
   const publicEntitiesQuery = useListPublicEntities();
   const returnedRecordsQuery = useListReturnedBusinessRecords();
@@ -143,22 +136,6 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-6 md:p-10">
-      <div className="flex justify-end">
-        <div className="w-48 shrink-0">
-          <Select value={period} onValueChange={(value) => setPeriod(value as DashboardPeriod)}>
-            <SelectTrigger data-testid="select-dashboard-period" aria-label="Dashboard period" className="bg-[#FFFFFF] border-[#EEEEEE]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-[#FFFFFF] border-[#EEEEEE]">
-              <SelectItem value="Today">Today</SelectItem>
-              <SelectItem value="This Week">This Week</SelectItem>
-              <SelectItem value="This Month">This Month</SelectItem>
-              <SelectItem value="This Quarter">This Quarter</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
       {isError && (
         <div className="border border-destructive bg-[#FFFFFF] px-5 py-4 rounded-md" role="alert" data-testid="error-home-dashboard">
           <p className="text-sm font-semibold">Some dashboard data could not be loaded.</p>

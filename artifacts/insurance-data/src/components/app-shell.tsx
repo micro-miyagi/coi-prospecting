@@ -1,11 +1,33 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { DashboardPeriod } from "@/lib/home-dashboard";
+
+const DashboardPeriodContext = createContext<{
+  period: DashboardPeriod;
+  setPeriod: (period: DashboardPeriod) => void;
+} | null>(null);
+
+export function useDashboardPeriod() {
+  const context = useContext(DashboardPeriodContext);
+  if (!context) {
+    throw new Error("useDashboardPeriod must be used within AppShell");
+  }
+  return context;
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [period, setPeriod] = useState<DashboardPeriod>("This Week");
 
   const isHome = location === '/';
   const isCustodians = location.startsWith('/public-entities');
@@ -89,6 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
+    <DashboardPeriodContext.Provider value={{ period, setPeriod }}>
     <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
     <div className="h-[100dvh] overflow-hidden bg-[#FFFFFF] text-[#111111] font-sans">
       {/* Desktop Rail */}
@@ -134,7 +157,28 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </Dialog.Trigger>
           </div>
-          <div className="font-display font-bold text-[12px] uppercase tracking-wider text-[#111111]">MC</div>
+           {isHome && (
+             <div className="w-48 max-w-[55vw] shrink-0">
+               <Select
+                 value={period}
+                 onValueChange={(value) => setPeriod(value as DashboardPeriod)}
+               >
+                 <SelectTrigger
+                   data-testid="select-dashboard-period"
+                   aria-label="Dashboard period"
+                   className="border-[#DDDDDD] bg-[#FFFFFF]"
+                 >
+                   <SelectValue />
+                 </SelectTrigger>
+                 <SelectContent className="border-[#DDDDDD] bg-[#FFFFFF]">
+                   <SelectItem value="Today">Today</SelectItem>
+                   <SelectItem value="This Week">This Week</SelectItem>
+                   <SelectItem value="This Month">This Month</SelectItem>
+                   <SelectItem value="This Quarter">This Quarter</SelectItem>
+                 </SelectContent>
+               </Select>
+             </div>
+           )}
         </header>
          <main className="flex-1 overflow-auto bg-[#FFFFFF]">
           {children}
@@ -142,5 +186,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     </div>
     </Dialog.Root>
+    </DashboardPeriodContext.Provider>
   );
 }
