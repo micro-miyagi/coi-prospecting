@@ -7,9 +7,8 @@ import {
   useListReturnedBusinessRecords,
   useListReviewItems,
 } from "@workspace/api-client-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -103,6 +102,15 @@ export default function Home() {
       );
   }, [recordsRequests, periodBounds]);
 
+  const newestOpenReviewItems = useMemo(() => {
+    return [...(openReviewItems ?? [])]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+      .slice(0, 10);
+  }, [openReviewItems]);
+
   const queries = [
     publicEntitiesQuery,
     returnedRecordsQuery,
@@ -134,25 +142,14 @@ export default function Home() {
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-10 p-6 md:p-10">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 border-b border-border pb-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Operations overview
-          </p>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight" data-testid="heading-home">
-            Home
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Current totals and provable record activity.
-          </p>
-        </div>
+    <div className="mx-auto max-w-[1400px] space-y-6 p-6 md:p-10">
+      <div className="flex justify-end">
         <div className="w-48 shrink-0">
           <Select value={period} onValueChange={(value) => setPeriod(value as DashboardPeriod)}>
-            <SelectTrigger data-testid="select-dashboard-period" aria-label="Dashboard period">
+            <SelectTrigger data-testid="select-dashboard-period" aria-label="Dashboard period" className="bg-[#FFFFFF] border-[#EEEEEE]">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="bg-[#FFFFFF] border-[#EEEEEE]">
               <SelectItem value="Today">Today</SelectItem>
               <SelectItem value="This Week">This Week</SelectItem>
               <SelectItem value="This Month">This Month</SelectItem>
@@ -163,9 +160,9 @@ export default function Home() {
       </div>
 
       {isError && (
-        <div className="border border-destructive bg-card px-5 py-4" role="alert" data-testid="error-home-dashboard">
+        <div className="border border-destructive bg-[#FFFFFF] px-5 py-4 rounded-md" role="alert" data-testid="error-home-dashboard">
           <p className="text-sm font-semibold">Some dashboard data could not be loaded.</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-[#666666]">
             Retry to refresh the current totals and operational lists.
           </p>
           <Button variant="outline" size="sm" className="mt-4" onClick={retry} data-testid="button-retry-home-dashboard">
@@ -174,25 +171,22 @@ export default function Home() {
         </div>
       )}
 
+      {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <Card className="bg-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Custodians</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-display font-bold" data-testid="metric-custodians">
+        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
+          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">Custodians</h3>
+            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-custodians">
               {publicEntitiesQuery.isLoading || publicEntitiesQuery.isError
                 ? "—"
                 : (publicEntities?.length ?? 0)}
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Vendor Lists</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-display font-bold" data-testid="metric-vendor-lists">
+        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
+          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">Vendor lists</h3>
+            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-vendor-lists">
               {returnedRecordsQuery.isLoading ||
               returnedRecordsQuery.isError ||
               recordsRequestsQuery.isLoading ||
@@ -202,24 +196,20 @@ export default function Home() {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Vendors</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-display font-bold" data-testid="metric-vendors">
+        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
+          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">Vendors</h3>
+            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-vendors">
               {companiesQuery.isLoading || companiesQuery.isError
                 ? "—"
                 : (companies?.length ?? 0)}
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">COIs</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl md:text-4xl font-display font-bold" data-testid="metric-cois">
+        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
+          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">COIs</h3>
+            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-cois">
               {coiRecordsQuery.isLoading || coiRecordsQuery.isError
                 ? "—"
                 : (coiRecords?.length ?? 0)}
@@ -228,32 +218,34 @@ export default function Home() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         
         {/* Activity Column */}
-        <div className="space-y-5">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <h2 className="font-display font-bold text-lg tracking-wide uppercase">Activity</h2>
+        <div className="flex flex-col rounded-md border border-[#DDDDDD] bg-[#FFFFFF]">
+          <div className="px-4 py-3 border-b border-[#EEEEEE] flex items-center justify-between">
+            <h2 className="font-display font-bold text-[14px] uppercase tracking-wider text-[#111111]">Activity</h2>
           </div>
-          <div className="space-y-5">
+          <div className="flex flex-col gap-2 p-4">
             {activityIsLoading ? (
-              <p className="text-sm text-muted-foreground" role="status">Loading activity…</p>
+              <div className="text-sm text-[#999999]" role="status">Loading activity...</div>
             ) : activityIsError ? (
-              <p className="text-sm text-muted-foreground">Activity is unavailable.</p>
+              <div className="text-sm text-[#999999]">Activity is unavailable.</div>
             ) : activityFeed.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-medium">No activity in this period.</p>
+              <div className="text-sm font-medium text-[#999999]">No activity in this period.</div>
             ) : (
-              activityFeed.map(event => (
-                <div key={event.id} className="flex flex-col space-y-1.5 group">
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span className="uppercase tracking-widest font-bold">{event.type}</span>
-                    <time className="whitespace-nowrap ml-4" dateTime={event.date}>
+              activityFeed.slice(0, 10).map(event => (
+                <div key={event.id} className="flex flex-col gap-1 rounded-md border border-[#EEEEEE] p-3">
+                  <div className="flex items-start justify-between">
+                    <Link href={event.link} className="text-sm font-semibold text-[#111111] hover:underline leading-snug">
+                      {event.title}
+                    </Link>
+                    <span className="text-xs text-[#999999] whitespace-nowrap ml-3">
                       {dashboardDateTimeFormatter.format(new Date(event.date))}
-                    </time>
+                    </span>
                   </div>
-                  <Link href={event.link} className="text-sm font-semibold leading-snug group-hover:underline text-foreground">
-                    {event.title}
-                  </Link>
+                  <div className="text-xs text-[#666666] uppercase tracking-widest font-bold">
+                    {event.type}
+                  </div>
                 </div>
               ))
             )}
@@ -261,31 +253,31 @@ export default function Home() {
         </div>
 
         {/* Requests Column */}
-        <div className="space-y-5">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <h2 className="font-display font-bold text-lg tracking-wide uppercase">Requests</h2>
+        <div className="flex flex-col rounded-md border border-[#DDDDDD] bg-[#FFFFFF]">
+          <div className="px-4 py-3 border-b border-[#EEEEEE] flex items-center justify-between">
+            <h2 className="font-display font-bold text-[14px] uppercase tracking-wider text-[#111111]">Requests</h2>
+            <Link href="/records-requests" className="text-xs font-semibold text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
           </div>
-          <div className="space-y-5">
+          <div className="flex flex-col gap-2 p-4">
             {recordsRequestsQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground" role="status">Loading requests…</p>
+              <div className="text-sm text-[#999999]" role="status">Loading requests...</div>
             ) : recordsRequestsQuery.isError ? (
-              <p className="text-sm text-muted-foreground">Requests are unavailable.</p>
+              <div className="text-sm text-[#999999]">Requests are unavailable.</div>
             ) : filteredRequests.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-medium">No requests in this period.</p>
+              <div className="text-sm font-medium text-[#999999]">No requests in this period.</div>
             ) : (
-              filteredRequests.map(req => (
-                <div key={req.id} className="flex flex-col space-y-2 group">
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span className="uppercase tracking-widest font-bold">{req.stage}</span>
-                    <time className="whitespace-nowrap ml-4" dateTime={req.createdAt}>
+              filteredRequests.slice(0, 10).map(req => (
+                <div key={req.id} className="flex flex-col gap-1 rounded-md border border-[#EEEEEE] p-3">
+                  <div className="flex items-start justify-between">
+                    <Link href={`/records-requests/${req.id}`} className="text-sm font-semibold text-[#111111] hover:underline leading-snug">
+                      {req.publicEntity.officialName}
+                    </Link>
+                    <span className="text-xs text-[#999999] whitespace-nowrap ml-3">
                       {dashboardDateTimeFormatter.format(new Date(req.createdAt))}
-                    </time>
+                    </span>
                   </div>
-                  <Link href={`/records-requests/${req.id}`} className="text-sm font-semibold leading-snug group-hover:underline text-foreground">
-                    {req.shortTitle}
-                  </Link>
-                  <div>
-                    <Badge variant="outline" className="text-[10px]">{req.status}</Badge>
+                  <div className="text-xs text-[#666666] font-medium">
+                    {req.status}
                   </div>
                 </div>
               ))
@@ -294,29 +286,32 @@ export default function Home() {
         </div>
 
         {/* Review Queue Column */}
-        <div className="space-y-5">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <h2 className="font-display font-bold text-lg tracking-wide uppercase">Review Queue</h2>
+        <div className="flex flex-col rounded-md border border-[#DDDDDD] bg-[#FFFFFF]">
+          <div className="px-4 py-3 border-b border-[#EEEEEE] flex items-center justify-between">
+            <h2 className="font-display font-bold text-[14px] uppercase tracking-wider text-[#111111]">Review Queue</h2>
+            <Link href="/review-items" className="text-xs font-semibold text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
           </div>
-          <div className="space-y-5">
+          <div className="flex flex-col gap-2 p-4">
             {openReviewQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground" role="status">Loading review queue…</p>
+              <div className="text-sm text-[#999999]" role="status">Loading review queue...</div>
             ) : openReviewQuery.isError ? (
-              <p className="text-sm text-muted-foreground">Review Queue is unavailable.</p>
-            ) : (openReviewItems ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground font-medium">No open review items.</p>
+              <div className="text-sm text-[#999999]">Review Queue is unavailable.</div>
+            ) : newestOpenReviewItems.length === 0 ? (
+              <div className="text-sm font-medium text-[#999999]">No open review items.</div>
             ) : (
-              (openReviewItems ?? []).map(item => (
-                <div key={item.id} className="flex flex-col space-y-1.5 group">
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span className="uppercase tracking-widest font-bold">{item.relatedRecordType || 'General'}</span>
-                    <time className="whitespace-nowrap ml-4" dateTime={item.createdAt}>
+              newestOpenReviewItems.map(item => (
+                <div key={item.id} className="flex flex-col gap-1 rounded-md border border-[#EEEEEE] p-3">
+                  <div className="flex items-start justify-between">
+                    <Link href={`/review-items/${item.id}`} className="text-sm font-semibold text-[#111111] hover:underline leading-snug">
+                      {item.summary}
+                    </Link>
+                    <span className="text-xs text-[#999999] whitespace-nowrap ml-3">
                       {dashboardDateFormatter.format(new Date(item.createdAt))}
-                    </time>
+                    </span>
                   </div>
-                  <Link href={`/review-items/${item.id}`} className="text-sm font-semibold leading-snug group-hover:underline text-foreground">
-                    {item.summary}
-                  </Link>
+                  <div className="text-xs text-[#666666] uppercase tracking-widest font-bold">
+                    {item.relatedRecordType || 'General'}
+                  </div>
                 </div>
               ))
             )}

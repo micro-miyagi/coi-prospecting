@@ -1,0 +1,118 @@
+Design Build 1 is not ready to publish. Fix only the remaining Design Build 1 issues below.
+
+Do not begin Design Builds 2 or 3. Do not change the database, APIs, Gmail behavior, or business logic.
+
+## Application shell
+
+Match the approved handoff exactly:
+
+* Desktop rail width: 240 pixels
+* Fixed left rail
+* 60-pixel header
+* White rail and header backgrounds
+* Main content scrolls independently
+* Wordmark: `Insurance Data`
+* Wordmark uses Play, 24 pixels, bold, title case, and wide tracking
+* MC uses Play, 12 pixels, bold, uppercase, and wide tracking
+
+Use the exact approved navigation typography, spacing, nesting, borders, active states, and hover states.
+
+Top-level active navigation must use `#F0F0F0` with `#111111` text. Do not use a black active background.
+
+Nested navigation must use the approved left border and indentation. Nested items must not receive an active background.
+
+Keep the current route-based parent highlighting and accessible mobile drawer.
+
+## Visual tokens
+
+Use the exact grayscale values from the handoff:
+
+* Page, rail, header, and cards: `#FFFFFF`
+* Primary text: `#111111`
+* Secondary text: `#333333`
+* Muted text: `#666666`
+* Subtle text: `#999999`
+* Default border: `#DDDDDD`
+* Light border: `#EEEEEE`
+* Nested border: `#E5E5E5`
+* Active background: `#F0F0F0`
+* Hover background: `#F5F5F5`
+
+Restore normal `rounded-md` corners. Do not use a zero-radius theme.
+
+Remove the old decorative grid background. Existing pages should use the clean white background.
+
+Keep all status treatments grayscale and preserve their written labels.
+
+## Home dashboard
+
+Remove the large Home introduction block. The dashboard should begin with a compact row containing only the period selector, followed by the KPI cards.
+
+Match the approved KPI cards:
+
+* Centered content
+* Play card label
+* 14-pixel, extra-bold, uppercase label
+* 28-pixel bold value
+* Four equal cards
+* 16-pixel padding
+* `#DDDDDD` border
+* Rounded-md corners
+* No supporting text
+
+Use the exact approved card copy:
+
+* Custodians
+* Vendor lists
+* Vendors
+* COIs
+
+Match the approved lower-column design:
+
+* Three bordered white containers
+* Activity
+* Requests
+* Review Queue
+* 16-pixel padding
+* Rounded-md corners
+* Each item appears in a compact row with a `#EEEEEE` border and padding
+
+Requests must show the Custodian, current status, and time.
+
+Limit each dashboard column to the 10 newest matching items. Requests and Review Queue should include a simple text link to their full pages. Do not add a separate Activity page.
+
+Continue using real data only.
+
+## Shared components
+
+Confirm the existing shared form controls, tables, dialogs, alerts, buttons, badges, and cards inherit the approved fonts, grayscale tokens, borders, focus states, and rounded-md corners.
+
+Do not create a new component framework or refactor working page logic.
+
+## Verification
+
+Add or update focused tests for:
+
+* 240-pixel rail
+* 60-pixel header
+* Correct route mapping
+* Parent-only navigation highlighting
+* Exact dashboard labels
+* Ten-item dashboard limits
+* Custodian shown in Requests
+* Correct period calculations
+* Vendor List count definition
+
+Run:
+
+* Focused Design Build 1 tests
+* All tracked tests
+* `pnpm run typecheck`
+* `PORT=4173 BASE_PATH=/ NODE_ENV=production pnpm run build`
+* `/api/healthz`
+
+Inspect the desktop and mobile dashboard and navigation visually.
+
+Commit and push all completed work. Confirm the working tree is clean and Replit and GitHub are exactly zero commits ahead and zero behind.
+
+Do not publish.

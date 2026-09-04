@@ -35,10 +35,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [location]);
 
   const navItemClass = (isActive: boolean) =>
-    `px-3 py-2 text-sm font-semibold tracking-[0.04em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`;
+    `px-3 py-2 text-[12px] font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-md ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#333333]"}`;
 
   const navChildClass =
-    "px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
+    "block py-1.5 pl-4 text-[13px] text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]";
 
   const NavContent = ({ idSuffix }: { idSuffix: string }) => (
     <nav className="flex flex-col space-y-1.5 p-4 font-sans" aria-label="Primary navigation">
@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex flex-col">
         <button
           onClick={() => setAccountsOpen(!accountsOpen)}
-          className={`w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded transition-colors ${isAccounts ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-foreground'}`}
+          className={`w-full flex items-center justify-between px-3 py-2 text-[12px] font-bold uppercase tracking-wider rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] ${isAccounts ? 'bg-[#F0F0F0] text-[#111111]' : 'app-nav-item-inactive text-[#333333]'}`}
           aria-expanded={accountsOpen}
           aria-controls={`accounts-navigation-${idSuffix}`}
           data-testid={`button-toggle-accounts-${idSuffix}`}
@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {accountsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         {accountsOpen && (
-          <div id={`accounts-navigation-${idSuffix}`} className="flex flex-col pl-6 py-1 space-y-1">
+          <div id={`accounts-navigation-${idSuffix}`} className="ml-5 mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5]">
             <Link href="/public-entities" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
             <Link href="/companies" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-companies" : "link-companies-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
           </div>
@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex flex-col">
         <button
           onClick={() => setRecordsOpen(!recordsOpen)}
-          className={`w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded transition-colors ${isRecords ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-foreground'}`}
+          className={`w-full flex items-center justify-between px-3 py-2 text-[12px] font-bold uppercase tracking-wider rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] ${isRecords ? 'bg-[#F0F0F0] text-[#111111]' : 'app-nav-item-inactive text-[#333333]'}`}
           aria-expanded={recordsOpen}
           aria-controls={`records-navigation-${idSuffix}`}
           data-testid={`button-toggle-records-${idSuffix}`}
@@ -75,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {recordsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         {recordsOpen && (
-          <div id={`records-navigation-${idSuffix}`} className="flex flex-col pl-6 py-1 space-y-1">
+          <div id={`records-navigation-${idSuffix}`} className="ml-5 mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5]">
             <Link href="/records-requests" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
             <Link href="/returned-business-records" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
             <Link href="/coi-records" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
@@ -90,12 +90,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-    <div className="min-h-[100dvh] flex bg-background text-foreground font-sans">
+    <div className="h-[100dvh] overflow-hidden bg-[#FFFFFF] text-[#111111] font-sans">
       {/* Desktop Rail */}
-      <aside className="hidden md:flex flex-col w-[260px] border-r border-border bg-sidebar shrink-0">
-        <div className="h-[60px] flex items-center px-6 border-b border-border shrink-0">
-          <Link href="/" className="font-display font-bold tracking-widest text-[13px] text-sidebar-foreground" data-testid="link-brand">
-            <span data-testid="icon-brand">INSURANCE DATA</span>
+      <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col border-r border-[#DDDDDD] bg-[#FFFFFF] md:flex">
+        <div className="h-[60px] flex items-center px-4 border-b border-[#EEEEEE] shrink-0">
+          <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.08em] text-[#111111]" data-testid="link-brand">
+            <span data-testid="icon-brand">Insurance Data</span>
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto">
@@ -105,13 +105,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 md:hidden" />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-4/5 max-w-[280px] flex-col border-r border-border bg-sidebar shadow-xl focus:outline-none md:hidden">
-            <div className="h-[60px] flex items-center justify-between px-6 border-b border-border shrink-0">
-              <Link href="/" className="font-display font-bold tracking-widest text-[13px] text-sidebar-foreground" onClick={() => setMobileOpen(false)} data-testid="link-mobile-brand">
-                INSURANCE DATA
+          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-4/5 max-w-[280px] flex-col border-r border-[#EEEEEE] bg-[#FFFFFF] shadow-xl focus:outline-none md:hidden">
+            <div className="h-[60px] flex items-center justify-between px-6 border-b border-[#EEEEEE] shrink-0">
+              <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.08em] text-[#111111]" onClick={() => setMobileOpen(false)} data-testid="link-mobile-brand">
+                Insurance Data
               </Link>
               <Dialog.Close asChild>
-                <button className="p-2 -mr-2 text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring" aria-label="Close navigation" data-testid="button-close-mobile-navigation">
+                <button className="p-2 -mr-2 text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]" aria-label="Close navigation" data-testid="button-close-mobile-navigation">
                   <X size={20} />
                 </button>
               </Dialog.Close>
@@ -125,18 +125,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Dialog.Portal>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-[60px] border-b border-border flex items-center justify-between px-4 md:px-8 bg-card shrink-0">
+       <div className="flex h-full min-w-0 flex-col md:ml-[240px]">
+        <header className="h-[60px] border-b border-[#EEEEEE] flex items-center justify-between px-4 md:px-8 bg-[#FFFFFF] shrink-0">
           <div className="flex items-center">
             <Dialog.Trigger asChild>
-              <button className="md:hidden p-2 -ml-2 text-foreground mr-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Open navigation" data-testid="button-open-mobile-navigation">
+              <button className="md:hidden p-2 -ml-2 text-[#111111] mr-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]" aria-label="Open navigation" data-testid="button-open-mobile-navigation">
                 <Menu size={20} />
               </button>
             </Dialog.Trigger>
           </div>
-          <div className="font-display font-bold text-lg tracking-wider text-foreground">MC</div>
+          <div className="font-display font-bold text-[12px] uppercase tracking-wider text-[#111111]">MC</div>
         </header>
-        <main className="flex-1 overflow-auto bg-background">
+         <main className="flex-1 overflow-auto bg-[#FFFFFF]">
           {children}
         </main>
       </div>
