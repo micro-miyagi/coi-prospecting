@@ -132,6 +132,10 @@ test("App shell uses requested dimensions and active states", () => {
   assert.match(shellSrc, /border-\[\#E5E5E5\]/);
   assert.match(shellSrc, /whitespace-nowrap font-display text-\[24px\] font-bold/);
   assert.match(shellSrc, /data-testid="select-dashboard-period"/);
+  assert.match(
+    shellSrc,
+    /useState<DashboardPeriod>\("Today"\)/,
+  );
   assert.doesNotMatch(shellSrc, />MC</);
   assert.doesNotMatch(shellSrc, /navChildClass\s*=\s*\(isActive/);
 });

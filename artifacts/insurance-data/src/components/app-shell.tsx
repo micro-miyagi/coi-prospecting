@@ -27,7 +27,7 @@ export function useDashboardPeriod() {
 export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [period, setPeriod] = useState<DashboardPeriod>("This Week");
+  const [period, setPeriod] = useState<DashboardPeriod>("Today");
 
   const isHome = location === '/';
   const isCustodians = location.startsWith('/public-entities');
