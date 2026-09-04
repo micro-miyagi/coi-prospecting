@@ -520,7 +520,7 @@ test("sends the exact approved draft and records the New York sent date", async 
   assert.deepEqual(saved.gmailSentAt, fake.nextSentMessage.sentAt);
   assert.equal(saved.gmailThreadId, "confirmed-send-thread");
   assert.equal(saved.gmailDraftId, null);
-  assert.equal(saved.gmailDraftCreatedAt, null);
+  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
   assert.equal(saved.dateSent, "2026-09-03");
   assert.equal(saved.status, "Sent");
   assert.equal(saved.nextAction, "Monitor for response");
@@ -565,6 +565,7 @@ test("only eligible requests can be sent", async () => {
 
 test("reconciles an already-sent message before sending again", async () => {
   const fake = new FakeGmailDraftAdapter();
+  const createdAt = new Date("2026-09-01T10:00:00.000Z");
   fake.sentMessage = {
     messageId: `already-sent-${randomUUID()}`,
     threadId: "existing-thread",
@@ -575,6 +576,7 @@ test("reconciles an already-sent message before sending again", async () => {
     status: "Ready to send",
     gmailDraftId: "consumed-draft",
     gmailThreadId: "existing-thread",
+    gmailDraftCreatedAt: createdAt,
   });
 
   const response = await sendDraft(request.id);
@@ -588,17 +590,19 @@ test("reconciles an already-sent message before sending again", async () => {
   assert.equal(saved.status, "Sent");
   assert.equal(saved.gmailSentMessageId, fake.sentMessage.messageId);
   assert.equal(saved.gmailDraftId, null);
+  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
 test("two concurrent send calls send no more than one email", async () => {
   const fake = new FakeGmailDraftAdapter();
+  const createdAt = new Date("2026-09-02T18:00:00.000Z");
   fake.sendDelayMs = 75;
   installFakeGmail(fake);
   const request = await createRequest({
     status: "Ready to send",
     gmailDraftId: "concurrent-send-draft",
     gmailThreadId: "fake-thread-1",
-    gmailDraftCreatedAt: new Date("2026-09-02T18:00:00.000Z"),
+    gmailDraftCreatedAt: createdAt,
   });
 
   const [first, second] = await Promise.all([
@@ -618,11 +622,12 @@ test("two concurrent send calls send no more than one email", async () => {
   assert.equal(saved.status, "Sent");
   assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
   assert.equal(saved.gmailDraftId, null);
-  assert.equal(saved.gmailDraftCreatedAt, null);
+  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
 test("reconciles a Gmail error after Gmail successfully sent the draft", async () => {
   const fake = new FakeGmailDraftAdapter();
+  const createdAt = new Date("2026-09-02T17:00:00.000Z");
   fake.sendErrorAfterSending = new GmailDraftError(
     "Connection failed after send",
     503,
@@ -632,6 +637,7 @@ test("reconciles a Gmail error after Gmail successfully sent the draft", async (
     status: "Ready to send",
     gmailDraftId: "error-after-send-draft",
     gmailThreadId: "fake-thread-1",
+    gmailDraftCreatedAt: createdAt,
   });
 
   const response = await sendDraft(request.id);
@@ -643,15 +649,19 @@ test("reconciles a Gmail error after Gmail successfully sent the draft", async (
   const saved = await readRequest(request.id);
   assert.equal(saved.status, "Sent");
   assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
+  assert.equal(saved.gmailDraftId, null);
+  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
 test("reconciles after Gmail succeeds but persistence initially fails", async () => {
   const fake = new FakeGmailDraftAdapter();
+  const createdAt = new Date("2026-09-02T16:00:00.000Z");
   installFakeGmail(fake);
   const request = await createRequest({
     status: "Ready to send",
     gmailDraftId: "post-send-persistence-draft",
     gmailThreadId: "fake-thread-1",
+    gmailDraftCreatedAt: createdAt,
   });
   recordsRequestGmailDraftDependencies.afterSendBeforePersistence = async () => {
     throw new Error("Simulated post-send persistence failure");
@@ -670,15 +680,18 @@ test("reconciles after Gmail succeeds but persistence initially fails", async ()
   assert.equal(saved.status, "Sent");
   assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
   assert.equal(saved.gmailDraftId, null);
+  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
 test("reconciles one send when the transaction commit result is uncertain", async () => {
   const fake = new FakeGmailDraftAdapter();
+  const createdAt = new Date("2026-09-02T15:00:00.000Z");
   installFakeGmail(fake);
   const request = await createRequest({
     status: "Ready to send",
     gmailDraftId: "commit-uncertain-draft",
     gmailThreadId: "fake-thread-1",
+    gmailDraftCreatedAt: createdAt,
   });
   recordsRequestGmailDraftDependencies.afterSendTransactionCommit = async () => {
     throw new Error("Simulated lost commit acknowledgement");
@@ -697,6 +710,7 @@ test("reconciles one send when the transaction commit result is uncertain", asyn
   assert.equal(saved.status, "Sent");
   assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
   assert.equal(saved.gmailDraftId, null);
+  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
 test("an uncertain send remains Ready to send and never retries or replaces the draft", async () => {

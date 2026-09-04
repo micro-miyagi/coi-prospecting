@@ -901,7 +901,6 @@ router.post(
               gmailSentAt: message.sentAt,
               gmailThreadId: message.threadId,
               gmailDraftId: null,
-              gmailDraftCreatedAt: null,
               status: "Sent",
               dateSent,
               nextAction: "Monitor for response",
@@ -922,7 +921,6 @@ router.post(
           request.gmailThreadId &&
           request.dateSent &&
           !request.gmailDraftId &&
-          !request.gmailDraftCreatedAt &&
           !["Draft", "Ready to send"].includes(request.status) &&
           request.dateSent === newYorkCalendarDate(request.gmailSentAt)
         ) {
@@ -1111,7 +1109,6 @@ router.post(
                   gmailSentAt: reconciled.sentAt,
                   gmailThreadId: reconciled.threadId,
                   gmailDraftId: null,
-                  gmailDraftCreatedAt: null,
                   status: "Sent",
                   dateSent,
                   nextAction: "Monitor for response",
