@@ -1,0 +1,66 @@
+Proceed with Design Build 1 only.
+
+Do not begin Design Builds 2 or 3.
+
+Make these final corrections to the approved plan:
+
+1. Nested navigation items are never highlighted. When Custodians or Vendors is selected, highlight ACCOUNTS. When Requests, Vendor Lists, or COIs is selected, highlight RECORDS.
+
+2. Include the Home dashboard in Design Build 1 so the new navigation is coherent when published.
+
+3. Change `/` to the Home dashboard during this build. Custodians must remain available at `/public-entities`.
+
+4. Include the four real-data KPI cards:
+
+   * Custodians
+   * Vendor lists
+   * Vendors
+   * COIs
+
+5. Include the three dashboard columns:
+
+   * Activity
+   * Requests
+   * Review Queue
+
+6. Include the period selector:
+
+   * Today
+   * This Week
+   * This Month
+   * This Quarter
+
+Use `America/New_York`. This Week begins Monday at 12:00 AM.
+
+The period applies to Activity and Requests only. KPI totals and the open Review Queue are not filtered by period.
+
+Use only the provable Activity events already identified. Do not use mock data or claim the Activity column is a complete history.
+
+7. Do not build the header-search integration during this build. Leave the header’s left side empty. Page-specific search remains in its current location until Design Build 2.
+
+8. Show `MC` on the right side of the header as non-interactive identity text. Do not add a dropdown or fake actions.
+
+9. Do not create new shared loading, empty, or error components during this build. Restyle existing shared components and current page states without unnecessary refactoring.
+
+Design Build 1 now includes:
+
+* Play and Inter typography
+* Approved grayscale tokens
+* Existing shared UI primitives
+* New desktop rail
+* Mobile navigation drawer
+* 60-pixel header
+* Exact approved navigation labels and nesting
+* Home dashboard using current APIs
+* `/` and `/public-entities` route correction
+* Accessible focus and navigation behavior
+
+Preserve all current business logic, backend behavior, routes other than the approved `/` change, forms, data relationships, Gmail safeguards, validations, test identifiers, and responsive behavior.
+
+Do not change the database or API contracts. Do not send Gmail. Do not add dependencies unless the approved fonts require loading.
+
+Run focused tests, the complete existing test suite, typecheck, and the production build. Inspect the desktop and mobile shell, navigation, dashboard, loading states, empty states, errors, long text, and overflow.
+
+Commit and push the completed work. Confirm Replit and GitHub are synchronized.
+
+Do not publish.
