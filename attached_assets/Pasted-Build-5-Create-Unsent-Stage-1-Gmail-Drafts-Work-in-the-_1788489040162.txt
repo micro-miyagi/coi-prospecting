@@ -1,0 +1,127 @@
+Build 5: Create Unsent Stage 1 Gmail Drafts
+
+Work in the existing Replit project and GitHub repository.
+
+Before changing code:
+
+* Confirm Replit is clean and synced with GitHub main.
+* Current main must contain commit `61cd540d335f2b6d53994b73669da9a5ee884732`. A later empty publishing commit is okay.
+* Keep the Replit app private and its access shield enabled.
+* Stop and report any real source-code differences or uncommitted changes.
+
+Goal:
+
+Allow me to select Stage 1 Records Requests and create unsent Gmail drafts for them.
+
+Reuse the Gmail draft code and endpoint that already exist. Do not build a new batch API, job system, or Gmail integration.
+
+Required work:
+
+1. Update the existing Gmail draft endpoint so it accepts Stage 1 requests with either:
+
+   * `Draft`
+   * `Ready to send`
+
+2. Reject requests that:
+
+   * Have already been sent
+   * Have a `dateSent`
+   * Do not have a valid recipient email
+
+3. When a draft is created:
+
+   * Use the saved `recipientEmail`
+   * Use this subject: `[Permanent Request ID] — [Short Title]`
+   * Use the saved Request Text as the email body
+   * Save the Gmail draft ID, thread ID, and creation time
+   * Keep the request status unchanged
+   * Keep `dateSent` empty
+   * Change `nextAction` to `Review Gmail draft`
+
+4. Prevent duplicate Gmail drafts:
+
+   * Lock and reread the request before creating the Gmail draft.
+   * Two requests running at the same time must create no more than one new Gmail draft.
+   * Preserve the existing cleanup behavior if Gmail creates a draft but the database save fails.
+
+5. Keep the existing request-detail button for deliberately updating an existing Gmail draft.
+
+6. Add a **Create Gmail drafts** button to the Records Requests page.
+
+7. Add a simple Gmail draft creation page showing eligible requests only:
+
+   * Stage 1
+   * Status is `Draft` or `Ready to send`
+   * Valid recipient email
+   * Not sent
+   * No existing Gmail draft
+
+8. The page should provide:
+
+   * Search
+   * Individual selection
+   * Select all shown
+   * Clear selection
+   * Selected count
+   * Preview showing each recipient and subject
+   * One complete email-body example
+   * Clear notice that this creates drafts only and sends nothing
+   * Confirmation before starting
+
+9. Create the selected drafts one at a time. Do not use parallel Gmail calls.
+
+10. Show progress and continue if one request fails.
+
+11. Show final results:
+
+* Drafts completed
+* Drafts failed
+* A plain-language error for each failure
+* A **Retry failed** button
+* A link back to Records Requests
+
+12. After completion, refresh eligibility. Successful requests should no longer appear. Existing drafts must not be changed by the batch page.
+
+Do not add an artificial hard batch limit. For the first live test, I will select only 10–20 requests.
+
+Update the Build 4 results page so its main next-step button opens this Gmail draft page.
+
+Testing:
+
+* Use a fake Gmail adapter. Automated tests must never touch the real Gmail account.
+* Test exact recipient, subject, and body.
+* Test `Draft` and `Ready to send` eligibility.
+* Test rejection of sent requests and invalid email addresses.
+* Test saved Gmail IDs and creation time.
+* Test that status does not change and `dateSent` stays empty.
+* Test that concurrent calls create only one new draft.
+* Test Gmail failure and database-save cleanup.
+* Test sequential processing, partial failures, and retrying failures.
+* Confirm there is no Gmail send call or send endpoint.
+
+Do not build:
+
+* Gmail sending
+* Request approval tools
+* Sending schedules or limits
+* Inbox monitoring
+* OpenAI processing
+* Stage 1 document extraction
+* Stage 2
+* New database tables
+* A new job queue or worker
+* New authentication
+* New infrastructure or dependencies
+
+When finished:
+
+* Run the focused tests.
+* Run every tracked test.
+* Run typecheck.
+* Run the exact production build.
+* Run a local health check.
+* Confirm no live emails or drafts were created during testing.
+* Commit and push the work to GitHub.
+* Confirm Replit and GitHub have the same commit and the worktree is clean.
+* Report the commit, changed files, and all test results.
+* Do not publish.
