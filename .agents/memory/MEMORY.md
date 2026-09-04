@@ -8,3 +8,4 @@
 - [Integrity test fixture isolation](integrity-test-fixture-isolation.md) — clean dependency fixtures before later guard scenarios so one valid conflict does not mask another.
 - [PostgreSQL transaction query sequencing](transaction-query-sequencing.md) — await queries sequentially when they share one node-postgres transaction client.
 - [TypeScript test execution](typescript-test-execution.md) — run monorepo TypeScript tests through the scripts package; direct Node stripping cannot resolve workspace directory imports.
+- [Approved interface direction](approved-interface-direction.md) — grayscale Play/Inter shell; parent-only group highlighting and Home at `/` are deliberate product choices.
