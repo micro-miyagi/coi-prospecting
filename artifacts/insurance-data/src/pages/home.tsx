@@ -227,7 +227,6 @@ export default function Home() {
         <div className="flex flex-col rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-[16px]">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-sans font-semibold text-[12px] uppercase tracking-[0.12em] text-[#666666]">Requests</h2>
-            <Link href="/records-requests" className="text-[12px] text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
           </div>
           <div className="flex flex-col gap-[16px]">
             {recordsRequestsQuery.isLoading ? (
@@ -260,7 +259,6 @@ export default function Home() {
         <div className="flex flex-col rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-[16px]">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-sans font-semibold text-[12px] uppercase tracking-[0.12em] text-[#666666]">Review Queue</h2>
-            <Link href="/review-items" className="text-[12px] text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
           </div>
           <div className="flex flex-col gap-[16px]">
             {openReviewQuery.isLoading ? (
