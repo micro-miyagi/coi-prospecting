@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
+import { CalendarRange, ChevronDown, ChevronRight, Menu, X } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -9,11 +9,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { DashboardPeriod } from "@/lib/home-dashboard";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  getNewYorkDateInputValue,
+  type DashboardDateRange,
+  type DashboardPeriod,
+} from "@/lib/home-dashboard";
 
 const DashboardPeriodContext = createContext<{
   period: DashboardPeriod;
   setPeriod: (period: DashboardPeriod) => void;
+  customRange: DashboardDateRange;
+  setCustomRange: (range: DashboardDateRange) => void;
 } | null>(null);
 
 export function useDashboardPeriod() {
@@ -28,6 +40,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("Today");
+  const [customRangeOpen, setCustomRangeOpen] = useState(false);
+  const [customRange, setCustomRange] = useState<DashboardDateRange>(() => {
+    const today = getNewYorkDateInputValue();
+    return { start: today, end: today };
+  });
 
   const isHome = location === '/';
   const isCustodians = location.startsWith('/public-entities');
@@ -111,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <DashboardPeriodContext.Provider value={{ period, setPeriod }}>
+    <DashboardPeriodContext.Provider value={{ period, setPeriod, customRange, setCustomRange }}>
     <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
     <div className="h-[100dvh] overflow-hidden bg-[#FFFFFF] text-[#111111] font-sans">
       {/* Desktop Rail */}
@@ -158,25 +175,91 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Dialog.Trigger>
           </div>
            {isHome && (
-             <div className="w-48 max-w-[55vw] shrink-0">
+             <div className="flex shrink-0 items-center gap-2">
                <Select
                  value={period}
-                 onValueChange={(value) => setPeriod(value as DashboardPeriod)}
+                 onValueChange={(value) => {
+                   const nextPeriod = value as DashboardPeriod;
+                   setPeriod(nextPeriod);
+                   if (nextPeriod === "Custom") setCustomRangeOpen(true);
+                 }}
                >
                  <SelectTrigger
                    data-testid="select-dashboard-period"
                    aria-label="Dashboard period"
-                   className="border-[#DDDDDD] bg-[#FFFFFF]"
+                   className="w-48 max-w-[55vw] border-[#DDDDDD] bg-[#FFFFFF]"
                  >
                    <SelectValue />
                  </SelectTrigger>
                  <SelectContent className="border-[#DDDDDD] bg-[#FFFFFF]">
                    <SelectItem value="Today">Today</SelectItem>
+                   <SelectItem value="Yesterday">Yesterday</SelectItem>
                    <SelectItem value="This Week">This Week</SelectItem>
+                   <SelectItem value="Last Week">Last Week</SelectItem>
                    <SelectItem value="This Month">This Month</SelectItem>
+                   <SelectItem value="Last Month">Last Month</SelectItem>
                    <SelectItem value="This Quarter">This Quarter</SelectItem>
+                   <SelectItem value="Last Quarter">Last Quarter</SelectItem>
+                   <SelectItem value="This Year">This Year</SelectItem>
+                   <SelectItem value="Last Year">Last Year</SelectItem>
+                   <SelectItem value="Custom">Custom</SelectItem>
                  </SelectContent>
                </Select>
+               {period === "Custom" && (
+                 <Popover open={customRangeOpen} onOpenChange={setCustomRangeOpen}>
+                   <PopoverTrigger asChild>
+                     <button
+                       type="button"
+                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#DDDDDD] bg-[#FFFFFF] text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]"
+                       aria-label="Choose custom date range"
+                       data-testid="button-custom-dashboard-range"
+                     >
+                       <CalendarRange size={16} />
+                     </button>
+                   </PopoverTrigger>
+                   <PopoverContent align="end" className="w-[min(320px,calc(100vw-32px))] border-[#DDDDDD] bg-[#FFFFFF]">
+                     <div className="space-y-4">
+                       <div>
+                         <p className="text-sm font-semibold text-[#111111]">Custom date range</p>
+                         <p className="mt-1 text-xs text-[#666666]">Dates use America/New_York.</p>
+                       </div>
+                       <div className="grid grid-cols-2 gap-3">
+                         <label className="space-y-1.5 text-xs font-medium text-[#333333]">
+                           <span>Start</span>
+                           <Input
+                             type="date"
+                             value={customRange.start}
+                             max={customRange.end}
+                             onChange={(event) =>
+                               setCustomRange({ ...customRange, start: event.target.value })
+                             }
+                             aria-label="Custom range start date"
+                             data-testid="input-custom-range-start"
+                           />
+                         </label>
+                         <label className="space-y-1.5 text-xs font-medium text-[#333333]">
+                           <span>End</span>
+                           <Input
+                             type="date"
+                             value={customRange.end}
+                             min={customRange.start}
+                             onChange={(event) =>
+                               setCustomRange({ ...customRange, end: event.target.value })
+                             }
+                             aria-label="Custom range end date"
+                             data-testid="input-custom-range-end"
+                           />
+                         </label>
+                       </div>
+                       {customRange.start > customRange.end && (
+                         <p className="text-xs font-medium text-destructive" role="alert">
+                           Start date must be on or before end date.
+                         </p>
+                       )}
+                     </div>
+                   </PopoverContent>
+                 </Popover>
+               )}
              </div>
            )}
         </header>

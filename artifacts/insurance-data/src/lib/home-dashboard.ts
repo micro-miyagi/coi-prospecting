@@ -1,8 +1,20 @@
 export type DashboardPeriod =
   | "Today"
+  | "Yesterday"
   | "This Week"
+  | "Last Week"
   | "This Month"
-  | "This Quarter";
+  | "Last Month"
+  | "This Quarter"
+  | "Last Quarter"
+  | "This Year"
+  | "Last Year"
+  | "Custom";
+
+export type DashboardDateRange = {
+  start: string;
+  end: string;
+};
 
 const NEW_YORK_TIME_ZONE = "America/New_York";
 
@@ -93,42 +105,105 @@ function newYorkLocalTimeToInstant(parts: DateParts): number {
   return candidate;
 }
 
+function startOfNewYorkCalendarDate(calendar: Date): number {
+  return newYorkLocalTimeToInstant({
+    year: calendar.getUTCFullYear(),
+    month: calendar.getUTCMonth() + 1,
+    day: calendar.getUTCDate(),
+    hour: 0,
+    minute: 0,
+    second: 0,
+  });
+}
+
+function parseDateInput(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const calendar = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  );
+  if (
+    calendar.getUTCFullYear() !== Number(match[1]) ||
+    calendar.getUTCMonth() !== Number(match[2]) - 1 ||
+    calendar.getUTCDate() !== Number(match[3])
+  ) {
+    return null;
+  }
+  return calendar;
+}
+
+export function getNewYorkDateInputValue(date = new Date()): string {
+  const parts = getNewYorkParts(date);
+  if (!parts) return "";
+  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
 export function getDashboardPeriodBounds(
   period: DashboardPeriod,
   now = new Date(),
+  customRange?: DashboardDateRange,
 ): { startKey: number; endKey: number } {
   const nowParts = getNewYorkParts(now);
   if (!nowParts) {
     return { startKey: Number.POSITIVE_INFINITY, endKey: Number.NEGATIVE_INFINITY };
   }
 
+  if (period === "Custom") {
+    const customStart = parseDateInput(customRange?.start ?? "");
+    const customEnd = parseDateInput(customRange?.end ?? "");
+    if (!customStart || !customEnd || customStart > customEnd) {
+      return { startKey: Number.POSITIVE_INFINITY, endKey: Number.NEGATIVE_INFINITY };
+    }
+    const endExclusive = new Date(customEnd);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+    return {
+      startKey: startOfNewYorkCalendarDate(customStart),
+      endKey: Math.min(startOfNewYorkCalendarDate(endExclusive) - 1, now.getTime()),
+    };
+  }
+
   const startCalendar = new Date(
     Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day),
   );
+  let endKey = now.getTime();
 
-  if (period === "This Week") {
+  if (period === "Yesterday") {
+    endKey = startOfNewYorkCalendarDate(startCalendar) - 1;
+    startCalendar.setUTCDate(startCalendar.getUTCDate() - 1);
+  } else if (period === "This Week" || period === "Last Week") {
     const weekday = startCalendar.getUTCDay();
     const daysSinceMonday = weekday === 0 ? 6 : weekday - 1;
     startCalendar.setUTCDate(startCalendar.getUTCDate() - daysSinceMonday);
-  } else if (period === "This Month") {
+    if (period === "Last Week") {
+      endKey = startOfNewYorkCalendarDate(startCalendar) - 1;
+      startCalendar.setUTCDate(startCalendar.getUTCDate() - 7);
+    }
+  } else if (period === "This Month" || period === "Last Month") {
     startCalendar.setUTCDate(1);
-  } else if (period === "This Quarter") {
+    if (period === "Last Month") {
+      endKey = startOfNewYorkCalendarDate(startCalendar) - 1;
+      startCalendar.setUTCMonth(startCalendar.getUTCMonth() - 1);
+    }
+  } else if (period === "This Quarter" || period === "Last Quarter") {
     startCalendar.setUTCDate(1);
     startCalendar.setUTCMonth(
       Math.floor(startCalendar.getUTCMonth() / 3) * 3,
     );
+    if (period === "Last Quarter") {
+      endKey = startOfNewYorkCalendarDate(startCalendar) - 1;
+      startCalendar.setUTCMonth(startCalendar.getUTCMonth() - 3);
+    }
+  } else if (period === "This Year" || period === "Last Year") {
+    startCalendar.setUTCMonth(0, 1);
+    if (period === "Last Year") {
+      endKey = startOfNewYorkCalendarDate(startCalendar) - 1;
+      startCalendar.setUTCFullYear(startCalendar.getUTCFullYear() - 1);
+    }
   }
 
   return {
-    startKey: newYorkLocalTimeToInstant({
-      year: startCalendar.getUTCFullYear(),
-      month: startCalendar.getUTCMonth() + 1,
-      day: startCalendar.getUTCDate(),
-      hour: 0,
-      minute: 0,
-      second: 0,
-    }),
-    endKey: now.getTime(),
+    startKey: startOfNewYorkCalendarDate(startCalendar),
+    endKey,
   };
 }
 

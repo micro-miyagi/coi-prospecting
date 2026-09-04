@@ -20,7 +20,7 @@ import {
 import { Link } from "wouter";
 
 export default function Home() {
-  const { period } = useDashboardPeriod();
+  const { period, customRange } = useDashboardPeriod();
 
   const publicEntitiesQuery = useListPublicEntities();
   const returnedRecordsQuery = useListReturnedBusinessRecords();
@@ -43,8 +43,8 @@ export default function Home() {
   }, [returnedRecords, recordsRequests]);
 
   const periodBounds = useMemo(
-    () => getDashboardPeriodBounds(period),
-    [period],
+    () => getDashboardPeriodBounds(period, new Date(), customRange),
+    [period, customRange],
   );
 
   const activityFeed = useMemo(() => {

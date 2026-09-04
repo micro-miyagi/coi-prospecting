@@ -87,6 +87,42 @@ test("events after the exact current instant are excluded", () => {
   );
 });
 
+test("previous and current calendar presets use exact New York boundaries", () => {
+  const now = new Date("2026-09-04T16:00:00Z");
+  const cases = [
+    ["Yesterday", "2026-09-03T04:00:00.000Z", "2026-09-04T03:59:59.999Z"],
+    ["Last Week", "2026-08-24T04:00:00.000Z", "2026-08-31T03:59:59.999Z"],
+    ["Last Month", "2026-08-01T04:00:00.000Z", "2026-09-01T03:59:59.999Z"],
+    ["Last Quarter", "2026-04-01T04:00:00.000Z", "2026-07-01T03:59:59.999Z"],
+    ["This Year", "2026-01-01T05:00:00.000Z", "2026-09-04T16:00:00.000Z"],
+    ["Last Year", "2025-01-01T05:00:00.000Z", "2026-01-01T04:59:59.999Z"],
+  ] as const;
+
+  for (const [period, expectedStart, expectedEnd] of cases) {
+    const bounds = getDashboardPeriodBounds(period, now);
+    assert.equal(new Date(bounds.startKey).toISOString(), expectedStart);
+    assert.equal(new Date(bounds.endKey).toISOString(), expectedEnd);
+  }
+});
+
+test("Custom includes complete selected New York calendar dates", () => {
+  const bounds = getDashboardPeriodBounds(
+    "Custom",
+    new Date("2026-09-04T16:00:00Z"),
+    { start: "2026-08-10", end: "2026-08-12" },
+  );
+  assert.equal(new Date(bounds.startKey).toISOString(), "2026-08-10T04:00:00.000Z");
+  assert.equal(new Date(bounds.endKey).toISOString(), "2026-08-13T03:59:59.999Z");
+
+  const invalid = getDashboardPeriodBounds(
+    "Custom",
+    new Date("2026-09-04T16:00:00Z"),
+    { start: "2026-08-12", end: "2026-08-10" },
+  );
+  assert.equal(invalid.startKey, Number.POSITIVE_INFINITY);
+  assert.equal(invalid.endKey, Number.NEGATIVE_INFINITY);
+});
+
 test("Vendor Lists count distinct Stage 1 requests with returned records", () => {
   assert.equal(
     countVendorLists(
@@ -136,6 +172,23 @@ test("App shell uses requested dimensions and active states", () => {
     shellSrc,
     /useState<DashboardPeriod>\("Today"\)/,
   );
+  for (const option of [
+    "Today",
+    "Yesterday",
+    "This Week",
+    "Last Week",
+    "This Month",
+    "Last Month",
+    "This Quarter",
+    "Last Quarter",
+    "This Year",
+    "Last Year",
+    "Custom",
+  ]) {
+    assert.match(shellSrc, new RegExp(`value="${option}"`));
+  }
+  assert.match(shellSrc, /input-custom-range-start/);
+  assert.match(shellSrc, /input-custom-range-end/);
   assert.doesNotMatch(shellSrc, />MC</);
   assert.doesNotMatch(shellSrc, /navChildClass\s*=\s*\(isActive/);
 });
