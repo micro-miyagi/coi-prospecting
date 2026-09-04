@@ -8,7 +8,6 @@ import {
   useListReviewItems,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { useDashboardPeriod } from "@/components/app-shell";
 import {
   countVendorLists,
@@ -135,9 +134,9 @@ export default function Home() {
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-6 md:p-10">
+    <div className="space-y-[16px]">
       {isError && (
-        <div className="border border-destructive bg-[#FFFFFF] px-5 py-4 rounded-md" role="alert" data-testid="error-home-dashboard">
+        <div className="border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-4 rounded-[6px]" role="alert" data-testid="error-home-dashboard">
           <p className="text-sm font-semibold">Some dashboard data could not be loaded.</p>
           <p className="mt-1 text-sm text-[#666666]">
             Retry to refresh the current totals and operational lists.
@@ -149,78 +148,73 @@ export default function Home() {
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
-          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">Custodians</h3>
-            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-custodians">
-              {publicEntitiesQuery.isLoading || publicEntitiesQuery.isError
-                ? "—"
-                : (publicEntities?.length ?? 0)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
-          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">Vendor lists</h3>
-            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-vendor-lists">
-              {returnedRecordsQuery.isLoading ||
-              returnedRecordsQuery.isError ||
-              recordsRequestsQuery.isLoading ||
-              recordsRequestsQuery.isError
-                ? "—"
-                : vendorListsCount}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
-          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">Vendors</h3>
-            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-vendors">
-              {companiesQuery.isLoading || companiesQuery.isError
-                ? "—"
-                : (companies?.length ?? 0)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
-          <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-            <h3 className="font-display text-[14px] font-extrabold uppercase text-[#666666] tracking-wider mb-1">COIs</h3>
-            <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-cois">
-              {coiRecordsQuery.isLoading || coiRecordsQuery.isError
-                ? "—"
-                : (coiRecords?.length ?? 0)}
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-[16px]">
+        <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
+          <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">Custodians</h3>
+          <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-custodians">
+            {publicEntitiesQuery.isLoading || publicEntitiesQuery.isError
+              ? "—"
+              : (publicEntities?.length ?? 0)}
+          </div>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
+          <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">Vendor lists</h3>
+          <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-vendor-lists">
+            {returnedRecordsQuery.isLoading ||
+            returnedRecordsQuery.isError ||
+            recordsRequestsQuery.isLoading ||
+            recordsRequestsQuery.isError
+              ? "—"
+              : vendorListsCount}
+          </div>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
+          <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">Vendors</h3>
+          <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-vendors">
+            {companiesQuery.isLoading || companiesQuery.isError
+              ? "—"
+              : (companies?.length ?? 0)}
+          </div>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
+          <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">COIs</h3>
+          <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-cois">
+            {coiRecordsQuery.isLoading || coiRecordsQuery.isError
+              ? "—"
+              : (coiRecords?.length ?? 0)}
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[16px]">
         
         {/* Activity Column */}
-        <div className="flex flex-col rounded-md border border-[#DDDDDD] bg-[#FFFFFF]">
-          <div className="px-4 py-3 border-b border-[#EEEEEE] flex items-center justify-between">
-            <h2 className="font-display font-bold text-[14px] uppercase tracking-wider text-[#111111]">Activity</h2>
+        <div className="flex flex-col rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-[16px]">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-sans font-semibold text-[12px] uppercase tracking-[0.12em] text-[#666666]">Activity</h2>
           </div>
-          <div className="flex flex-col gap-2 p-4">
+          <div className="flex flex-col gap-[16px]">
             {activityIsLoading ? (
-              <div className="text-sm text-[#999999]" role="status">Loading activity...</div>
+              <div className="text-[14px] text-[#999999]" role="status">Loading activity...</div>
             ) : activityIsError ? (
-              <div className="text-sm text-[#999999]">Activity is unavailable.</div>
+              <div className="text-[14px] text-[#999999]">Activity is unavailable.</div>
             ) : activityFeed.length === 0 ? (
-              <div className="text-sm font-medium text-[#999999]">No activity in this period.</div>
+              <div className="text-[14px] text-[#999999]">No activity in this period.</div>
             ) : (
               activityFeed.slice(0, 10).map(event => (
-                <div key={event.id} className="flex flex-col gap-1 rounded-md border border-[#EEEEEE] p-3">
+                <div key={event.id} className="flex flex-col gap-1 rounded-[6px] border border-[#EEEEEE] p-[12px]">
                   <div className="flex items-start justify-between">
-                    <Link href={event.link} className="text-sm font-semibold text-[#111111] hover:underline leading-snug">
+                    <Link href={event.link} className="text-[14px] font-medium text-[#111111] hover:underline leading-snug">
                       {event.title}
                     </Link>
-                    <span className="text-xs text-[#999999] whitespace-nowrap ml-3">
+                    <span className="text-[12px] text-[#999999] whitespace-nowrap ml-3">
                       {dashboardDateTimeFormatter.format(new Date(event.date))}
                     </span>
                   </div>
-                  <div className="text-xs text-[#666666] uppercase tracking-widest font-bold">
+                  <div className="text-[12px] text-[#666666]">
                     {event.type}
                   </div>
                 </div>
@@ -230,30 +224,30 @@ export default function Home() {
         </div>
 
         {/* Requests Column */}
-        <div className="flex flex-col rounded-md border border-[#DDDDDD] bg-[#FFFFFF]">
-          <div className="px-4 py-3 border-b border-[#EEEEEE] flex items-center justify-between">
-            <h2 className="font-display font-bold text-[14px] uppercase tracking-wider text-[#111111]">Requests</h2>
-            <Link href="/records-requests" className="text-xs font-semibold text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
+        <div className="flex flex-col rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-[16px]">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-sans font-semibold text-[12px] uppercase tracking-[0.12em] text-[#666666]">Requests</h2>
+            <Link href="/records-requests" className="text-[12px] text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
           </div>
-          <div className="flex flex-col gap-2 p-4">
+          <div className="flex flex-col gap-[16px]">
             {recordsRequestsQuery.isLoading ? (
-              <div className="text-sm text-[#999999]" role="status">Loading requests...</div>
+              <div className="text-[14px] text-[#999999]" role="status">Loading requests...</div>
             ) : recordsRequestsQuery.isError ? (
-              <div className="text-sm text-[#999999]">Requests are unavailable.</div>
+              <div className="text-[14px] text-[#999999]">Requests are unavailable.</div>
             ) : filteredRequests.length === 0 ? (
-              <div className="text-sm font-medium text-[#999999]">No requests in this period.</div>
+              <div className="text-[14px] text-[#999999]">No requests in this period.</div>
             ) : (
               filteredRequests.slice(0, 10).map(req => (
-                <div key={req.id} className="flex flex-col gap-1 rounded-md border border-[#EEEEEE] p-3">
+                <div key={req.id} className="flex flex-col gap-1 rounded-[6px] border border-[#EEEEEE] p-[12px]">
                   <div className="flex items-start justify-between">
-                    <Link href={`/records-requests/${req.id}`} className="text-sm font-semibold text-[#111111] hover:underline leading-snug">
+                    <Link href={`/records-requests/${req.id}`} className="text-[14px] font-medium text-[#111111] hover:underline leading-snug">
                       {req.publicEntity.officialName}
                     </Link>
-                    <span className="text-xs text-[#999999] whitespace-nowrap ml-3">
+                    <span className="text-[12px] text-[#999999] whitespace-nowrap ml-3">
                       {dashboardDateTimeFormatter.format(new Date(req.createdAt))}
                     </span>
                   </div>
-                  <div className="text-xs text-[#666666] font-medium">
+                  <div className="text-[12px] text-[#666666]">
                     {req.status}
                   </div>
                 </div>
@@ -263,30 +257,30 @@ export default function Home() {
         </div>
 
         {/* Review Queue Column */}
-        <div className="flex flex-col rounded-md border border-[#DDDDDD] bg-[#FFFFFF]">
-          <div className="px-4 py-3 border-b border-[#EEEEEE] flex items-center justify-between">
-            <h2 className="font-display font-bold text-[14px] uppercase tracking-wider text-[#111111]">Review Queue</h2>
-            <Link href="/review-items" className="text-xs font-semibold text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
+        <div className="flex flex-col rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-[16px]">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-sans font-semibold text-[12px] uppercase tracking-[0.12em] text-[#666666]">Review Queue</h2>
+            <Link href="/review-items" className="text-[12px] text-[#666666] hover:text-[#111111] hover:underline">View all</Link>
           </div>
-          <div className="flex flex-col gap-2 p-4">
+          <div className="flex flex-col gap-[16px]">
             {openReviewQuery.isLoading ? (
-              <div className="text-sm text-[#999999]" role="status">Loading review queue...</div>
+              <div className="text-[14px] text-[#999999]" role="status">Loading review queue...</div>
             ) : openReviewQuery.isError ? (
-              <div className="text-sm text-[#999999]">Review Queue is unavailable.</div>
+              <div className="text-[14px] text-[#999999]">Review Queue is unavailable.</div>
             ) : newestOpenReviewItems.length === 0 ? (
-              <div className="text-sm font-medium text-[#999999]">No open review items.</div>
+              <div className="text-[14px] text-[#999999]">No open review items.</div>
             ) : (
               newestOpenReviewItems.map(item => (
-                <div key={item.id} className="flex flex-col gap-1 rounded-md border border-[#EEEEEE] p-3">
+                <div key={item.id} className="flex flex-col gap-1 rounded-[6px] border border-[#EEEEEE] p-[12px]">
                   <div className="flex items-start justify-between">
-                    <Link href={`/review-items/${item.id}`} className="text-sm font-semibold text-[#111111] hover:underline leading-snug">
+                    <Link href={`/review-items/${item.id}`} className="text-[14px] font-medium text-[#111111] hover:underline leading-snug">
                       {item.summary}
                     </Link>
-                    <span className="text-xs text-[#999999] whitespace-nowrap ml-3">
+                    <span className="text-[12px] text-[#999999] whitespace-nowrap ml-3">
                       {dashboardDateFormatter.format(new Date(item.createdAt))}
                     </span>
                   </div>
-                  <div className="text-xs text-[#666666] uppercase tracking-widest font-bold">
+                  <div className="text-[12px] text-[#666666]">
                     {item.relatedRecordType || 'General'}
                   </div>
                 </div>

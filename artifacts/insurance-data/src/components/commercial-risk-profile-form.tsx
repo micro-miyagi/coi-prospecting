@@ -28,7 +28,7 @@ type CommercialRiskProfileFormProps = {
   onCancelHref: string;
 };
 
-const inputClass = 'h-11 rounded-md border-input bg-background/55 px-3.5 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring';
+const inputClass = 'h-11 rounded-md border-[#DDDDDD] bg-[#FFFFFF] px-3.5 shadow-none placeholder:text-[#666666]/60 focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent';
 
 function dateInputValue(value: string | null | undefined) {
   return value ? value.slice(0, 10) : '';
@@ -74,34 +74,34 @@ export function CommercialRiskProfileForm({
 
   return (
     <form onSubmit={submit} className="space-y-7" data-testid="form-commercial-risk-profile">
-      <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+      <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Profile identity</p>
-            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Risk profile details</h2>
-            <p className="mt-1 max-w-[620px] text-xs leading-5 text-muted-foreground">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Profile identity</p>
+            <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Risk profile details</h2>
+            <p className="mt-1 max-w-[620px] text-xs leading-5 text-[#666666]">
               A profile is an operator-maintained view over a normalized company and its source evidence.
             </p>
           </div>
-          <span className="rounded-full bg-accent/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">
+          <span className="rounded-[6px] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111]">
             {profile ? 'Editable' : 'New record'}
           </span>
         </div>
 
         {profile && (
-          <div className="mb-5 rounded-md border border-border/80 bg-muted/20 px-4 py-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Permanent profile ID</p>
-            <p className="mt-1 break-all font-mono text-xs text-foreground">{profile.id}</p>
+          <div className="mb-5 rounded-md border border-[#DDDDDD] bg-muted/20 px-4 py-3">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Permanent profile ID</p>
+            <p className="mt-1 break-all font-sans text-xs text-[#111111]">{profile.id}</p>
           </div>
         )}
 
         <div className="grid gap-5 md:grid-cols-3">
           <label className="space-y-2 md:col-span-3">
-            <span className="text-xs font-semibold text-foreground">Company <span className="text-destructive">*</span></span>
+            <span className="text-xs font-semibold text-[#111111]">Company <span className="text-destructive">*</span></span>
             {profile ? (
-              <div className={`${inputClass} flex items-center border text-sm text-foreground/80`}>
+              <div className={`${inputClass} flex items-center border text-sm text-[#111111]/80`}>
                 {profile.company.legalName}
-                <span className="ml-2 font-mono text-[10px] text-muted-foreground">{profile.companyId}</span>
+                <span className="ml-2 font-sans text-[10px] text-[#666666]">{profile.companyId}</span>
               </div>
             ) : (
               <select
@@ -117,11 +117,11 @@ export function CommercialRiskProfileForm({
                 ))}
               </select>
             )}
-            <p className="text-[11px] leading-5 text-muted-foreground">Only normalized companies can own a commercial risk profile.</p>
+            <p className="text-[11px] leading-5 text-[#666666]">Only normalized companies can own a commercial risk profile.</p>
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-semibold text-foreground">Profile status</span>
+            <span className="text-xs font-semibold text-[#111111]">Profile status</span>
             <select
               value={values.profileStatus}
               onChange={(event) => update('profileStatus', event.target.value as ProfileStatus)}
@@ -130,11 +130,11 @@ export function CommercialRiskProfileForm({
             >
               {PROFILE_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
             </select>
-            <p className="text-[11px] leading-5 text-muted-foreground">Use Stale when verification needs an operator review.</p>
+            <p className="text-[11px] leading-5 text-[#666666]">Use Stale when verification needs an operator review.</p>
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-semibold text-foreground">Data as-of date</span>
+            <span className="text-xs font-semibold text-[#111111]">Data as-of date</span>
             <Input
               type="date"
               value={values.dataAsOfDate}
@@ -142,11 +142,11 @@ export function CommercialRiskProfileForm({
               className={inputClass}
               data-testid="input-commercial-risk-profile-data-as-of-date"
             />
-            <p className="text-[11px] leading-5 text-muted-foreground">The date the underlying data was last refreshed.</p>
+            <p className="text-[11px] leading-5 text-[#666666]">The date the underlying data was last refreshed.</p>
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-semibold text-foreground">Last verified date</span>
+            <span className="text-xs font-semibold text-[#111111]">Last verified date</span>
             <Input
               type="date"
               value={values.lastVerifiedDate}
@@ -154,25 +154,25 @@ export function CommercialRiskProfileForm({
               className={inputClass}
               data-testid="input-commercial-risk-profile-last-verified-date"
             />
-            <p className="text-[11px] leading-5 text-muted-foreground">The latest date an operator checked the profile against source records.</p>
+            <p className="text-[11px] leading-5 text-[#666666]">The latest date an operator checked the profile against source records.</p>
           </label>
 
           <label className="space-y-2 md:col-span-3">
-            <span className="text-xs font-semibold text-foreground">Internal notes</span>
+            <span className="text-xs font-semibold text-[#111111]">Internal notes</span>
             <Textarea
               value={values.internalNotes}
               onChange={(event) => update('internalNotes', event.target.value)}
-              className="min-h-[140px] resize-y rounded-md border-input bg-background/55 px-3.5 py-3 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-[140px] resize-y rounded-md border-[#DDDDDD] bg-[#FFFFFF] px-3.5 py-3 shadow-none placeholder:text-[#666666]/60 focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent"
               placeholder="Record review context, open questions, or underwriting notes…"
               data-testid="input-commercial-risk-profile-notes"
             />
-            <p className="text-[11px] leading-5 text-muted-foreground">Visible only to the Insurance Data team.</p>
+            <p className="text-[11px] leading-5 text-[#666666]">Visible only to the Insurance Data team.</p>
           </label>
         </div>
       </section>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Link href={onCancelHref} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="link-commercial-risk-profile-form-cancel">
+        <Link href={onCancelHref} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm text-[#666666] hover:bg-muted hover:text-[#111111]" data-testid="link-commercial-risk-profile-form-cancel">
           <ArrowLeft size={15} /> Cancel
         </Link>
         <Button type="submit" disabled={isSaving || !values.companyId} className="min-h-11 rounded-md px-5" data-testid="button-save-commercial-risk-profile">

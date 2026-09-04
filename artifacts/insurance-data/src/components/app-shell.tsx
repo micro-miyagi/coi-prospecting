@@ -1,33 +1,12 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/components/ui/popover";
-import {
-  getNewYorkDateInputValue,
-  type DashboardDateRange,
-  type DashboardPeriod,
-} from "@/lib/home-dashboard";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { getNewYorkDateInputValue, type DashboardDateRange, type DashboardPeriod } from "@/lib/home-dashboard";
 
 const DashboardPeriodContext = createContext<{
   period: DashboardPeriod;
@@ -48,16 +27,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("Today");
-  const [selectedPeriod, setSelectedPeriod] =
-    useState<DashboardPeriod>("Today");
+  const [selectedPeriod, setSelectedPeriod] = useState<DashboardPeriod>("Today");
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
   const customRangeAutoOpeningRef = useRef(false);
   const [customRange, setCustomRange] = useState<DashboardDateRange>(() => {
     const today = getNewYorkDateInputValue();
     return { start: today, end: today };
   });
-  const [draftCustomRange, setDraftCustomRange] =
-    useState<DashboardDateRange>(customRange);
+  const [draftCustomRange, setDraftCustomRange] = useState<DashboardDateRange>(customRange);
 
   const openCustomRangeAfterSelect = () => {
     if (customRangeAutoOpeningRef.current) return;
@@ -75,9 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isVendors = location.startsWith('/companies');
   const isAccounts = isCustodians || isVendors;
 
-  const isRequests =
-    location.startsWith("/records-requests") ||
-    location.startsWith("/deliveries");
+  const isRequests = location.startsWith("/records-requests") || location.startsWith("/deliveries");
   const isVendorLists = location.startsWith('/returned-business-records');
   const isCOIs = location.startsWith('/coi-records');
   const isRecords = isRequests || isVendorLists || isCOIs;
@@ -98,28 +73,30 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [location]);
 
   const navItemClass = (isActive: boolean) =>
-    `px-3 py-2 text-[12px] font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-md ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#333333]"}`;
+    `w-full flex items-center px-[12px] py-[8px] text-[12px] font-display font-bold uppercase tracking-[0.14em] transition-colors rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#111111] hover:bg-[#F5F5F5]"}`;
 
   const navChildClass =
-    "block py-1.5 pl-4 text-[13px] text-[#666666] transition-colors hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]";
+    "block rounded-[6px] px-[12px] py-[6px] font-sans text-[14px] text-[#444444] transition-colors hover:bg-[#F5F5F5] hover:text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2";
 
   const NavContent = ({ idSuffix }: { idSuffix: string }) => (
-    <nav className="flex flex-col space-y-1.5 p-4 font-sans" aria-label="Primary navigation">
-      <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>HOME</Link>
+    <nav className="flex flex-col space-y-[20px]" aria-label="Primary navigation">
+      <div className="flex flex-col">
+        <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>HOME</Link>
+      </div>
 
       <div className="flex flex-col">
         <button
           onClick={() => setAccountsOpen(!accountsOpen)}
-          className={`w-full flex items-center justify-between px-3 py-2 text-[12px] font-bold uppercase tracking-wider rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] ${isAccounts ? 'bg-[#F0F0F0] text-[#111111]' : 'app-nav-item-inactive text-[#333333]'}`}
+          className={navItemClass(isAccounts) + " justify-between group"}
           aria-expanded={accountsOpen}
           aria-controls={`accounts-navigation-${idSuffix}`}
           data-testid={`button-toggle-accounts-${idSuffix}`}
         >
           <span>ACCOUNTS</span>
-          {accountsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <ChevronRight size={14} className={`text-[#999999] transition-transform duration-200 ${accountsOpen ? 'rotate-90' : ''}`} />
         </button>
         {accountsOpen && (
-          <div id={`accounts-navigation-${idSuffix}`} className="ml-5 mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5]">
+          <div id={`accounts-navigation-${idSuffix}`} className="ml-[12px] mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5] pl-[12px]">
             <Link href="/public-entities" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
             <Link href="/companies" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-companies" : "link-companies-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
           </div>
@@ -129,16 +106,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex flex-col">
         <button
           onClick={() => setRecordsOpen(!recordsOpen)}
-          className={`w-full flex items-center justify-between px-3 py-2 text-[12px] font-bold uppercase tracking-wider rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] ${isRecords ? 'bg-[#F0F0F0] text-[#111111]' : 'app-nav-item-inactive text-[#333333]'}`}
+          className={navItemClass(isRecords) + " justify-between group"}
           aria-expanded={recordsOpen}
           aria-controls={`records-navigation-${idSuffix}`}
           data-testid={`button-toggle-records-${idSuffix}`}
         >
           <span>RECORDS</span>
-          {recordsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <ChevronRight size={14} className={`text-[#999999] transition-transform duration-200 ${recordsOpen ? 'rotate-90' : ''}`} />
         </button>
         {recordsOpen && (
-          <div id={`records-navigation-${idSuffix}`} className="ml-5 mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5]">
+          <div id={`records-navigation-${idSuffix}`} className="ml-[12px] mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5] pl-[12px]">
             <Link href="/records-requests" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
             <Link href="/returned-business-records" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
             <Link href="/coi-records" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
@@ -146,8 +123,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </div>
 
-      <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"}>REVIEW QUEUE</Link>
-      <Link href="/commercial-risk-profiles" className={navItemClass(isRisk)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"}>RISK PROFILES</Link>
+      <div className="flex flex-col space-y-[20px]">
+        <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"}>REVIEW QUEUE</Link>
+        <Link href="/commercial-risk-profiles" className={navItemClass(isRisk)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"}>RISK PROFILES</Link>
+      </div>
     </nav>
   );
 
@@ -157,32 +136,32 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="h-[100dvh] overflow-hidden bg-[#FFFFFF] text-[#111111] font-sans">
       {/* Desktop Rail */}
       <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col border-r border-[#DDDDDD] bg-[#FFFFFF] md:flex">
-        <div className="h-[60px] flex items-center px-4 border-b border-[#EEEEEE] shrink-0">
-          <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.08em] text-[#111111]" data-testid="link-brand">
+        <div className="h-[60px] flex items-center px-[20px] border-b border-[#DDDDDD] shrink-0">
+          <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.025em] text-[#111111]" data-testid="link-brand">
             <span data-testid="icon-brand">Insurance Data</span>
           </Link>
         </div>
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto px-[20px] py-[20px]">
           <NavContent idSuffix="desktop" />
         </div>
       </aside>
 
       <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 md:hidden" />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-4/5 max-w-[280px] flex-col border-r border-[#EEEEEE] bg-[#FFFFFF] shadow-xl focus:outline-none md:hidden">
-            <div className="h-[60px] flex items-center justify-between px-6 border-b border-[#EEEEEE] shrink-0">
-              <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.08em] text-[#111111]" onClick={() => setMobileOpen(false)} data-testid="link-mobile-brand">
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-[#111111]/50 md:hidden" />
+          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-4/5 max-w-[280px] flex-col border-r border-[#DDDDDD] bg-[#FFFFFF] shadow-none focus:outline-none md:hidden">
+            <div className="h-[60px] flex items-center justify-between px-[20px] border-b border-[#DDDDDD] shrink-0">
+              <Link href="/" className="whitespace-nowrap font-display text-[24px] font-bold tracking-[0.025em] text-[#111111]" onClick={() => setMobileOpen(false)} data-testid="link-mobile-brand">
                 Insurance Data
               </Link>
               <Dialog.Close asChild>
-                <button className="p-2 -mr-2 text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]" aria-label="Close navigation" data-testid="button-close-mobile-navigation">
+                <button className="-mr-2 rounded-[6px] p-2 text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2" aria-label="Close navigation" data-testid="button-close-mobile-navigation">
                   <X size={20} />
                 </button>
               </Dialog.Close>
             </div>
             <Dialog.Title className="sr-only">Primary navigation</Dialog.Title>
             <Dialog.Description className="sr-only">Navigate the Insurance Data workspace.</Dialog.Description>
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto p-[20px]">
               <NavContent idSuffix="mobile" />
             </div>
           </Dialog.Content>
@@ -190,10 +169,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content Area */}
        <div className="flex h-full min-w-0 flex-col md:ml-[240px]">
-        <header className="h-[60px] border-b border-[#EEEEEE] flex items-center justify-between px-4 md:px-8 bg-[#FFFFFF] shrink-0">
+        <header className="h-[60px] border-b border-[#DDDDDD] flex items-center justify-between px-4 md:px-8 bg-[#FFFFFF] shrink-0">
           <div className="flex items-center">
             <Dialog.Trigger asChild>
-              <button className="md:hidden p-2 -ml-2 text-[#111111] mr-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111]" aria-label="Open navigation" data-testid="button-open-mobile-navigation">
+              <button className="-ml-2 mr-4 rounded-[6px] p-2 text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 md:hidden" aria-label="Open navigation" data-testid="button-open-mobile-navigation">
                 <Menu size={20} />
               </button>
             </Dialog.Trigger>
@@ -292,7 +271,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                          </label>
                        </div>
                        {draftCustomRange.start > draftCustomRange.end && (
-                         <p className="text-xs font-medium text-destructive" role="alert">
+                         <p className="text-xs font-medium text-[#111111]" role="alert">
                            Start date must be on or before end date.
                          </p>
                        )}
@@ -337,7 +316,9 @@ export function AppShell({ children }: { children: ReactNode }) {
            )}
         </header>
          <main className="flex-1 overflow-auto bg-[#FFFFFF]">
-          {children}
+          <div className="mx-auto max-w-[1520px] p-[32px]">
+            {children}
+          </div>
         </main>
       </div>
     </div>

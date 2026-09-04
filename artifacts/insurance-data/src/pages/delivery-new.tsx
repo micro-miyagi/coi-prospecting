@@ -40,23 +40,23 @@ export default function DeliveryNew() {
   };
 
   return (
-    <div className="app-grid min-h-[100dvh]">
-      <div className="mx-auto max-w-[920px] px-5 py-8 sm:px-8 lg:py-11">
-        <Link href={`/records-requests/${requestId}`} className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground" data-testid="link-back-delivery-request"><ArrowLeft size={14} /> Back to request</Link>
+    <div >
+      <div >
+        <Link href={`/records-requests/${requestId}`} className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-delivery-request"><ArrowLeft size={14} /> Back to request</Link>
         {requestLoading ? (
-          <div className="mt-12 animate-pulse space-y-4"><div className="h-4 w-28 rounded bg-muted" /><div className="h-12 w-3/5 rounded bg-muted" /><div className="h-4 w-2/5 rounded bg-muted" /><div className="h-80 rounded-lg bg-muted" /></div>
+          <div className="mt-12 animate-pulse space-y-4"><div className="h-4 w-28 rounded bg-muted" /><div className="h-12 w-3/5 rounded bg-muted" /><div className="h-4 w-2/5 rounded bg-muted" /><div className="h-80 rounded-[6px] bg-muted" /></div>
         ) : requestError || !request ? (
-          <div className="mt-12 rounded-lg border border-destructive/25 bg-card px-6 py-14 text-center" data-testid="error-delivery-request">
-            <h1 className="font-serif text-2xl">Request unavailable</h1>
-            <p className="mt-2 text-sm text-muted-foreground">This delivery cannot be added because its records request could not be loaded.</p>
+          <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-delivery-request">
+            <h1 className="font-sans text-[24px] font-semibold text-[#111111]">Request unavailable</h1>
+            <p className="mt-2 text-sm text-[#666666]">This delivery cannot be added because its records request could not be loaded.</p>
             <Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-delivery-request">Try again</Button>
           </div>
         ) : (
           <>
             <div className="mt-8 animate-rise-in">
-              <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">New delivery record</p>
-              <h1 className="mt-2 font-serif text-[clamp(2.1rem,5vw,3.3rem)] leading-none tracking-[-0.045em]" data-testid="heading-add-delivery">Add delivery</h1>
-              <p className="mt-3 max-w-[620px] text-sm leading-6 text-muted-foreground">Capture one meaningful inbound response connected to this records request.</p>
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">New delivery record</p>
+              <h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-add-delivery">Add delivery</h1>
+              <p className="mt-3 max-w-[620px] text-[14px] text-[#666666]">Capture one meaningful inbound response connected to this records request.</p>
             </div>
             <div className="mt-8">
               <DeliveryForm request={request} isSaving={createDelivery.isPending} onSubmit={handleSubmit} onCancel={() => setLocation(`/records-requests/${requestId}`)} />

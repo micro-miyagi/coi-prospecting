@@ -43,9 +43,9 @@ type ReturnedBusinessRecordFormProps = {
   onCancel: () => void;
 };
 
-const inputClass = 'h-11 rounded-md border-input bg-background/55 px-3.5 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring';
-const selectClass = 'h-11 w-full rounded-md border border-input bg-background/55 px-3.5 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60';
-const textareaClass = 'min-h-[125px] resize-y rounded-md border-input bg-background/55 px-3.5 py-3 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring';
+const inputClass = 'h-11 rounded-md border-[#DDDDDD] bg-[#FFFFFF] px-3.5 shadow-none placeholder:text-[#666666]/60 focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent';
+const selectClass = 'h-11 w-full rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-3.5 text-sm text-[#111111] outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60';
+const textareaClass = 'min-h-[125px] resize-y rounded-md border-[#DDDDDD] bg-[#FFFFFF] px-3.5 py-3 shadow-none placeholder:text-[#666666]/60 focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent';
 
 function nullable(value: string) {
   // Blank optional fields become null; non-blank source text is preserved exactly.
@@ -175,26 +175,26 @@ export function ReturnedBusinessRecordForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleValidSubmit)} className="space-y-6" data-testid="form-returned-business-record">
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7" data-testid="card-returned-record-relationship">
+        <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7" data-testid="card-returned-record-relationship">
           <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Source relationship</p>
-              <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Where did this return come from?</h2>
-              <p className="mt-1 max-w-[600px] text-xs leading-5 text-muted-foreground">A returned business record must stay attached to one records request. The public entity follows that request and cannot be changed here.</p>
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Source relationship</p>
+              <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Where did this return come from?</h2>
+              <p className="mt-1 max-w-[600px] text-xs leading-5 text-[#666666]">A returned business record must stay attached to one records request. The public entity follows that request and cannot be changed here.</p>
             </div>
-            <span className="rounded-full bg-accent/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">Required connection</span>
+            <span className="rounded-[6px] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111]">Required connection</span>
           </div>
           <FormField control={form.control} name="recordsRequestId" render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-xs font-semibold text-foreground">Records request <span className="text-destructive">*</span></FormLabel>
+              <FormLabel className="text-xs font-semibold text-[#111111]">Records request <span className="text-destructive">*</span></FormLabel>
               {requestsLoading ? <div className="h-11 animate-pulse rounded-md bg-muted" data-testid="loading-returned-record-requests" /> : requestsError ? (
                 <div className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-3 text-xs text-destructive" data-testid="error-returned-record-requests">
                   Requests could not be loaded. <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => refetchRequests()}>Try again</Button>
                 </div>
               ) : (requests ?? []).length === 0 ? (
-                <div className="rounded-md border border-dashed border-border bg-muted/15 px-4 py-4 text-xs text-muted-foreground" data-testid="empty-returned-record-requests">
+                <div className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-4 py-4 text-xs text-[#666666]" data-testid="empty-returned-record-requests">
                   Add a records request before recording returned business evidence.
-                  <Link href="/records-requests/new" className="ml-1 font-semibold text-primary underline-offset-4 hover:underline" data-testid="link-create-request-from-returned-record">Create a request</Link>
+                  <Link href="/records-requests/new" className="ml-1 font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-create-request-from-returned-record">Create a request</Link>
                 </div>
               ) : (
                 <FormControl>
@@ -208,64 +208,64 @@ export function ReturnedBusinessRecordForm({
               <FormMessage />
             </FormItem>
           )} />
-          <div className="mt-5 grid gap-5 border-t border-border/75 pt-5 sm:grid-cols-2">
+          <div className="mt-5 grid gap-5 border-t border-[#DDDDDD] pt-5 sm:grid-cols-2">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Public entity</p>
-              {selectedEntity ? <Link href={`/public-entities/${selectedEntity.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline" data-testid="link-returned-record-public-entity">
-                <span>{selectedEntity.officialName}<span className="block text-xs font-normal text-muted-foreground">{selectedEntity.city}, {selectedEntity.state} · {selectedEntity.id}</span></span><ArrowUpRight size={13} className="mt-0.5" />
-              </Link> : <p className="mt-2 text-sm italic text-muted-foreground" data-testid="text-returned-record-entity-placeholder">{entitiesLoading || !selectedRequestValue ? 'Select a request to show its public entity.' : entitiesError ? 'Public entity details unavailable.' : 'Public entity not available.'}</p>}
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Public entity</p>
+              {selectedEntity ? <Link href={`/public-entities/${selectedEntity.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-returned-record-public-entity">
+                <span>{selectedEntity.officialName}<span className="block text-xs font-normal text-[#666666]">{selectedEntity.city}, {selectedEntity.state} · {selectedEntity.id}</span></span><ArrowUpRight size={13} className="mt-0.5" />
+              </Link> : <p className="mt-2 text-sm italic text-[#666666]" data-testid="text-returned-record-entity-placeholder">{entitiesLoading || !selectedRequestValue ? 'Select a request to show its public entity.' : entitiesError ? 'Public entity details unavailable.' : 'Public entity not available.'}</p>}
             </div>
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Permanent request ID</p>
-              <p className="mt-2 break-all font-mono text-xs text-foreground" data-testid="text-returned-record-request-id">{selectedRequest?.id ?? record?.recordsRequestId ?? '—'}</p>
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Permanent request ID</p>
+              <p className="mt-2 break-all font-sans text-xs text-[#111111]" data-testid="text-returned-record-request-id">{selectedRequest?.id ?? record?.recordsRequestId ?? '—'}</p>
             </div>
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7" data-testid="card-returned-record-evidence">
+        <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7" data-testid="card-returned-record-evidence">
           <div className="mb-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Returned evidence</p>
-            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">What was named?</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Keep the business name exactly as it appears in the public-records return.</p>
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Returned evidence</p>
+            <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">What was named?</h2>
+            <p className="mt-1 text-xs leading-5 text-[#666666]">Keep the business name exactly as it appears in the public-records return.</p>
           </div>
           <div className="space-y-5">
-            <FormField control={form.control} name="businessName" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Business or sole proprietor name <span className="text-destructive">*</span></FormLabel><FormControl><Input {...field} className={inputClass} placeholder="Enter the returned name exactly" data-testid="input-returned-business-name" /></FormControl><FormDescription className="text-[11px]">Spacing, punctuation, casing, and suffixes are preserved as entered.</FormDescription><FormMessage /></FormItem>} />
+            <FormField control={form.control} name="businessName" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Business or sole proprietor name <span className="text-destructive">*</span></FormLabel><FormControl><Input {...field} className={inputClass} placeholder="Enter the returned name exactly" data-testid="input-returned-business-name" /></FormControl><FormDescription className="text-[11px]">Spacing, punctuation, casing, and suffixes are preserved as entered.</FormDescription><FormMessage /></FormItem>} />
             <div className="grid gap-5 sm:grid-cols-2">
-              <FormField control={form.control} name="vendorNumber" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Vendor number</FormLabel><FormControl><Input {...field} className={inputClass} data-testid="input-returned-vendor-number" /></FormControl><FormMessage /></FormItem>} />
-              <FormField control={form.control} name="contractOrOrderNumber" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Contract or order number</FormLabel><FormControl><Input {...field} className={inputClass} data-testid="input-returned-contract-number" /></FormControl><FormMessage /></FormItem>} />
-              <FormField control={form.control} name="relevantDate" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Relevant date</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-returned-relevant-date" /></FormControl><FormMessage /></FormItem>} />
-              <FormField control={form.control} name="responsibleDepartment" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Responsible department</FormLabel><FormControl><Input {...field} className={inputClass} data-testid="input-returned-department" /></FormControl><FormMessage /></FormItem>} />
+              <FormField control={form.control} name="vendorNumber" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Vendor number</FormLabel><FormControl><Input {...field} className={inputClass} data-testid="input-returned-vendor-number" /></FormControl><FormMessage /></FormItem>} />
+              <FormField control={form.control} name="contractOrOrderNumber" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Contract or order number</FormLabel><FormControl><Input {...field} className={inputClass} data-testid="input-returned-contract-number" /></FormControl><FormMessage /></FormItem>} />
+              <FormField control={form.control} name="relevantDate" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Relevant date</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-returned-relevant-date" /></FormControl><FormMessage /></FormItem>} />
+              <FormField control={form.control} name="responsibleDepartment" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Responsible department</FormLabel><FormControl><Input {...field} className={inputClass} data-testid="input-returned-department" /></FormControl><FormMessage /></FormItem>} />
             </div>
-            <FormField control={form.control} name="workDescription" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Work description</FormLabel><FormControl><Textarea {...field} className={textareaClass} placeholder="Describe the work as returned..." data-testid="textarea-returned-work-description" /></FormControl><FormMessage /></FormItem>} />
-            <FormField control={form.control} name="sourceLocation" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Source location</FormLabel><FormControl><Input {...field} className={inputClass} placeholder="Page, row, sheet, or other location in the return" data-testid="input-returned-source-location" /></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name="workDescription" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Work description</FormLabel><FormControl><Textarea {...field} className={textareaClass} placeholder="Describe the work as returned..." data-testid="textarea-returned-work-description" /></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name="sourceLocation" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Source location</FormLabel><FormControl><Input {...field} className={inputClass} placeholder="Page, row, sheet, or other location in the return" data-testid="input-returned-source-location" /></FormControl><FormMessage /></FormItem>} />
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7" data-testid="card-returned-record-source-links">
+        <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7" data-testid="card-returned-record-source-links">
           <div className="mb-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Traceability</p>
-            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Optional source links</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Choose only a delivery from the selected request, then a source file from that delivery.</p>
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Traceability</p>
+            <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Optional source links</h2>
+            <p className="mt-1 text-xs leading-5 text-[#666666]">Choose only a delivery from the selected request, then a source file from that delivery.</p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField control={form.control} name="deliveryId" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Delivery</FormLabel><FormControl><select {...field} disabled={!selectedRequestId || deliveriesLoading} className={selectClass} data-testid="select-returned-record-delivery"><option value="">{deliveriesLoading ? 'Loading deliveries…' : 'No delivery selected'}</option>{(deliveries ?? []).map((delivery) => <option value={delivery.id} key={delivery.id}>{delivery.deliveryType} · {delivery.id} · {delivery.shortSummary}</option>)}</select></FormControl>{deliveriesError && <FormMessage>Deliveries could not be loaded for this request.</FormMessage>}<FormDescription className="text-[11px]">Only deliveries belonging to the selected request are available.</FormDescription><FormMessage /></FormItem>} />
-            <FormField control={form.control} name="sourceFileId" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Source file</FormLabel><FormControl><select {...field} disabled={!selectedDeliveryId || sourceFilesLoading} className={selectClass} data-testid="select-returned-record-source-file"><option value="">{sourceFilesLoading ? 'Loading source files…' : 'No source file selected'}</option>{(sourceFiles ?? []).map((sourceFile) => <option value={sourceFile.id} key={sourceFile.id}>{sourceFile.originalFilename} · {sourceFile.id}</option>)}</select></FormControl>{sourceFilesError && <FormMessage>Source files could not be loaded for this delivery.</FormMessage>}<FormDescription className="text-[11px]">Only files attached to the selected delivery are available.</FormDescription><FormMessage /></FormItem>} />
+            <FormField control={form.control} name="deliveryId" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Delivery</FormLabel><FormControl><select {...field} disabled={!selectedRequestId || deliveriesLoading} className={selectClass} data-testid="select-returned-record-delivery"><option value="">{deliveriesLoading ? 'Loading deliveries…' : 'No delivery selected'}</option>{(deliveries ?? []).map((delivery) => <option value={delivery.id} key={delivery.id}>{delivery.deliveryType} · {delivery.id} · {delivery.shortSummary}</option>)}</select></FormControl>{deliveriesError && <FormMessage>Deliveries could not be loaded for this request.</FormMessage>}<FormDescription className="text-[11px]">Only deliveries belonging to the selected request are available.</FormDescription><FormMessage /></FormItem>} />
+            <FormField control={form.control} name="sourceFileId" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Source file</FormLabel><FormControl><select {...field} disabled={!selectedDeliveryId || sourceFilesLoading} className={selectClass} data-testid="select-returned-record-source-file"><option value="">{sourceFilesLoading ? 'Loading source files…' : 'No source file selected'}</option>{(sourceFiles ?? []).map((sourceFile) => <option value={sourceFile.id} key={sourceFile.id}>{sourceFile.originalFilename} · {sourceFile.id}</option>)}</select></FormControl>{sourceFilesError && <FormMessage>Source files could not be loaded for this delivery.</FormMessage>}<FormDescription className="text-[11px]">Only files attached to the selected delivery are available.</FormDescription><FormMessage /></FormItem>} />
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7" data-testid="card-returned-record-notes">
-          <div className="mb-6"><p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Working context</p><h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">Notes</h2></div>
-          <FormField control={form.control} name="notes" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-foreground">Internal notes</FormLabel><FormControl><Textarea {...field} className={textareaClass} placeholder="Add context without changing the returned evidence..." data-testid="textarea-returned-record-notes" /></FormControl><FormMessage /></FormItem>} />
+        <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7" data-testid="card-returned-record-notes">
+          <div className="mb-6"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Working context</p><h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Notes</h2></div>
+          <FormField control={form.control} name="notes" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-[#111111]">Internal notes</FormLabel><FormControl><Textarea {...field} className={textareaClass} placeholder="Add context without changing the returned evidence..." data-testid="textarea-returned-record-notes" /></FormControl><FormMessage /></FormItem>} />
         </section>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Button type="button" variant="ghost" onClick={onCancel} className="min-h-10 text-muted-foreground hover:text-foreground" data-testid="button-cancel-returned-record">Cancel</Button>
+          <Button type="button" variant="ghost" onClick={onCancel} className="min-h-10 text-[#666666] hover:text-[#111111]" data-testid="button-cancel-returned-record">Cancel</Button>
           <Button type="submit" disabled={isSaving || requestsLoading || requestsError || (requests ?? []).length === 0} className="min-h-11 gap-2 rounded-md px-5" data-testid="button-save-returned-record">
             {isSaving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
             {isSaving ? 'Saving record…' : record ? 'Save changes' : 'Add returned record'}
           </Button>
         </div>
-        <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><FileText size={13} className="text-primary/65" /> Fields marked with <span className="text-destructive">*</span> are required.</p>
+        <p className="flex items-center gap-2 text-[11px] text-[#666666]"><FileText size={13} className="text-[#111111]/65" /> Fields marked with <span className="text-destructive">*</span> are required.</p>
       </form>
     </Form>
   );

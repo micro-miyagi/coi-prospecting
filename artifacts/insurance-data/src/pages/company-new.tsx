@@ -43,26 +43,26 @@ export default function CompanyNew() {
   };
 
   return (
-    <div className="app-grid min-h-[100dvh]">
-      <div className="mx-auto max-w-[980px] px-5 py-8 sm:px-8 lg:py-11">
+    <div >
+      <div >
         <Link
           href="/companies"
-          className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]"
           data-testid="link-back-companies-new"
         >
           <ArrowLeft size={14} /> Back to companies
         </Link>
         <div className="mt-8 animate-rise-in">
-          <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
             Normalized business directory
           </p>
           <h1
-            className="mt-2 font-serif text-[clamp(2.1rem,5vw,3.3rem)] leading-none tracking-[-0.045em]"
+            className="mt-2 font-sans text-[24px] font-semibold text-[#111111]"
             data-testid="heading-add-company"
           >
             Add company
           </h1>
-          <p className="mt-3 max-w-[610px] text-sm leading-6 text-muted-foreground">
+          <p className="mt-3 max-w-[610px] text-[14px] text-[#666666]">
             Create a permanent identity record first. Returned Business Records
             are connected separately by an operator decision.
           </p>
@@ -82,7 +82,7 @@ export default function CompanyNew() {
             </div>
           )}
         </div>
-        <div className="mt-7 flex items-center justify-between text-[11px] text-muted-foreground">
+        <div className="mt-7 flex items-center justify-between text-[11px] text-[#666666]">
           <span>
             Fields marked with <span className="text-destructive">*</span> are
             required.

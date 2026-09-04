@@ -156,17 +156,17 @@ export function CompanyBusinessClassifications({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+      className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
       data-testid="card-company-business-classifications"
     >
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Industry reference
         </p>
-        <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">
+        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Business Classifications
         </h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-muted-foreground">
+        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
           Add each NAICS code and description as one classification record.
           Leading zeros and entered wording are preserved.
         </p>
@@ -174,7 +174,7 @@ export function CompanyBusinessClassifications({
 
       <form
         onSubmit={handleAdd}
-        className="mt-6 grid gap-3 rounded-md border border-border bg-muted/15 p-4 md:grid-cols-[130px_180px_minmax(0,1fr)_auto] md:items-end"
+        className="mt-6 grid gap-3 rounded-md border border-[#DDDDDD] bg-muted/15 p-4 md:grid-cols-[130px_180px_minmax(0,1fr)_auto] md:items-end"
         data-testid="form-add-company-business-classification"
       >
         <div>
@@ -185,7 +185,7 @@ export function CompanyBusinessClassifications({
             id="classification-system"
             value="NAICS"
             readOnly
-            className="mt-1.5 h-9 bg-background/60 font-mono text-xs shadow-none"
+            className="mt-1.5 h-9 bg-background/60 font-sans text-xs shadow-none"
             data-testid="input-company-classification-system"
           />
         </div>
@@ -258,17 +258,17 @@ export function CompanyBusinessClassifications({
         </div>
       )}
 
-      <div className="mt-6 border-t border-border/75 pt-5">
+      <div className="mt-6 border-t border-[#DDDDDD] pt-5">
         {company.businessClassifications.length === 0 ? (
           <div
-            className="rounded-md border border-dashed border-border bg-muted/15 px-5 py-9 text-center"
+            className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-5 py-9 text-center"
             data-testid="empty-company-business-classifications"
           >
-            <Tags size={20} className="mx-auto text-muted-foreground" />
+            <Tags size={20} className="mx-auto text-[#666666]" />
             <p className="mt-3 text-sm font-semibold">
               No business classifications recorded
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-[#666666]">
               Add the first NAICS record above.
             </p>
           </div>
@@ -292,7 +292,7 @@ export function CompanyBusinessClassifications({
                       <Input
                         value="NAICS"
                         readOnly
-                        className="mt-1.5 h-9 bg-background/60 font-mono text-xs shadow-none"
+                        className="mt-1.5 h-9 bg-background/60 font-sans text-xs shadow-none"
                       />
                     </div>
                     <div>
@@ -359,26 +359,26 @@ export function CompanyBusinessClassifications({
                 ) : (
                   <div className="grid gap-4 md:grid-cols-[130px_180px_minmax(0,1fr)_auto] md:items-start">
                     <div>
-                      <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                      <p className="font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                         System
                       </p>
-                      <p className="mt-1.5 font-mono text-xs font-semibold">
+                      <p className="mt-1.5 font-sans text-xs font-semibold">
                         {classification.classificationSystem}
                       </p>
                     </div>
                     <div>
-                      <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                      <p className="font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                         Code
                       </p>
                       <p
-                        className="mt-1.5 break-words font-mono text-xs"
+                        className="mt-1.5 break-words font-sans text-xs"
                         data-testid={`text-company-classification-code-${classification.id}`}
                       >
                         {classification.classificationCode ?? '—'}
                       </p>
                     </div>
                     <div>
-                      <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                      <p className="font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                         Description
                       </p>
                       <p
@@ -393,7 +393,7 @@ export function CompanyBusinessClassifications({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="text-muted-foreground"
+                        className="text-[#666666]"
                         onClick={() => startEditing(classification)}
                         data-testid={`button-edit-company-classification-${classification.id}`}
                       >
@@ -403,7 +403,7 @@ export function CompanyBusinessClassifications({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        className="text-muted-foreground hover:text-destructive"
+                        className="text-[#666666] hover:text-destructive"
                         onClick={() => setPendingDelete(classification)}
                         aria-label="Delete business classification"
                         data-testid={`button-delete-company-classification-${classification.id}`}

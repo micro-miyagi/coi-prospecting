@@ -133,12 +133,12 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   };
 
   return (
-    <section className="rounded-lg border border-primary/20 bg-card p-6 shadow-xs sm:p-7" data-testid="card-gmail-draft">
+    <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7" data-testid="card-gmail-draft">
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Outgoing email</p>
-          <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Gmail draft</h2>
-          <p className="mt-1 max-w-[650px] text-xs leading-5 text-muted-foreground">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Outgoing email</p>
+          <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Gmail draft</h2>
+          <p className="mt-1 max-w-[650px] text-xs leading-5 text-[#666666]">
             Review the complete email, approve the saved Gmail draft, and send one Stage 1 request at a time.
           </p>
         </div>
@@ -189,21 +189,21 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
                       Review every field below. Gmail will send the existing saved draft immediately.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
-                  <div className="space-y-4 rounded-md border border-border bg-muted/20 p-4 text-sm">
+                  <div className="space-y-4 rounded-md border border-[#DDDDDD] bg-muted/20 p-4 text-sm">
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Public entity</p>
+                      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Public entity</p>
                       <p className="mt-1 font-semibold" data-testid="text-send-confirmation-entity">{request.publicEntity.officialName}</p>
                     </div>
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Recipient</p>
+                      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Recipient</p>
                       <p className="mt-1 break-all" data-testid="text-send-confirmation-recipient">{request.recipientEmail}</p>
                     </div>
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Subject</p>
+                      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Subject</p>
                       <p className="mt-1" data-testid="text-send-confirmation-subject">{subject}</p>
                     </div>
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Complete email body</p>
+                      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Complete email body</p>
                       <p className="mt-1 whitespace-pre-wrap leading-6" data-testid="text-send-confirmation-body">{request.requestText}</p>
                     </div>
                   </div>
@@ -227,61 +227,61 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
         )}
       </div>
 
-      <div className="mt-6 grid gap-4 border-t border-border/75 pt-5 md:grid-cols-[0.8fr_1.2fr]">
+      <div className="mt-6 grid gap-4 border-t border-[#DDDDDD] pt-5 md:grid-cols-[0.8fr_1.2fr]">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">To</p>
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">To</p>
           <p className="mt-2 break-all text-sm" data-testid="text-gmail-draft-recipient">{request.recipientEmail}</p>
         </div>
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Subject</p>
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Subject</p>
           <p className="mt-2 text-sm" data-testid="text-gmail-draft-subject">{subject}</p>
         </div>
       </div>
 
-      <div className="mt-5 border-t border-border/75 pt-5">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Complete Request Text</p>
-        <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-foreground/85" data-testid="text-gmail-draft-body">{request.requestText}</p>
+      <div className="mt-5 border-t border-[#DDDDDD] pt-5">
+        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Complete Request Text</p>
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#111111]/85" data-testid="text-gmail-draft-body">{request.requestText}</p>
       </div>
 
       {request.gmailDraftId && request.gmailDraftCreatedAt && (
-        <div className="mt-5 rounded-md border border-chart-3/25 bg-chart-3/8 px-4 py-3" data-testid="status-existing-gmail-draft">
-          <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <div className="mt-5 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3" data-testid="status-existing-gmail-draft">
+          <p className="flex items-center gap-2 text-sm font-semibold text-[#111111]">
             <CheckCircle2 size={16} className="text-chart-3" />
             Draft exists — not sent
           </p>
-          <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+          <p className="mt-1 font-sans text-[10px] text-[#666666]">
             Created {dateTimeLabel(request.gmailDraftCreatedAt)} · Draft ID {request.gmailDraftId}
           </p>
         </div>
       )}
 
       {!draftEligible && !sent && (
-        <p className="mt-5 rounded-md border border-border bg-muted/35 px-4 py-3 text-xs text-muted-foreground" data-testid="status-gmail-draft-ineligible">
+        <p className="mt-5 rounded-md border border-[#DDDDDD] bg-muted/35 px-4 py-3 text-xs text-[#666666]" data-testid="status-gmail-draft-ineligible">
           Only unsent Stage 1 requests in Draft or Ready to send status can use Gmail drafts.
         </p>
       )}
 
       {successMessages.draft && confirmation && (
-        <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-3 text-sm text-foreground" role="status" data-testid="confirmation-gmail-draft">
+        <div className="mt-5 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 text-sm text-[#111111]" role="status" data-testid="confirmation-gmail-draft">
           <span className="font-semibold">Draft {confirmation} — not sent.</span> Gmail saved the current recipient, subject, and current Request Text.
         </div>
       )}
 
       {successMessages.approval && (
-        <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-3 text-sm text-foreground" role="status" data-testid="confirmation-gmail-draft-approved">
+        <div className="mt-5 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 text-sm text-[#111111]" role="status" data-testid="confirmation-gmail-draft-approved">
           <span className="font-semibold">Draft approved — not sent.</span> Gmail saved the recipient, subject, and complete Request Text. The request is Ready to send.
         </div>
       )}
 
       {successMessages.sent && (
-        <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-4" role="status" data-testid="confirmation-gmail-sent">
+        <div className="mt-5 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-4" role="status" data-testid="confirmation-gmail-sent">
           <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 size={16} className="text-chart-3" /> Sent</p>
           <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
-            <div><dt className="text-muted-foreground">Recipient</dt><dd className="mt-1 break-all">{request.recipientEmail}</dd></div>
-            <div><dt className="text-muted-foreground">Subject</dt><dd className="mt-1">{subject}</dd></div>
-            <div><dt className="text-muted-foreground">Sent date and time</dt><dd className="mt-1">{request.gmailSentAt ? dateTimeLabel(request.gmailSentAt) : 'Unknown date'}</dd></div>
-            <div><dt className="text-muted-foreground">Gmail message ID</dt><dd className="mt-1 break-all font-mono">{request.gmailSentMessageId}</dd></div>
-            <div className="sm:col-span-2"><dt className="text-muted-foreground">Gmail thread ID</dt><dd className="mt-1 break-all font-mono">{request.gmailThreadId}</dd></div>
+            <div><dt className="text-[#666666]">Recipient</dt><dd className="mt-1 break-all">{request.recipientEmail}</dd></div>
+            <div><dt className="text-[#666666]">Subject</dt><dd className="mt-1">{subject}</dd></div>
+            <div><dt className="text-[#666666]">Sent date and time</dt><dd className="mt-1">{request.gmailSentAt ? dateTimeLabel(request.gmailSentAt) : 'Unknown date'}</dd></div>
+            <div><dt className="text-[#666666]">Gmail message ID</dt><dd className="mt-1 break-all font-sans">{request.gmailSentMessageId}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-[#666666]">Gmail thread ID</dt><dd className="mt-1 break-all font-sans">{request.gmailThreadId}</dd></div>
           </dl>
         </div>
       )}

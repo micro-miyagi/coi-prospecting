@@ -32,7 +32,7 @@ type CompanyFormProps = {
 };
 
 const inputClass =
-  "h-11 rounded-md border-input bg-background/55 px-3.5 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring";
+  "h-11 rounded-md border-[#DDDDDD] bg-[#FFFFFF] px-3.5 shadow-none placeholder:text-[#666666]/60 focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent";
 
 export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
   const form = useForm<CompanyFormValues>({
@@ -59,21 +59,21 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
         className="space-y-7"
         data-testid="form-company"
       >
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+        <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Normalized identity
               </p>
-              <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">
+              <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Company details
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-[#666666]">
                 Capture the identity your team has decided represents this
                 business.
               </p>
             </div>
-            <span className="rounded-full bg-accent/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">
+            <span className="rounded-[6px] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111]">
               Required
             </span>
           </div>
@@ -83,7 +83,7 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
               name="legalName"
               render={({ field }) => (
                 <FormItem className="md:col-span-2">
-                  <FormLabel className="text-xs font-semibold text-foreground">
+                  <FormLabel className="text-xs font-semibold text-[#111111]">
                     Company Name <span className="text-destructive">*</span>
                   </FormLabel>
                   <FormControl>
@@ -101,12 +101,12 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+        <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
           <div className="mb-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Working context
             </p>
-            <h2 className="mt-1 font-serif text-[24px] tracking-[-0.025em]">
+            <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Notes
             </h2>
           </div>
@@ -115,14 +115,14 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
             name="notes"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-xs font-semibold text-foreground">
+                <FormLabel className="text-xs font-semibold text-[#111111]">
                   Internal notes
                 </FormLabel>
                 <FormControl>
                   <Textarea
                     {...field}
                     value={field.value ?? ""}
-                    className="min-h-[112px] resize-y rounded-md border-input bg-background/55 px-3.5 py-3 shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-[112px] resize-y rounded-md border-[#DDDDDD] bg-[#FFFFFF] px-3.5 py-3 shadow-none placeholder:text-[#666666]/60 focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent"
                     placeholder="Capture useful context for the team..."
                     data-testid="input-company-notes"
                   />
@@ -139,7 +139,7 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href={company ? `/companies/${company.id}` : "/companies"}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm text-[#666666] hover:bg-muted hover:text-[#111111]"
             data-testid="link-company-form-cancel"
           >
             <ArrowLeft size={15} /> Cancel

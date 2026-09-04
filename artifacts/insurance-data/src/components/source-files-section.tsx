@@ -159,12 +159,12 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
   };
 
   return (
-    <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-delivery-source-files">
+    <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7" data-testid="card-delivery-source-files">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Original records</p>
-          <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Source files</h2>
-          <p className="mt-1 max-w-[620px] text-xs leading-5 text-muted-foreground">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Original records</p>
+          <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Source files</h2>
+          <p className="mt-1 max-w-[620px] text-xs leading-5 text-[#666666]">
             Store unchanged PDF, spreadsheet, and ZIP files received with this delivery.
           </p>
         </div>
@@ -191,19 +191,19 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
       </div>
 
       {pendingFiles.length > 0 && (
-        <div className="mt-6 space-y-3 border-t border-border/75 pt-5" data-testid="pending-source-files">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+        <div className="mt-6 space-y-3 border-t border-[#DDDDDD] pt-5" data-testid="pending-source-files">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
             Ready to upload
           </p>
           {pendingFiles.map((pending) => {
             const Icon = fileIcon(pending.file.name);
             return (
-              <div key={pending.id} className="rounded-md border border-border bg-background/45 p-4">
+              <div key={pending.id} className="rounded-md border border-[#DDDDDD] bg-background/45 p-4">
                 <div className="flex items-start gap-3">
-                  <Icon size={18} className="mt-0.5 shrink-0 text-primary/70" />
+                  <Icon size={18} className="mt-0.5 shrink-0 text-[#666666]" />
                   <div className="min-w-0 flex-1">
                     <p className="break-all text-sm font-semibold">{pending.file.name}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-[11px] text-[#666666]">
                       {formatBytes(pending.file.size)} · {contentTypeFor(pending.file)}
                     </p>
                   </div>
@@ -265,7 +265,7 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
         </div>
       )}
 
-      <div className="mt-6 border-t border-border/75 pt-5">
+      <div className="mt-6 border-t border-[#DDDDDD] pt-5">
         {isLoading ? (
           <div className="space-y-3 animate-pulse" data-testid="loading-source-files">
             <div className="h-20 rounded-md bg-muted" />
@@ -279,33 +279,33 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
             </Button>
           </div>
         ) : sourceFiles.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border bg-muted/20 px-5 py-8 text-center" data-testid="empty-source-files">
-            <FileText size={22} className="mx-auto text-muted-foreground/60" />
+          <div className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/20 px-5 py-8 text-center" data-testid="empty-source-files">
+            <FileText size={22} className="mx-auto text-[#666666]/60" />
             <p className="mt-3 text-sm font-semibold">No source files yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">Add the original records received with this delivery.</p>
+            <p className="mt-1 text-xs text-[#666666]">Add the original records received with this delivery.</p>
           </div>
         ) : (
           <div className="space-y-3" data-testid="list-source-files">
             {sourceFiles.map((sourceFile) => {
               const Icon = fileIcon(sourceFile.originalFilename);
               return (
-                <article key={sourceFile.id} className="rounded-md border border-border bg-background/45 p-4" data-testid={`source-file-${sourceFile.id}`}>
+                <article key={sourceFile.id} className="rounded-md border border-[#DDDDDD] bg-background/45 p-4" data-testid={`source-file-${sourceFile.id}`}>
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                     <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <Icon size={19} className="mt-0.5 shrink-0 text-primary/70" />
+                      <Icon size={19} className="mt-0.5 shrink-0 text-[#666666]" />
                       <div className="min-w-0 flex-1">
                         <p className="break-all text-sm font-semibold">{sourceFile.originalFilename}</p>
-                        <p className="mt-1 text-[11px] text-muted-foreground">
+                        <p className="mt-1 text-[11px] text-[#666666]">
                           {formatBytes(sourceFile.sizeBytes)} · {sourceFile.contentType} · Uploaded {formatDateTime(sourceFile.createdAt)}
                         </p>
-                        <p className="mt-2 break-all font-mono text-[10px] leading-5 text-muted-foreground" title={sourceFile.sha256}>
+                        <p className="mt-2 break-all font-sans text-[10px] leading-5 text-[#666666]" title={sourceFile.sha256}>
                           SHA-256 {sourceFile.sha256}
                         </p>
-                        <p className="mt-1 break-all font-mono text-[10px] text-muted-foreground">
+                        <p className="mt-1 break-all font-sans text-[10px] text-[#666666]">
                           {sourceFile.id}
                         </p>
                         {sourceFile.notes && (
-                          <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-foreground/80">
+                          <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-[#111111]/80">
                             {sourceFile.notes}
                           </p>
                         )}

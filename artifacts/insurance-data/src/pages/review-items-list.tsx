@@ -33,11 +33,11 @@ function dateLabel(value: string | null | undefined) {
 }
 
 function statusClass(status: ReviewItem['status']) {
-  if (status === 'Open') return 'border-accent/60 bg-accent/20 text-primary';
+  if (status === 'Open') return 'border-[#DDDDDD] bg-[#FFFFFF] text-[#111111]';
   if (status === 'Approved' || status === 'Resolved') {
-    return 'border-chart-3/30 bg-chart-3/10 text-chart-3';
+    return 'border-[#DDDDDD] bg-[#FFFFFF] text-[#111111]';
   }
-  return 'border-destructive/25 bg-destructive/8 text-destructive';
+  return 'border-[#DDDDDD] bg-[#FFFFFF] text-[#111111]';
 }
 
 function ReviewItemSkeleton() {
@@ -46,7 +46,7 @@ function ReviewItemSkeleton() {
       {[1, 2, 3, 4].map((item) => (
         <div
           key={item}
-          className="grid animate-pulse gap-3 rounded-md border border-border/70 bg-card px-5 py-4 md:grid-cols-[1.4fr_1fr_130px_120px_24px] md:items-center"
+          className="grid animate-pulse gap-3 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-4 md:grid-cols-[1.4fr_1fr_130px_120px_24px] md:items-center"
         >
           <div className="space-y-2">
             <div className="h-3 w-3/5 rounded bg-muted" />
@@ -54,7 +54,7 @@ function ReviewItemSkeleton() {
           </div>
           <div className="h-3 w-2/3 rounded bg-muted" />
           <div className="h-3 w-3/5 rounded bg-muted" />
-          <div className="h-6 w-20 rounded-full bg-muted" />
+          <div className="h-6 w-20 rounded-[6px] bg-muted" />
           <div className="h-4 w-4 rounded bg-muted" />
         </div>
       ))}
@@ -112,86 +112,86 @@ export default function ReviewItemsList() {
     query.length > 0 || statusFilter !== 'Open' || reviewTypeFilter !== 'all';
 
   return (
-    <div className="app-grid min-h-[100dvh]">
-      <div className="mx-auto max-w-[1380px] px-5 py-8 sm:px-8 lg:px-12 lg:py-11">
+    <div >
+      <div >
         <div className="animate-rise-in">
           <div
-            className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground"
+            className="flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"
             data-testid="text-review-items-breadcrumb"
           >
             <span>Workspace</span>
             <span className="text-accent-foreground/45">/</span>
-            <span className="text-primary">Review queue</span>
+            <span className="text-[#111111]">Review queue</span>
           </div>
           <div className="mt-7 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/55 bg-accent/20 text-primary">
+                <span className="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] text-[#111111]">
                   <ClipboardCheck size={19} strokeWidth={1.8} />
                 </span>
-                <p className="font-mono text-[11px] uppercase tracking-[0.17em] text-primary/70">
+                <p className="font-sans text-[11px] uppercase tracking-[0.17em] text-[#666666]">
                   Shared review queue
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <h1
-                  className="font-serif text-[clamp(2.2rem,5vw,3.55rem)] leading-[0.98] tracking-[-0.045em]"
+                  className="font-sans text-[24px] font-semibold text-[#111111]"
                   data-testid="heading-review-items"
                 >
                   Review items
                 </h1>
-                <span className="rounded-full border border-border bg-card/70 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                <span className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF]/70 px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                   Read only
                 </span>
               </div>
-              <p className="mt-3 max-w-[610px] text-[15px] leading-6 text-muted-foreground">
+              <p className="mt-3 max-w-[610px] text-[14px] text-[#666666]">
                 Inspect proposed data changes from processing jobs before any
                 downstream decision is made.
               </p>
             </div>
-            <div className="rounded-md border border-accent/45 bg-accent/10 px-4 py-3 lg:min-w-[220px]">
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+            <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 lg:min-w-[220px]">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Queue posture
               </p>
-              <p className="mt-1 text-sm font-semibold text-primary">
+              <p className="mt-1 text-sm font-semibold text-[#111111]">
                 {isLoading ? 'Reading queue…' : `${openCount} open for review`}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-[11px] text-[#666666]">
                 No approval actions available here
               </p>
             </div>
           </div>
         </div>
 
-        <div className="mt-9 grid gap-3 border-y border-border/75 py-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border/75 animate-rise-in delay-1">
+        <div className="mt-9 grid gap-3 border-y border-[#DDDDDD] py-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border/75 animate-rise-in delay-1">
           <div className="px-1 sm:px-5 sm:first:pl-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Items in view
             </p>
             <p
-              className="mt-1 font-serif text-[27px] leading-none tracking-[-0.03em]"
+              className="mt-1 font-sans text-[24px] font-semibold text-[#111111]"
               data-testid="text-total-review-items"
             >
               {isLoading ? '—' : itemList.length}
             </p>
           </div>
           <div className="px-1 sm:px-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Open
             </p>
             <p
-              className="mt-1 font-serif text-[27px] leading-none tracking-[-0.03em] text-primary"
+              className="mt-1 font-sans text-[24px] font-semibold text-[#111111] text-[#111111]"
               data-testid="text-open-review-items"
             >
               {isLoading ? '—' : openCount}
             </p>
           </div>
           <div className="px-1 sm:px-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Other statuses
             </p>
             <p
-              className="mt-1 font-serif text-[27px] leading-none tracking-[-0.03em]"
+              className="mt-1 font-sans text-[24px] font-semibold text-[#111111]"
               data-testid="text-other-review-items"
             >
               {isLoading ? '—' : otherCount}
@@ -203,13 +203,13 @@ export default function ReviewItemsList() {
           <div className="relative w-full lg:max-w-[430px]">
             <Search
               size={16}
-              className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground"
+              className="pointer-events-none absolute left-3.5 top-3 text-[#666666]"
             />
             <Input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className="h-10 rounded-md border-border/90 bg-card/70 pl-10 shadow-none"
+              className="h-10 rounded-md border-[#DDDDDD] bg-[#FFFFFF]/70 pl-10 shadow-none"
               placeholder="Search ID, summary, job or related record"
               data-testid="input-search-review-items"
             />
@@ -218,14 +218,14 @@ export default function ReviewItemsList() {
             <div className="relative">
               <SlidersHorizontal
                 size={14}
-                className="pointer-events-none absolute left-3 top-3 text-muted-foreground"
+                className="pointer-events-none absolute left-3 top-3 text-[#666666]"
               />
               <select
                 value={statusFilter}
                 onChange={(event) =>
                   setStatusFilter(event.target.value as 'all' | StatusFilter)
                 }
-                className="h-10 w-full appearance-none rounded-md border border-border/90 bg-card/70 pl-9 pr-3 text-xs text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 sm:w-[150px]"
+                className="h-10 w-full appearance-none rounded-md border border-[#DDDDDD] bg-[#FFFFFF]/70 pl-9 pr-3 text-xs text-[#111111] outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 sm:w-[150px]"
                 data-testid="select-filter-review-status"
               >
                 <option value="all">All statuses</option>
@@ -239,7 +239,7 @@ export default function ReviewItemsList() {
             <select
               value={reviewTypeFilter}
               onChange={(event) => setReviewTypeFilter(event.target.value)}
-              className="h-10 w-full appearance-none rounded-md border border-border/90 bg-card/70 px-3 text-xs text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 sm:w-[180px]"
+              className="h-10 w-full appearance-none rounded-md border border-[#DDDDDD] bg-[#FFFFFF]/70 px-3 text-xs text-[#111111] outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 sm:w-[180px]"
               data-testid="select-filter-review-type"
             >
               <option value="all">All review types</option>
@@ -257,12 +257,12 @@ export default function ReviewItemsList() {
             <ReviewItemSkeleton />
           ) : isError ? (
             <div
-              className="rounded-lg border border-destructive/25 bg-card px-6 py-12 text-center"
+              className="rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-12 text-center"
               data-testid="error-review-items"
             >
-              <AlertCircle size={24} className="mx-auto text-destructive" />
-              <h2 className="mt-3 font-serif text-xl">Queue unavailable</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
+
+              <h2 className="mt-3 font-sans text-xl font-semibold text-[#111111]">Queue unavailable</h2>
+              <p className="mt-1 text-sm text-[#666666]">
                 We couldn’t load the shared review items.
               </p>
               <Button
@@ -276,18 +276,18 @@ export default function ReviewItemsList() {
             </div>
           ) : filteredItems.length === 0 ? (
             <div
-              className="rounded-lg border border-dashed border-border bg-card/65 px-6 py-16 text-center"
+              className="rounded-[6px] border border-dashed border-[#DDDDDD] bg-[#FFFFFF]/65 px-6 py-16 text-center"
               data-testid="empty-review-items"
             >
-              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-accent/25 text-primary">
-                <Inbox size={21} strokeWidth={1.6} />
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[6px] bg-[#FFFFFF] text-[#111111]">
+
               </span>
-              <h2 className="mt-5 font-serif text-[24px] tracking-[-0.025em]">
+              <h2 className="mt-5 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 {itemList.length === 0
                   ? 'No review items yet'
                   : 'No items match these filters'}
               </h2>
-              <p className="mx-auto mt-2 max-w-[430px] text-sm leading-6 text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-[430px] text-[14px] text-[#666666]">
                 {itemList.length === 0
                   ? 'Proposed changes will appear here when a processing job sends them for review.'
                   : 'Try a different search term, status, or review type.'}
@@ -308,8 +308,8 @@ export default function ReviewItemsList() {
               )}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border/90 bg-card shadow-xs">
-              <div className="hidden grid-cols-[1.4fr_1fr_130px_120px_24px] gap-4 border-b border-border bg-muted/35 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.13em] text-muted-foreground md:grid">
+            <div className="overflow-hidden rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
+              <div className="hidden grid-cols-[1.4fr_1fr_130px_120px_24px] gap-4 border-b border-[#DDDDDD] bg-muted/35 px-5 py-3 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666] md:grid">
                 <span>Review item</span>
                 <span>Related record</span>
                     <span>Created</span>
@@ -321,24 +321,24 @@ export default function ReviewItemsList() {
                   <Link
                     href={`/review-items/${item.id}`}
                     key={item.id}
-                    className="group grid gap-2 px-5 py-4 hover:bg-accent/10 md:grid-cols-[1.4fr_1fr_130px_120px_24px] md:items-center md:gap-4"
+                    className="group grid gap-2 px-5 py-4 hover:bg-[#F5F5F5] md:grid-cols-[1.4fr_1fr_130px_120px_24px] md:items-center md:gap-4"
                     data-testid={`row-review-item-${item.id}`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p
-                          className="truncate text-sm font-semibold text-foreground"
+                          className="truncate text-sm font-semibold text-[#111111]"
                           data-testid={`text-review-summary-${item.id}`}
                         >
                           {item.summary}
                         </p>
                         <ArrowUpRight
                           size={14}
-                          className="shrink-0 text-muted-foreground/0 transition-all group-hover:translate-x-0.5 group-hover:text-primary"
+                          className="shrink-0 text-[#666666]/0 transition-all group-hover:translate-x-0.5 group-hover:text-[#111111]"
                         />
                       </div>
                       <p
-                        className="mt-1 truncate font-mono text-[10px] text-muted-foreground"
+                        className="mt-1 truncate font-sans text-[10px] text-[#666666]"
                         data-testid={`text-review-meta-${item.id}`}
                       >
                         {item.reviewType} · {item.id} · created{' '}
@@ -346,11 +346,11 @@ export default function ReviewItemsList() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 md:block">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">
+                      <span className="font-sans text-[9px] uppercase tracking-wider text-[#666666] md:hidden">
                         Related
                       </span>
                       <span
-                        className="truncate text-xs text-foreground/75"
+                        className="truncate text-xs text-[#111111]/75"
                         data-testid={`text-review-related-${item.id}`}
                       >
                         {item.relatedRecordType
@@ -359,19 +359,19 @@ export default function ReviewItemsList() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2 md:block">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">
+                      <span className="font-sans text-[9px] uppercase tracking-wider text-[#666666] md:hidden">
                         Created
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-[#666666]">
                         {dateLabel(item.createdAt)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 md:block">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground md:hidden">
+                      <span className="font-sans text-[9px] uppercase tracking-wider text-[#666666] md:hidden">
                         Status
                       </span>
                       <span
-                        className={`inline-flex rounded-full border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] ${statusClass(item.status)}`}
+                        className={`inline-flex rounded-[6px] border px-2 py-1 font-sans text-[9px] uppercase tracking-[0.08em] ${statusClass(item.status)}`}
                         data-testid={`status-review-item-${item.id}`}
                       >
                         {item.status}
@@ -379,13 +379,13 @@ export default function ReviewItemsList() {
                     </div>
                     <ArrowUpRight
                       size={15}
-                      className="hidden text-muted-foreground/50 group-hover:text-primary md:block"
+                      className="hidden text-[#666666]/50 group-hover:text-[#111111] md:block"
                     />
                   </Link>
                 ))}
               </div>
               <div
-                className="border-t border-border bg-muted/20 px-5 py-3 text-[11px] text-muted-foreground"
+                className="border-t border-[#DDDDDD] bg-muted/20 px-5 py-3 text-[11px] text-[#666666]"
                 data-testid="text-review-item-result-count"
               >
                 Showing {filteredItems.length} of {itemList.length}{' '}
@@ -394,8 +394,8 @@ export default function ReviewItemsList() {
             </div>
           )}
         </div>
-        <p className="mt-6 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/65">
-          <span className="h-1.5 w-1.5 rounded-full bg-chart-3" />
+        <p className="mt-6 flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]/65">
+          <span className="h-1.5 w-1.5 rounded-[6px] bg-chart-3" />
           Shared queue · Read-only inspection surface
         </p>
       </div>

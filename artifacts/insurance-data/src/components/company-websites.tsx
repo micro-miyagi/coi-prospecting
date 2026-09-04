@@ -116,24 +116,24 @@ export function CompanyWebsites({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+      className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
       data-testid="card-company-websites"
     >
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Online presence
         </p>
-        <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">
+        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Websites
         </h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-muted-foreground">
+        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
           Keep each valid Website URL as a separate Company value.
         </p>
       </div>
 
       <form
         onSubmit={handleAdd}
-        className="mt-6 flex flex-col gap-2 rounded-md border border-border bg-muted/15 p-4 sm:flex-row"
+        className="mt-6 flex flex-col gap-2 rounded-md border border-[#DDDDDD] bg-muted/15 p-4 sm:flex-row"
         data-testid="form-add-company-website"
       >
         <Input
@@ -175,16 +175,16 @@ export function CompanyWebsites({
 
       {company.websites.length === 0 ? (
         <div
-          className="mt-5 rounded-md border border-dashed border-border px-5 py-8 text-center"
+          className="mt-5 rounded-md border border-dashed border-[#DDDDDD] px-5 py-8 text-center"
           data-testid="empty-company-websites"
         >
-          <Globe2 className="mx-auto text-muted-foreground/60" size={22} />
-          <p className="mt-2 text-sm italic text-muted-foreground">
+          <Globe2 className="mx-auto text-[#666666]/60" size={22} />
+          <p className="mt-2 text-sm italic text-[#666666]">
             No Websites added
           </p>
         </div>
       ) : (
-        <div className="mt-5 divide-y divide-border rounded-md border border-border">
+        <div className="mt-5 divide-y divide-border rounded-md border border-[#DDDDDD]">
           {company.websites.map((website) => (
             <div key={website.id} className="p-4">
               {editingId === website.id ? (
@@ -227,7 +227,7 @@ export function CompanyWebsites({
                     href={website.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-w-0 items-center gap-2 break-all text-sm text-primary underline-offset-4 hover:underline"
+                    className="inline-flex min-w-0 items-center gap-2 break-all text-sm text-[#111111] underline-offset-4 hover:underline"
                     data-testid={`link-company-website-${website.id}`}
                   >
                     {website.url}

@@ -195,13 +195,13 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
   const mutationError = createAddress.isError || updateAddress.isError || deleteAddress.isError;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7" data-testid="card-company-addresses">
+    <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7" data-testid="card-company-addresses">
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Company locations</p>
-        <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Addresses</h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-muted-foreground">Keep each set of address details together as its own Company record. ZIP Code formatting, including leading zeros, is preserved.</p>
+        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Company locations</p>
+        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Addresses</h2>
+        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">Keep each set of address details together as its own Company record. ZIP Code formatting, including leading zeros, is preserved.</p>
       </div>
-      <form onSubmit={add} className="mt-6 grid gap-3 rounded-md border border-border bg-muted/15 p-4 md:grid-cols-2 md:items-end" data-testid="form-add-company-address">
+      <form onSubmit={add} className="mt-6 grid gap-3 rounded-md border border-[#DDDDDD] bg-muted/15 p-4 md:grid-cols-2 md:items-end" data-testid="form-add-company-address">
         <AddressFields values={newValues} onChange={setNewValues} prefix="input-company-address" />
         <div className="md:col-span-2 flex items-center justify-between gap-3">
           {newError ? <p className="text-xs text-destructive" data-testid="error-company-address-required">{newError}</p> : <span />}
@@ -209,12 +209,12 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
         </div>
       </form>
       {mutationError && <div className="mt-4 flex items-center gap-2 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive" data-testid="error-company-address"><AlertCircle size={16} /> The address could not be changed. Please try again.</div>}
-      <div className="mt-6 border-t border-border/75 pt-5">
+      <div className="mt-6 border-t border-[#DDDDDD] pt-5">
         {company.addresses.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border bg-muted/15 px-5 py-9 text-center" data-testid="empty-company-addresses">
-            <MapPin size={20} className="mx-auto text-muted-foreground" />
+          <div className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-5 py-9 text-center" data-testid="empty-company-addresses">
+            <MapPin size={20} className="mx-auto text-[#666666]" />
             <p className="mt-3 text-sm font-semibold">No addresses recorded</p>
-            <p className="mt-1 text-xs text-muted-foreground">Add the first Company address above.</p>
+            <p className="mt-1 text-xs text-[#666666]">Add the first Company address above.</p>
           </div>
         ) : (
           <div className="divide-y divide-border/75" data-testid="list-company-addresses">
@@ -234,18 +234,18 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
                 ) : (
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div className="flex min-w-0 gap-3">
-                      <MapPin size={17} className="mt-0.5 shrink-0 text-primary/70" />
+                      <MapPin size={17} className="mt-0.5 shrink-0 text-[#666666]" />
                       <div data-testid={`text-company-address-${address.id}`}>
-                        <div className="mb-2"><span className="rounded-full border border-border bg-muted/30 px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{address.addressType ?? 'No type'}</span></div>
+                        <div className="mb-2"><span className="rounded-[6px] border border-[#DDDDDD] bg-muted/30 px-2 py-1 font-sans text-[9px] uppercase tracking-wider text-[#666666]">{address.addressType ?? 'No type'}</span></div>
                         {address.addressLine1 && <p className="text-sm font-medium">{address.addressLine1}</p>}
                         {address.addressLine2 && <p className="mt-1 text-sm">{address.addressLine2}</p>}
-                        {formatLocation(address.city, address.state, address.zipCode) && <p className="mt-1 text-sm text-foreground/75">{formatLocation(address.city, address.state, address.zipCode)}</p>}
-                        {address.country && <p className="mt-1 text-xs text-muted-foreground">{address.country}</p>}
+                        {formatLocation(address.city, address.state, address.zipCode) && <p className="mt-1 text-sm text-[#111111]/75">{formatLocation(address.city, address.state, address.zipCode)}</p>}
+                        {address.country && <p className="mt-1 text-xs text-[#666666]">{address.country}</p>}
                       </div>
                     </div>
                     <div className="flex shrink-0 gap-1">
-                      <Button type="button" size="sm" variant="ghost" className="gap-2 text-muted-foreground" onClick={() => startEditing(address)} data-testid={`button-edit-company-address-${address.id}`}><PencilLine size={14} /> Edit</Button>
-                      <Button type="button" size="icon" variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => setPendingDelete(address)} aria-label="Delete address" data-testid={`button-delete-company-address-${address.id}`}><Trash2 size={14} /></Button>
+                      <Button type="button" size="sm" variant="ghost" className="gap-2 text-[#666666]" onClick={() => startEditing(address)} data-testid={`button-edit-company-address-${address.id}`}><PencilLine size={14} /> Edit</Button>
+                      <Button type="button" size="icon" variant="ghost" className="text-[#666666] hover:text-destructive" onClick={() => setPendingDelete(address)} aria-label="Delete address" data-testid={`button-delete-company-address-${address.id}`}><Trash2 size={14} /></Button>
                     </div>
                   </div>
                 )}

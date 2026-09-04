@@ -195,24 +195,24 @@ export function CompanyContacts({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+      className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
       data-testid="card-company-contacts"
     >
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Company representatives
         </p>
-        <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">
+        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Contacts
         </h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-muted-foreground">
+        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
           Keep each representative and their Phone and Email values together in
           one Contact Record.
         </p>
       </div>
       <form
         onSubmit={handleCreate}
-        className="mt-6 grid gap-3 rounded-md border border-border bg-muted/15 p-4 md:grid-cols-2"
+        className="mt-6 grid gap-3 rounded-md border border-[#DDDDDD] bg-muted/15 p-4 md:grid-cols-2"
         data-testid="form-add-company-contact"
       >
         <div>
@@ -329,15 +329,15 @@ export function CompanyContacts({
           Record must keep at least one value.
         </div>
       )}
-      <div className="mt-6 border-t border-border/75 pt-5">
+      <div className="mt-6 border-t border-[#DDDDDD] pt-5">
         {company.contacts.length === 0 ? (
           <div
-            className="rounded-md border border-dashed border-border bg-muted/15 px-5 py-9 text-center"
+            className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-5 py-9 text-center"
             data-testid="empty-company-contacts"
           >
-            <UserRound size={20} className="mx-auto text-muted-foreground" />
+            <UserRound size={20} className="mx-auto text-[#666666]" />
             <p className="mt-3 text-sm font-semibold">No contacts recorded</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-[#666666]">
               Add the first Company Contact Record above.
             </p>
           </div>
@@ -346,7 +346,7 @@ export function CompanyContacts({
             {company.contacts.map((contact) => (
               <article
                 key={contact.id}
-                className="rounded-md border border-border bg-background/45 p-4"
+                className="rounded-md border border-[#DDDDDD] bg-background/45 p-4"
                 data-testid={`company-contact-${contact.id}`}
               >
                 {editingId === contact.id ? (
@@ -402,7 +402,7 @@ export function CompanyContacts({
                     <div className="flex min-w-0 gap-3">
                       <UserRound
                         size={17}
-                        className="mt-0.5 shrink-0 text-primary/70"
+                        className="mt-0.5 shrink-0 text-[#666666]"
                       />
                       <div>
                         <p
@@ -413,7 +413,7 @@ export function CompanyContacts({
                         </p>
                         {contact.representativeTitle && (
                           <p
-                            className="mt-1 text-xs text-muted-foreground"
+                            className="mt-1 text-xs text-[#666666]"
                             data-testid={`text-company-contact-title-${contact.id}`}
                           >
                             {contact.representativeTitle}
@@ -426,7 +426,7 @@ export function CompanyContacts({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="gap-2 text-muted-foreground"
+                        className="gap-2 text-[#666666]"
                         onClick={() => startEditing(contact)}
                         data-testid={`button-edit-company-contact-${contact.id}`}
                       >
@@ -436,7 +436,7 @@ export function CompanyContacts({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        className="text-muted-foreground hover:text-destructive"
+                        className="text-[#666666] hover:text-destructive"
                         onClick={() => setPendingDelete(contact)}
                         aria-label="Delete contact"
                         data-testid={`button-delete-company-contact-${contact.id}`}
@@ -446,9 +446,9 @@ export function CompanyContacts({
                     </div>
                   </div>
                 )}
-                <div className="mt-4 grid gap-4 border-t border-border/75 pt-4 md:grid-cols-2">
+                <div className="mt-4 grid gap-4 border-t border-[#DDDDDD] pt-4 md:grid-cols-2">
                   <div>
-                    <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                    <p className="flex items-center gap-2 font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                       <Phone size={12} /> Phone values
                     </p>
                     <div className="mt-2 space-y-2">
@@ -459,7 +459,7 @@ export function CompanyContacts({
                         >
                           <a
                             href={`tel:${phone.value}`}
-                            className="break-all text-sm text-primary hover:underline"
+                            className="break-all text-sm text-[#111111] hover:underline"
                             data-testid={`link-company-contact-phone-${phone.id}`}
                           >
                             {phone.value}
@@ -468,7 +468,7 @@ export function CompanyContacts({
                             type="button"
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            className="h-7 w-7 text-[#666666] hover:text-destructive"
                             disabled={
                               deletePhone.isPending || deleteEmail.isPending
                             }
@@ -490,7 +490,7 @@ export function CompanyContacts({
                         </div>
                       ))}
                       {contact.phones.length === 0 && (
-                        <p className="text-xs italic text-muted-foreground">
+                        <p className="text-xs italic text-[#666666]">
                           No Phone values
                         </p>
                       )}
@@ -526,7 +526,7 @@ export function CompanyContacts({
                     </form>
                   </div>
                   <div>
-                    <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                    <p className="flex items-center gap-2 font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                       <Mail size={12} /> Email values
                     </p>
                     <div className="mt-2 space-y-2">
@@ -537,7 +537,7 @@ export function CompanyContacts({
                         >
                           <a
                             href={`mailto:${email.value}`}
-                            className="break-all text-sm text-primary hover:underline"
+                            className="break-all text-sm text-[#111111] hover:underline"
                             data-testid={`link-company-contact-email-${email.id}`}
                           >
                             {email.value}
@@ -546,7 +546,7 @@ export function CompanyContacts({
                             type="button"
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            className="h-7 w-7 text-[#666666] hover:text-destructive"
                             disabled={
                               deletePhone.isPending || deleteEmail.isPending
                             }
@@ -568,7 +568,7 @@ export function CompanyContacts({
                         </div>
                       ))}
                       {contact.emails.length === 0 && (
-                        <p className="text-xs italic text-muted-foreground">
+                        <p className="text-xs italic text-[#666666]">
                           No Email values
                         </p>
                       )}

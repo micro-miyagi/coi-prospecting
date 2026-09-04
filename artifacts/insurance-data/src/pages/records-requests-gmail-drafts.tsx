@@ -226,14 +226,14 @@ export default function RecordsRequestsGmailDrafts() {
   };
 
   return (
-    <div className="app-grid min-h-[100dvh]">
-      <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-8 lg:px-12 lg:py-11">
-        <Link href="/records-requests" className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground" data-testid="link-back-gmail-drafts"><ArrowLeft size={14} /> Back to requests</Link>
+    <div >
+      <div >
+        <Link href="/records-requests" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-gmail-drafts"><ArrowLeft size={14} /> Back to requests</Link>
         <div className="mt-8">
-          <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/55 bg-accent/20 text-primary"><MailPlus size={18} /></span><p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">Outgoing email</p></div>
-          <h1 className="mt-3 font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-none tracking-[-0.05em]" data-testid="heading-gmail-drafts">Stage 1 Gmail drafts</h1>
-          <p className="mt-3 max-w-[680px] text-sm leading-6 text-muted-foreground">Create unsent drafts or review and approve existing drafts together. Neither workflow sends email.</p>
-          <div className="mt-6 inline-flex rounded-md border border-border bg-muted/25 p-1" aria-label="Gmail draft workflow">
+          <div className="flex items-center gap-3"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Outgoing email</p></div>
+          <h1 className="mt-3 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-gmail-drafts">Stage 1 Gmail drafts</h1>
+          <p className="mt-3 max-w-[680px] text-[14px] text-[#666666]">Create unsent drafts or review and approve existing drafts together. Neither workflow sends email.</p>
+          <div className="mt-6 inline-flex rounded-md border border-[#DDDDDD] bg-muted/25 p-1" aria-label="Gmail draft workflow">
             <Button
               type="button"
               size="sm"
@@ -258,17 +258,17 @@ export default function RecordsRequestsGmailDrafts() {
         </div>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_420px]">
-          <section className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
+          <section className="flex flex-col gap-5 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div className="relative w-full sm:max-w-[320px]"><Search size={16} className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search requests" className="h-10 pl-10" data-testid="input-search-draft-requests" disabled={isProcessing} /></div>
+              <div className="relative w-full sm:max-w-[320px]"><Search size={16} className="pointer-events-none absolute left-3.5 top-3 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search requests" className="h-10 pl-10" data-testid="input-search-draft-requests" disabled={isProcessing} /></div>
               <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={selectAll} disabled={filteredRequests.length === 0 || isProcessing} data-testid="button-select-all-drafts">Select all shown</Button><Button type="button" variant="ghost" onClick={clearSelection} disabled={selectedCount === 0 || isProcessing} data-testid="button-clear-drafts">Clear selection</Button></div>
             </div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"><span data-testid="text-drafts-selection-count">{selectedCount}</span> selected</p>
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"><span data-testid="text-drafts-selection-count">{selectedCount}</span> selected</p>
 
-            <div className="overflow-hidden rounded-md border border-border">
-              {isLoading ? <p className="p-6 text-sm text-muted-foreground">Loading eligible requests…</p> : isError ? (
+            <div className="overflow-hidden rounded-md border border-[#DDDDDD]">
+              {isLoading ? <p className="p-6 text-sm text-[#666666]">Loading eligible requests…</p> : isError ? (
                 <div className="p-6"><p className="text-sm text-destructive">Could not load requests.</p><Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Try again</Button></div>
-               ) : filteredRequests.length === 0 ? <p className="p-6 text-sm text-muted-foreground">No requests match this search.</p> : (
+               ) : filteredRequests.length === 0 ? <p className="p-6 text-sm text-[#666666]">No requests match this search.</p> : (
                 <div className="max-h-[500px] overflow-y-auto divide-y divide-border quiet-scrollbar">
                   {filteredRequests.map((request) => {
                     const approvalReason = workflowMode === 'approve'
@@ -276,15 +276,15 @@ export default function RecordsRequestsGmailDrafts() {
                       : null;
                     const disabled = isProcessing || approvalReason !== null;
                     return (
-                    <label key={request.id} className={`group grid gap-2 px-4 py-4 sm:grid-cols-[24px_1fr_1fr] sm:items-center ${disabled ? 'cursor-not-allowed bg-muted/20 opacity-65' : 'cursor-pointer hover:bg-accent/8'}`} data-testid={`row-draft-request-${request.id}`}>
+                    <label key={request.id} className={`group grid gap-2 px-4 py-4 sm:grid-cols-[24px_1fr_1fr] sm:items-center ${disabled ? 'cursor-not-allowed bg-muted/20 opacity-65' : 'cursor-pointer hover:bg-[#F5F5F5]'}`} data-testid={`row-draft-request-${request.id}`}>
                       <input type="checkbox" checked={selectedIds.has(request.id)} onChange={() => toggleSelection(request.id)} disabled={disabled} className="h-4 w-4 accent-primary" aria-label={`Select ${request.shortTitle}`} data-testid={`checkbox-draft-request-${request.id}`} />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">Subject: {request.id} — {request.shortTitle}</p>
-                        <p className="mt-1 truncate text-xs text-muted-foreground">{request.publicEntity.officialName}</p>
+                        <p className="mt-1 truncate text-xs text-[#666666]">{request.publicEntity.officialName}</p>
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-xs text-foreground/80">To: {request.recipientEmail}</p>
-                        <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground" data-testid={`status-draft-request-${request.id}`}>{approvalReason ?? request.status}</p>
+                        <p className="truncate text-xs text-[#111111]/80">To: {request.recipientEmail}</p>
+                        <p className="mt-1 truncate font-sans text-[10px] text-[#666666]" data-testid={`status-draft-request-${request.id}`}>{approvalReason ?? request.status}</p>
                       </div>
                     </label>
                     );
@@ -295,35 +295,35 @@ export default function RecordsRequestsGmailDrafts() {
           </section>
 
           <div className="flex flex-col gap-6">
-            <section className="rounded-lg border border-primary/20 bg-card p-5 shadow-xs sm:p-7">
-              <div className="rounded-md border border-chart-2/40 bg-chart-2/10 px-4 py-3 text-sm text-foreground">
+            <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
+              <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 text-sm text-[#111111]">
                 <span className="font-semibold text-chart-2">Important:</span> {workflowMode === 'create' ? 'Drafts will be saved in your Gmail account.' : 'Saved Gmail drafts will be updated and marked Ready to send.'} <span className="font-semibold underline underline-offset-2">Nothing will be sent.</span>
               </div>
 
               <div className="mt-6">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Email Preview</p>
+                <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Email Preview</p>
                 {exampleRequest ? (
-                  <div className="mt-3 space-y-4 rounded-md border border-border bg-muted/25 p-4 text-sm">
+                  <div className="mt-3 space-y-4 rounded-md border border-[#DDDDDD] bg-muted/25 p-4 text-sm">
                     <div>
-                      <span className="font-mono text-[10px] uppercase text-muted-foreground">To: </span>
-                      <span className="text-foreground">{exampleRequest.recipientEmail}</span>
+                      <span className="font-sans text-[10px] uppercase text-[#666666]">To: </span>
+                      <span className="text-[#111111]">{exampleRequest.recipientEmail}</span>
                     </div>
                     <div>
-                      <span className="font-mono text-[10px] uppercase text-muted-foreground">Subject: </span>
-                      <span className="text-foreground">{exampleRequest.id} — {exampleRequest.shortTitle}</span>
+                      <span className="font-sans text-[10px] uppercase text-[#666666]">Subject: </span>
+                      <span className="text-[#111111]">{exampleRequest.id} — {exampleRequest.shortTitle}</span>
                     </div>
-                    <div className="border-t border-border/50 pt-3">
-                      <pre className="whitespace-pre-wrap font-sans text-xs leading-5 text-foreground/80" data-testid="text-drafts-request-example">{exampleRequest.requestText}</pre>
+                    <div className="border-t border-[#DDDDDD]/50 pt-3">
+                      <pre className="whitespace-pre-wrap font-sans text-xs leading-5 text-[#111111]/80" data-testid="text-drafts-request-example">{exampleRequest.requestText}</pre>
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-3 rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+                  <div className="mt-3 rounded-md border border-dashed border-[#DDDDDD] p-4 text-center text-sm text-[#666666]">
                     Select a request to preview the complete email.
                   </div>
                 )}
               </div>
 
-              <div className="mt-6 border-t border-border pt-5">
+              <div className="mt-6 border-t border-[#DDDDDD] pt-5">
                 {!progress ? (
                     <Button
                     className="w-full gap-2"
@@ -340,7 +340,7 @@ export default function RecordsRequestsGmailDrafts() {
                       <span className="font-semibold">
                         {progress.isComplete ? 'Processing complete' : progress.mode === 'create' ? 'Creating drafts…' : 'Approving drafts…'}
                       </span>
-                      <span className="font-mono text-xs text-muted-foreground">
+                      <span className="font-sans text-xs text-[#666666]">
                         {progress.current} / {progress.total}
                       </span>
                     </div>
@@ -361,7 +361,7 @@ export default function RecordsRequestsGmailDrafts() {
                             <div className="max-h-32 overflow-y-auto text-xs text-destructive quiet-scrollbar">
                               {progress.failures.map((f, i) => (
                                 <div key={i} className="mt-1">
-                                  <span className="font-mono">{f.request.id}:</span> {f.error}
+                                  <span className="font-sans">{f.request.id}:</span> {f.error}
                                 </div>
                               ))}
                             </div>
@@ -411,16 +411,16 @@ export default function RecordsRequestsGmailDrafts() {
                 : 'This will update the saved Gmail drafts and mark the requests Ready to send. No emails will be sent.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="max-h-48 overflow-y-auto rounded-md border border-border bg-muted/25 p-3" data-testid="list-confirm-gmail-drafts">
-            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground" data-testid="text-confirm-selection-count">{selectedCount} selected</p>
+          <div className="max-h-48 overflow-y-auto rounded-md border border-[#DDDDDD] bg-muted/25 p-3" data-testid="list-confirm-gmail-drafts">
+            <p className="mb-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]" data-testid="text-confirm-selection-count">{selectedCount} selected</p>
             <div className="space-y-2">
               {selectedRequests.map((request) => (
-                <div key={request.id} className="rounded border border-border/70 bg-background/60 p-3 text-xs leading-5" data-testid={`item-confirm-gmail-draft-${request.id}`}>
+                <div key={request.id} className="rounded border border-[#DDDDDD] bg-background/60 p-3 text-xs leading-5" data-testid={`item-confirm-gmail-draft-${request.id}`}>
                   <p className="font-semibold">{request.publicEntity.officialName}</p>
-                  <p className="font-mono text-[10px] text-muted-foreground">Request ID: {request.id}</p>
+                  <p className="font-sans text-[10px] text-[#666666]">Request ID: {request.id}</p>
                   <p className="mt-2 font-medium">To: {request.recipientEmail}</p>
-                  <p className="break-words text-muted-foreground">Subject: {request.id} — {request.shortTitle}</p>
-                  <pre className="mt-2 whitespace-pre-wrap border-t border-border/60 pt-2 font-sans text-xs text-foreground/80">{request.requestText}</pre>
+                  <p className="break-words text-[#666666]">Subject: {request.id} — {request.shortTitle}</p>
+                  <pre className="mt-2 whitespace-pre-wrap border-t border-[#DDDDDD]/60 pt-2 font-sans text-xs text-[#111111]/80">{request.requestText}</pre>
                 </div>
               ))}
             </div>

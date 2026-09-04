@@ -30,12 +30,12 @@ function ItemSeparator({
 }
 
 const itemVariants = cva(
-  'group/item [a]:hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-ring/50 [a]:transition-colors flex flex-wrap items-center rounded-md border border-transparent text-sm outline-none transition-colors duration-100 focus-visible:ring-[3px]',
+  'group/item [a]:hover:bg-[#FFFFFF] focus-visible:border-ring focus-visible:ring-transparent/50 [a]:transition-colors flex flex-wrap items-center rounded-md border border-transparent text-sm outline-none transition-colors duration-100 focus-visible:ring-[3px]',
   {
     variants: {
       variant: {
         default: 'bg-transparent',
-        outline: 'border-border',
+        outline: 'border-[#DDDDDD]',
         muted: 'bg-muted/50',
       },
       size: {
@@ -133,8 +133,8 @@ function ItemDescription({ className, ...props }: React.ComponentProps<'p'>) {
     <p
       data-slot="item-description"
       className={cn(
-        'text-muted-foreground line-clamp-2 text-balance text-sm font-normal leading-normal',
-        '[&>a:hover]:text-primary [&>a]:underline [&>a]:underline-offset-4',
+        'text-[#666666] line-clamp-2 text-balance text-sm font-normal leading-normal',
+        '[&>a:hover]:text-[#111111] [&>a]:underline [&>a]:underline-offset-4',
         className,
       )}
       {...props}

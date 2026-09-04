@@ -77,8 +77,8 @@ function DetailSkeleton() {
       <div className="h-12 w-3/5 rounded bg-muted" />
       <div className="h-4 w-2/5 rounded bg-muted" />
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="h-52 rounded-lg bg-muted" />
-        <div className="h-52 rounded-lg bg-muted" />
+        <div className="h-52 rounded-[6px] bg-muted" />
+        <div className="h-52 rounded-[6px] bg-muted" />
       </div>
     </div>
   );
@@ -95,58 +95,58 @@ function CompanyOverview({
     <div className="space-y-5 animate-rise-in">
       <div className="grid gap-5 md:grid-cols-[1.05fr_0.95fr]">
         <section
-          className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+          className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
           data-testid="card-company-overview"
         >
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Normalized identity
               </p>
               <h2
-                className="mt-2 font-serif text-[29px] leading-tight tracking-[-0.035em]"
+                className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"
                 data-testid="text-company-name"
               >
                 {company.legalName}
               </h2>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-chart-3/25 bg-chart-3/10 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-chart-3">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.1em] text-chart-3">
               <CheckCircle2 size={12} /> Active
             </span>
           </div>
-          <p className="mt-8 border-t border-border/75 pt-5 text-sm text-muted-foreground">
+          <p className="mt-8 border-t border-[#DDDDDD] pt-5 text-sm text-[#666666]">
             Representative contact details are managed in Contact Records below.
           </p>
         </section>
         <section
-          className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+          className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
           data-testid="card-company-evidence-summary"
         >
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Source evidence
               </p>
-              <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">
+              <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Connected records
               </h2>
             </div>
-            <Link2 size={18} className="text-muted-foreground" />
+            <Link2 size={18} className="text-[#666666]" />
           </div>
-          <div className="mt-7 border-t border-border/75 pt-5">
+          <div className="mt-7 border-t border-[#DDDDDD] pt-5">
             <p
-              className="font-serif text-4xl tracking-[-0.04em]"
+              className="font-sans text-4xl tracking-[-0.04em]"
               data-testid="text-company-connected-count"
             >
               {company.returnedBusinessRecordCount}
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-[#666666]">
               {company.returnedBusinessRecordCount === 1
                 ? "Returned Business Record"
                 : "Returned Business Records"}{" "}
               manually connected to this identity.
             </p>
-            <p className="mt-5 text-xs leading-5 text-muted-foreground">
+            <p className="mt-5 text-xs leading-5 text-[#666666]">
               Connections are operator decisions. The original returned records,
               requests, entities, files, and COI evidence remain separate
               records.
@@ -155,15 +155,15 @@ function CompanyOverview({
         </section>
       </div>
       <section
-        className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+        className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
         data-testid="card-company-reference"
       >
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Reference
             </p>
-            <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">
+            <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Company details
             </h2>
           </div>
@@ -176,37 +176,37 @@ function CompanyOverview({
             <PencilLine size={15} /> Edit details
           </Button>
         </div>
-        <div className="mt-6 grid gap-5 border-t border-border/75 pt-5 sm:grid-cols-2">
+        <div className="mt-6 grid gap-5 border-t border-[#DDDDDD] pt-5 sm:grid-cols-2">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Permanent ID
             </p>
             <p
-              className="mt-2 break-all font-mono text-xs text-foreground"
+              className="mt-2 break-all font-sans text-xs text-[#111111]"
               data-testid="text-company-permanent-id"
             >
               {company.id}
             </p>
           </div>
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
               Added
             </p>
             <p
               className="mt-2 flex items-center gap-2 text-sm"
               data-testid="text-company-created-at"
             >
-              <CalendarDays size={14} className="text-primary/70" />
+              <CalendarDays size={14} className="text-[#666666]" />
               {dateLabel(company.createdAt)}
             </p>
           </div>
           {company.notes && (
             <div className="sm:col-span-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Internal notes
               </p>
               <p
-                className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground/80"
+                className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#111111]/80"
                 data-testid="text-company-notes"
               >
                 {company.notes}
@@ -285,18 +285,18 @@ function AlternateNames({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+      className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
       data-testid="card-company-alternate-names"
     >
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
             Known identities
           </p>
-          <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">
+          <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
             DBA / Alternate Names
           </h2>
-          <p className="mt-1 max-w-[640px] text-xs leading-5 text-muted-foreground">
+          <p className="mt-1 max-w-[640px] text-xs leading-5 text-[#666666]">
             Record each name exactly as used, including its spelling,
             capitalization, and punctuation.
           </p>
@@ -330,17 +330,17 @@ function AlternateNames({
           Please try again.
         </div>
       )}
-      <div className="mt-6 border-t border-border/75 pt-5">
+      <div className="mt-6 border-t border-[#DDDDDD] pt-5">
         {company.alternateNames.length === 0 ? (
           <div
-            className="rounded-md border border-dashed border-border bg-muted/15 px-5 py-9 text-center"
+            className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-5 py-9 text-center"
             data-testid="empty-company-alternate-names"
           >
-            <Building2 size={20} className="mx-auto text-muted-foreground" />
+            <Building2 size={20} className="mx-auto text-[#666666]" />
             <p className="mt-3 text-sm font-semibold">
               No alternate names recorded
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-[#666666]">
               This Company currently has only its Company Name.
             </p>
           </div>
@@ -401,7 +401,7 @@ function AlternateNames({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="gap-2 text-muted-foreground"
+                        className="gap-2 text-[#666666]"
                         onClick={() => startEditing(alternateName)}
                         data-testid={`button-edit-company-alternate-name-${alternateName.id}`}
                       >
@@ -411,7 +411,7 @@ function AlternateNames({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        className="text-muted-foreground hover:text-destructive"
+                        className="text-[#666666] hover:text-destructive"
                         onClick={() => handleDelete(alternateName)}
                         disabled={deleteAlternateName.isPending}
                         aria-label={`Delete ${alternateName.name}`}
@@ -498,18 +498,18 @@ function ConnectedRecords({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-6 shadow-xs sm:p-7"
+      className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7"
       data-testid="card-company-connected-records"
     >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
             Manual connections
           </p>
-          <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">
+          <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
             Returned Business Records
           </h2>
-          <p className="mt-1 max-w-[680px] text-xs leading-5 text-muted-foreground">
+          <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
             Choose source records one at a time. A returned record can belong to
             no more than one Company.
           </p>
@@ -579,17 +579,17 @@ function ConnectedRecords({
           </Button>
         </div>
       )}
-      <div className="mt-6 border-t border-border/75 pt-5">
+      <div className="mt-6 border-t border-[#DDDDDD] pt-5">
         {company.returnedBusinessRecords.length === 0 ? (
           <div
-            className="rounded-md border border-dashed border-border bg-muted/15 px-5 py-10 text-center"
+            className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-5 py-10 text-center"
             data-testid="empty-company-connected-records"
           >
-            <Link2 size={20} className="mx-auto text-muted-foreground" />
+            <Link2 size={20} className="mx-auto text-[#666666]" />
             <p className="mt-3 text-sm font-semibold">
               No returned records connected
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-[#666666]">
               Use the selector above when an operator has confirmed a company
               identity.
             </p>
@@ -606,23 +606,23 @@ function ConnectedRecords({
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/returned-business-records/${record.id}`}
-                        className="group inline-flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary"
+                        className="group inline-flex items-center gap-2 text-sm font-semibold text-[#111111] hover:text-[#111111]"
                         data-testid={`link-company-returned-record-${record.id}`}
                       >
                         {record.businessName}
                         <ArrowUpRight
                           size={13}
-                          className="text-muted-foreground group-hover:text-primary"
+                          className="text-[#666666] group-hover:text-[#111111]"
                         />
                       </Link>
-                      <span className="font-mono text-[10px] text-muted-foreground">
+                      <span className="font-sans text-[10px] text-[#666666]">
                         {record.id}
                       </span>
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#666666]">
                       <Link
                         href={`/public-entities/${record.publicEntity.id}`}
-                        className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                        className="inline-flex items-center gap-1.5 text-[#111111] underline-offset-4 hover:underline"
                         data-testid={`link-company-public-entity-${record.id}`}
                       >
                         <Building2 size={13} />{" "}
@@ -630,7 +630,7 @@ function ConnectedRecords({
                       </Link>
                       <Link
                         href={`/records-requests/${record.recordsRequest.id}`}
-                        className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                        className="inline-flex items-center gap-1.5 text-[#111111] underline-offset-4 hover:underline"
                         data-testid={`link-company-records-request-${record.id}`}
                       >
                         <ArrowUpRight size={13} />{" "}
@@ -639,7 +639,7 @@ function ConnectedRecords({
                       {record.delivery && (
                         <Link
                           href={`/deliveries/${record.delivery.id}`}
-                          className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                          className="inline-flex items-center gap-1.5 text-[#111111] underline-offset-4 hover:underline"
                           data-testid={`link-company-delivery-${record.id}`}
                         >
                           <CalendarDays size={13} /> Delivery{" "}
@@ -651,7 +651,7 @@ function ConnectedRecords({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="shrink-0 gap-2 self-start text-muted-foreground hover:text-destructive"
+                    className="shrink-0 gap-2 self-start text-[#666666] hover:text-destructive"
                     disabled={disconnect.isPending}
                     onClick={() =>
                       handleDisconnect(record.id, record.businessName)
@@ -662,9 +662,9 @@ function ConnectedRecords({
                     {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
                   </Button>
                 </div>
-                <div className="mt-4 flex flex-col gap-3 border-l-2 border-border pl-4 text-xs lg:ml-1">
+                <div className="mt-4 flex flex-col gap-3 border-l-2 border-[#DDDDDD] pl-4 text-xs lg:ml-1">
                   <div>
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                    <p className="font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                       Source file
                     </p>
                     {record.sourceFile && record.delivery ? (
@@ -674,20 +674,20 @@ function ConnectedRecords({
                           record.sourceFile.id,
                         )}
                         download={record.sourceFile.originalFilename}
-                        className="mt-1 inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                        className="mt-1 inline-flex items-center gap-1.5 text-[#111111] underline-offset-4 hover:underline"
                         data-testid={`download-company-source-file-${record.id}`}
                       >
                         <Download size={13} />{" "}
                         {record.sourceFile.originalFilename}
                       </a>
                     ) : (
-                      <p className="mt-1 italic text-muted-foreground">
+                      <p className="mt-1 italic text-[#666666]">
                         No source file linked
                       </p>
                     )}
                   </div>
                   <div>
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+                    <p className="font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                       COI records
                     </p>
                     {record.coiRecords.length > 0 ? (
@@ -696,7 +696,7 @@ function ConnectedRecords({
                           <Link
                             key={coi.id}
                             href={`/coi-records/${coi.id}`}
-                            className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                            className="inline-flex items-center gap-1.5 text-[#111111] underline-offset-4 hover:underline"
                             data-testid={`link-company-coi-record-${coi.id}`}
                           >
                             {coi.insuredName}
@@ -705,7 +705,7 @@ function ConnectedRecords({
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-1 italic text-muted-foreground">
+                      <p className="mt-1 italic text-[#666666]">
                         No COI records linked
                       </p>
                     )}
@@ -751,12 +751,12 @@ export default function CompanyDetail() {
   };
 
   return (
-    <div className="app-grid min-h-[100dvh]">
-      <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-8 lg:px-12 lg:py-11">
+    <div >
+      <div >
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/companies"
-            className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+            className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]"
             data-testid="link-back-companies-detail"
           >
             <ArrowLeft size={14} /> Back to companies
@@ -779,11 +779,11 @@ export default function CompanyDetail() {
           </div>
         ) : isError || !company ? (
           <div
-            className="mt-12 rounded-lg border border-destructive/25 bg-card px-6 py-14 text-center"
+            className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center"
             data-testid="error-company-detail"
           >
-            <h1 className="font-serif text-2xl">Company unavailable</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className="font-sans text-[24px] font-semibold text-[#111111]">Company unavailable</h1>
+            <p className="mt-2 text-sm text-[#666666]">
               This company could not be found or loaded.
             </p>
             <Button
@@ -798,16 +798,16 @@ export default function CompanyDetail() {
         ) : (
           <>
             <div className="mt-8 animate-rise-in">
-              <p className="font-mono text-[10px] uppercase tracking-[0.17em] text-primary/70">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
                 Company record
               </p>
               <h1
-                className="mt-2 font-serif text-[clamp(2.2rem,5vw,3.5rem)] leading-none tracking-[-0.045em]"
+                className="mt-2 font-sans text-[24px] font-semibold text-[#111111]"
                 data-testid="heading-company-detail"
               >
                 {editing ? "Edit company" : company.legalName}
               </h1>
-              <p className="mt-3 max-w-[720px] text-sm leading-6 text-muted-foreground">
+              <p className="mt-3 max-w-[720px] text-[14px] text-[#666666]">
                 {editing
                   ? "Update the normalized identity details. Existing source evidence connections are preserved."
                   : `Permanent record · ${company.id}`}
