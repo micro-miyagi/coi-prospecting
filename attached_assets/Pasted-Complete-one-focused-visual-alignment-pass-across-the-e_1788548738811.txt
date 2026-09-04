@@ -1,0 +1,173 @@
+Complete one focused visual-alignment pass across the existing app.
+
+Use the attached Lovable screenshot and `insurance-data-standard-record-code-handoff.md` as the visual source of truth.
+
+Keep all current data, pages, routes, controls, forms, actions, validation, and business logic exactly as they are. Do not add new features or fake data.
+
+## Header
+
+* Keep the timeframe filter in the upper-right corner.
+* Remove the MC account control.
+* Default the timeframe to Today.
+* Keep Today, This Week, This Month, and This Quarter.
+* Do not add a nonfunctional search box.
+* Use a 60px white header with a 1px `#DDDDDD` bottom border.
+
+## App shell
+
+Match these measurements:
+
+* Left rail: 240px wide
+* Rail padding: 20px
+* Main content: maximum width 1520px
+* Main content padding: 32px
+* Card and column gap: 16px
+* Corner radius: 6px
+* White background throughout
+* No gradients
+* No decorative shadows
+* No accent colors
+
+Use only these colors:
+
+* Primary text: `#111111`
+* Secondary text: `#333333`
+* Tertiary text: `#444444`
+* Muted text: `#666666`
+* Faint text: `#999999`
+* Main borders: `#DDDDDD`
+* Row borders: `#EEEEEE`
+* Nested navigation rule: `#E5E5E5`
+* Active background: `#F0F0F0`
+* Hover background: `#F5F5F5`
+
+## Fonts
+
+Use only Play and Inter.
+
+Use Play for:
+
+* Insurance Data wordmark
+* Top-level navigation labels
+* Dashboard KPI labels
+* Dashboard KPI numbers
+
+Use Inter for everything else.
+
+The current wordmark has too much letter spacing. Match the Lovable version:
+
+* 24px
+* Bold
+* Letter spacing around `0.025em`
+* Color `#111111`
+
+## Left rail behavior
+
+Make the rail look and behave like Lovable.
+
+* HOME is one full-width clickable row.
+* ACCOUNTS and RECORDS are expandable full-width rows.
+* REVIEW QUEUE and RISK PROFILES are full-width rows.
+* Top-level labels use Play, 12px, bold, uppercase, and `0.14em` letter spacing.
+* Each top-level row has 8px vertical and 12px horizontal padding.
+* Use 20px of vertical space between top-level groups.
+* Hovering anywhere on a top-level row changes its background to `#F5F5F5`.
+* The active top-level row uses `#F0F0F0`.
+* Active rows must not use a black background.
+* The active state must follow the current route.
+* When a Custodian or Vendor page is active, ACCOUNTS is highlighted and expanded.
+* When a Request, Vendor List, or COI page is active, RECORDS is highlighted and expanded.
+* Nested items use Inter, 14px, and `#444444`.
+* Nested items can use `#F5F5F5` on hover but must not use the active background.
+* Put nested items beside a 1px `#E5E5E5` vertical rule.
+* Carets are 14px, gray, and rotate smoothly over 200ms.
+* Collapsed carets point right. Expanded carets point down.
+* Preserve the existing mobile navigation behavior.
+
+## Home dashboard
+
+Match the Lovable proportions and hierarchy.
+
+* Keep the order: Custodians, Vendor Lists, Vendors, COIs.
+* Center the label and number in each KPI card.
+* KPI labels use Play, 14px, bold, uppercase, `0.12em` letter spacing, and `#111111`.
+* KPI numbers use Play, 28px, bold, and `#111111`.
+* Cards use a white background, 1px `#DDDDDD` border, 6px corners, and 16px padding.
+* Do not add descriptions below KPI numbers.
+
+Keep the lower columns in this order:
+
+1. Activity
+2. Requests
+3. Review Queue
+
+Style them like Lovable:
+
+* White panel
+* 1px `#DDDDDD` border
+* 6px corners
+* 16px padding
+* No separate full-width divider below the panel heading
+* Heading uses Inter, 12px, semibold, uppercase, `0.12em` letter spacing, and `#666666`
+* Each populated row has a 1px `#EEEEEE` border, 6px corners, and 12px padding
+* Row title uses Inter, 14px, medium, and `#111111`
+* Supporting text uses Inter, 12px, and `#666666`
+* Time text uses Inter, 12px, and `#999999`
+
+Keep the existing View all links and empty-state messages. Restyle them to fit this design. Do not copy the mock records or counts from Lovable.
+
+## Interior pages
+
+Apply the same minimal design to every existing list, detail, create, edit, import, batch, and review page.
+
+Do not change what appears on these pages. Only restyle the existing elements.
+
+Use these rules:
+
+* Page titles: Inter, 24px, semibold, `#111111`
+* Supporting text: Inter, 14px, `#666666`
+* Section titles: Inter, 12px, semibold, uppercase, `0.12em` letter spacing, `#666666`
+* Panels: white, 1px `#DDDDDD` border, 6px corners, no shadow
+* Tables: white, 1px `#DDDDDD` outer border, 6px corners
+* Table headings: 12px, semibold, uppercase, and `#666666`
+* Table rows: simple `#EEEEEE` separators and `#F5F5F5` hover
+* Forms: compact labels, 6px input corners, `#DDDDDD` borders, and no colored focus glow
+* Primary buttons: black background with white text
+* Secondary buttons: white background with `#DDDDDD` border
+* All buttons: 6px corners, no gradient, and no shadow
+* Status labels and badges: monochrome only
+* Empty states: plain text without decorative illustrations
+* Remove oversized headings, excessive spacing, large rounded cards, colored badges, tinted panels, and decorative icons
+
+Use shared existing styles and components where possible so every page stays consistent. Do not install another UI library and do not rewrite the application.
+
+## Do not change
+
+Do not change:
+
+* Backend code
+* Database schema
+* API contracts
+* Data fetching
+* Routes
+* Form fields
+* Validation
+* Gmail behavior
+* Request workflows
+* Dashboard calculations
+* Review Queue behavior
+* Existing test IDs
+* Existing accessibility behavior
+
+## Verification
+
+Before marking the task complete:
+
+1. Compare the Home page directly with the Lovable screenshot.
+2. Check the rail hover, expansion, caret, and active-route behavior.
+3. Check at least one list page, detail page, form page, import page, and Review Queue page.
+4. Confirm the timeframe defaults to Today and remains in the upper-right header.
+5. Confirm no functionality or existing controls were removed.
+6. Confirm there is no fake data.
+7. Run the existing tests, typecheck, and production build.
+8. Report exactly which pages were visually updated and whether all checks passed.
