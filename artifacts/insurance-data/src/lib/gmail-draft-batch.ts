@@ -1,5 +1,34 @@
 import { serverErrorMessage } from './server-error-message';
 
+export function isValidRecipientEmail(value: string | null): value is string {
+  return Boolean(
+    value &&
+      value.length <= 320 &&
+      !/[\r\n]/.test(value) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+  );
+}
+
+export function retainEligibleSelection(
+  selectedIds: ReadonlySet<string>,
+  eligibleIds: ReadonlySet<string>,
+): Set<string> {
+  return new Set([...selectedIds].filter((id) => eligibleIds.has(id)));
+}
+
+export function getEligibleSelectedRequests<T extends { id: string }>(
+  eligibleRequests: T[],
+  selectedIds: ReadonlySet<string>,
+): T[] {
+  return eligibleRequests.filter((request) => selectedIds.has(request.id));
+}
+
+export function hasGmailDraftBatchItems<T>(
+  requests: T[],
+): boolean {
+  return requests.length > 0;
+}
+
 export type GmailDraftBatchFailure<T> = {
   request: T;
   error: string;

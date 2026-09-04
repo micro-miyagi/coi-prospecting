@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle, MailPlus, RefreshCw, Search } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,16 +21,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { runGmailDraftBatch } from '@/lib/gmail-draft-batch';
-
-function validEmail(value: string | null): value is string {
-  return Boolean(value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
-}
+import {
+  getEligibleSelectedRequests,
+  hasGmailDraftBatchItems,
+  isValidRecipientEmail,
+  retainEligibleSelection,
+  runGmailDraftBatch,
+} from '@/lib/gmail-draft-batch';
 
 function isEligibleForBatchDraft(request: RecordsRequest) {
   if (request.stage !== 'Stage 1') return false;
   if (request.status !== 'Draft' && request.status !== 'Ready to send') return false;
-  if (!validEmail(request.recipientEmail)) return false;
+  if (!isValidRecipientEmail(request.recipientEmail)) return false;
   if (request.dateSent) return false;
   if (request.gmailDraftId) return false;
   return true;
@@ -57,6 +59,14 @@ export default function RecordsRequestsGmailDrafts() {
   const eligibleRequests = useMemo(() => {
     return (requests ?? []).filter(isEligibleForBatchDraft);
   }, [requests]);
+  const eligibleRequestIds = useMemo(
+    () => new Set(eligibleRequests.map((request) => request.id)),
+    [eligibleRequests],
+  );
+
+  useEffect(() => {
+    setSelectedIds((current) => retainEligibleSelection(current, eligibleRequestIds));
+  }, [eligibleRequestIds]);
 
   const filteredRequests = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -93,12 +103,19 @@ export default function RecordsRequestsGmailDrafts() {
   };
 
   const selectedRequests = useMemo(() => {
-    return eligibleRequests.filter(r => selectedIds.has(r.id));
+    return getEligibleSelectedRequests(eligibleRequests, selectedIds);
   }, [eligibleRequests, selectedIds]);
+  const selectedCount = selectedRequests.length;
 
   const exampleRequest = selectedRequests.length > 0 ? selectedRequests[0] : (filteredRequests.length > 0 ? filteredRequests[0] : null);
 
   const processBatch = async (requestsToProcess: RecordsRequest[]) => {
+    if (!hasGmailDraftBatchItems(requestsToProcess)) {
+      setSelectedIds(new Set());
+      setShowConfirmation(false);
+      setProgress(null);
+      return;
+    }
     setIsProcessing(true);
     setProgress({
       total: requestsToProcess.length,
@@ -144,8 +161,18 @@ export default function RecordsRequestsGmailDrafts() {
   };
 
   const startBatch = () => {
+    const currentSelectedRequests = getEligibleSelectedRequests(
+      eligibleRequests,
+      selectedIds,
+    );
+    if (!hasGmailDraftBatchItems(currentSelectedRequests)) {
+      setSelectedIds(new Set());
+      setShowConfirmation(false);
+      setProgress(null);
+      return;
+    }
     setShowConfirmation(false);
-    void processBatch(selectedRequests);
+    void processBatch(currentSelectedRequests);
   };
   const retryFailed = () => {
     if (progress && progress.failures.length > 0) {
@@ -167,9 +194,9 @@ export default function RecordsRequestsGmailDrafts() {
           <section className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5 shadow-xs sm:p-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div className="relative w-full sm:max-w-[320px]"><Search size={16} className="pointer-events-none absolute left-3.5 top-3 text-muted-foreground" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search requests" className="h-10 pl-10" data-testid="input-search-draft-requests" disabled={isProcessing} /></div>
-              <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={selectAll} disabled={filteredRequests.length === 0 || isProcessing} data-testid="button-select-all-drafts">Select all shown</Button><Button type="button" variant="ghost" onClick={clearSelection} disabled={selectedIds.size === 0 || isProcessing} data-testid="button-clear-drafts">Clear selection</Button></div>
+              <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={selectAll} disabled={filteredRequests.length === 0 || isProcessing} data-testid="button-select-all-drafts">Select all shown</Button><Button type="button" variant="ghost" onClick={clearSelection} disabled={selectedCount === 0 || isProcessing} data-testid="button-clear-drafts">Clear selection</Button></div>
             </div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"><span data-testid="text-drafts-selection-count">{selectedIds.size}</span> selected</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"><span data-testid="text-drafts-selection-count">{selectedCount}</span> selected</p>
 
             <div className="overflow-hidden rounded-md border border-border">
               {isLoading ? <p className="p-6 text-sm text-muted-foreground">Loading eligible requests…</p> : isError ? (
@@ -227,12 +254,12 @@ export default function RecordsRequestsGmailDrafts() {
                 {!progress ? (
                   <Button
                     className="w-full gap-2"
-                    disabled={selectedIds.size === 0 || isProcessing}
+                    disabled={selectedCount === 0 || isProcessing}
                     onClick={() => setShowConfirmation(true)}
                     data-testid="button-create-drafts-batch"
                   >
                     <MailPlus size={16} />
-                    Create {selectedIds.size} {selectedIds.size === 1 ? 'draft' : 'drafts'}
+                    Create {selectedCount} {selectedCount === 1 ? 'draft' : 'drafts'}
                   </Button>
                 ) : (
                   <div className="space-y-4" data-testid="drafts-batch-progress">
@@ -297,14 +324,25 @@ export default function RecordsRequestsGmailDrafts() {
           </div>
         </div>
       </div>
-      <AlertDialog open={showConfirmation} onOpenChange={setShowConfirmation}>
+      <AlertDialog open={showConfirmation && selectedCount > 0} onOpenChange={setShowConfirmation}>
         <AlertDialogContent data-testid="dialog-confirm-gmail-drafts">
           <AlertDialogHeader>
-            <AlertDialogTitle>Create {selectedRequests.length} unsent Gmail {selectedRequests.length === 1 ? 'draft' : 'drafts'}?</AlertDialogTitle>
+            <AlertDialogTitle>Create {selectedCount} unsent Gmail {selectedCount === 1 ? 'draft' : 'drafts'}?</AlertDialogTitle>
             <AlertDialogDescription>
               Each request will be processed one at a time. Drafts will be saved in Gmail, but no email will be sent and no request will be marked sent.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="max-h-48 overflow-y-auto rounded-md border border-border bg-muted/25 p-3" data-testid="list-confirm-gmail-drafts">
+            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Selected requests</p>
+            <div className="space-y-2">
+              {selectedRequests.map((request) => (
+                <div key={request.id} className="text-xs leading-5" data-testid={`item-confirm-gmail-draft-${request.id}`}>
+                  <p className="font-medium">To: {request.recipientEmail}</p>
+                  <p className="break-words text-muted-foreground">Subject: {request.id} — {request.shortTitle}</p>
+                </div>
+              ))}
+            </div>
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-gmail-drafts">Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={startBatch} data-testid="button-confirm-gmail-drafts">

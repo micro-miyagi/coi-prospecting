@@ -16,6 +16,7 @@ import {
   gmailDraftOperations,
   type GmailDraftOperations,
 } from "../lib/gmailDrafts";
+import { recordsRequestGmailDraftDependencies } from "./records-requests";
 
 type DraftInput = Parameters<GmailDraftOperations["create"]>[0];
 
@@ -54,6 +55,7 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
 }
 
 const originalGmailOperations = { ...gmailDraftOperations };
+const originalGmailDraftReader = recordsRequestGmailDraftDependencies.read;
 const entityIds = new Set<string>();
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
@@ -120,6 +122,7 @@ async function readRequest(requestId: string) {
 
 after(async () => {
   Object.assign(gmailDraftOperations, originalGmailOperations);
+  recordsRequestGmailDraftDependencies.read = originalGmailDraftReader;
   if (entityIds.size > 0) {
     await db
       .delete(recordsRequestsTable)
@@ -286,4 +289,27 @@ test("does not persist or delete when Gmail creation itself fails", async () => 
   assert.equal(saved.gmailDraftId, null);
   assert.equal(saved.gmailThreadId, null);
   assert.equal(saved.nextAction, null);
+});
+
+test("keeps the Gmail draft when a post-commit read fails", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const request = await createRequest();
+  recordsRequestGmailDraftDependencies.read = async () => {
+    throw new Error("Simulated post-commit read failure");
+  };
+
+  const response = await createDraft(request.id);
+  assert.equal(response.status, 502);
+  assert.equal(fake.createdInputs.length, 1);
+  assert.equal(fake.deletedDraftIds.length, 0);
+
+  recordsRequestGmailDraftDependencies.read = originalGmailDraftReader;
+  const saved = await readRequest(request.id);
+  assert.equal(saved.gmailDraftId, "fake-draft-1");
+  assert.equal(saved.gmailThreadId, "fake-thread-1");
+  assert.ok(saved.gmailDraftCreatedAt);
+  assert.equal(saved.status, "Draft");
+  assert.equal(saved.dateSent, null);
+  assert.equal(saved.nextAction, "Review Gmail draft");
 });

@@ -107,6 +107,10 @@ async function findRequest(id: string) {
   return request;
 }
 
+export const recordsRequestGmailDraftDependencies = {
+  read: findRequest,
+};
+
 router.get("/records-requests", async (_req, res): Promise<void> => {
   const requests = await db
     .select(requestSelection)
@@ -373,6 +377,11 @@ router.post(
     let createdDraftId: string | null = null;
     let existingDraftId: string | null = null;
     let requestId = params.data.id;
+    let databasePersistenceState:
+      | "not-attempted"
+      | "failed"
+      | "saved-before-commit"
+      | "committed" = "not-attempted";
 
     try {
       const result = await db.transaction(async (tx) => {
@@ -436,18 +445,24 @@ router.post(
         if (!existingDraftId) createdDraftId = draft.draftId;
         const draftCreatedAt = request.gmailDraftCreatedAt ?? new Date();
 
-        const [persisted] = await tx
-          .update(recordsRequestsTable)
-          .set({
-            gmailDraftId: draft.draftId,
-            gmailThreadId: draft.threadId,
-            gmailDraftCreatedAt: draftCreatedAt,
-            nextAction: "Review Gmail draft",
-          })
-          .where(eq(recordsRequestsTable.id, request.id))
-          .returning({ id: recordsRequestsTable.id });
-        if (!persisted) {
-          throw new Error("Records request disappeared while saving Gmail draft");
+        try {
+          const [persisted] = await tx
+            .update(recordsRequestsTable)
+            .set({
+              gmailDraftId: draft.draftId,
+              gmailThreadId: draft.threadId,
+              gmailDraftCreatedAt: draftCreatedAt,
+              nextAction: "Review Gmail draft",
+            })
+            .where(eq(recordsRequestsTable.id, request.id))
+            .returning({ id: recordsRequestsTable.id });
+          if (!persisted) {
+            throw new Error("Records request disappeared while saving Gmail draft");
+          }
+          databasePersistenceState = "saved-before-commit";
+        } catch (error) {
+          databasePersistenceState = "failed";
+          throw error;
         }
 
         return {
@@ -456,8 +471,9 @@ router.post(
           draftCreatedAt,
         };
       });
+      databasePersistenceState = "committed";
 
-      const updatedRequest = await findRequest(requestId);
+      const updatedRequest = await recordsRequestGmailDraftDependencies.read(requestId);
       res.status(201).json(
         CreateOrUpdateRecordsRequestGmailDraftResponse.parse({
           action: result.action,
@@ -467,7 +483,11 @@ router.post(
         }),
       );
     } catch (error) {
-      if (createdDraftId) {
+      if (
+        createdDraftId &&
+        (databasePersistenceState === "not-attempted" ||
+          databasePersistenceState === "failed")
+      ) {
         try {
           await gmailDraftOperations.delete(createdDraftId);
         } catch (cleanupError) {
@@ -476,6 +496,17 @@ router.post(
             "Failed to clean up Gmail draft after database error",
           );
         }
+      } else if (
+        createdDraftId &&
+        databasePersistenceState === "saved-before-commit"
+      ) {
+        req.log.warn(
+          {
+            draftId: createdDraftId,
+            databasePersistenceState,
+          },
+          "Keeping Gmail draft because database commit outcome is uncertain",
+        );
       }
       if (error instanceof GmailDraftEligibilityError) {
         res.status(error.status).json({ error: error.message });

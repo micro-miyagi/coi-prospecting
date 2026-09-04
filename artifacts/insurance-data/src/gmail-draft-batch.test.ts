@@ -1,10 +1,56 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runGmailDraftBatch } from "./lib/gmail-draft-batch";
+import {
+  getEligibleSelectedRequests,
+  hasGmailDraftBatchItems,
+  isValidRecipientEmail,
+  retainEligibleSelection,
+  runGmailDraftBatch,
+} from "./lib/gmail-draft-batch";
 
 type RequestStub = {
   id: string;
 };
+
+test("stale selections are reduced to currently eligible requests", () => {
+  const selectedIds = new Set(["RR-1", "RR-2", "RR-stale"]);
+  const eligibleIds = new Set(["RR-1", "RR-2"]);
+  const retained = retainEligibleSelection(selectedIds, eligibleIds);
+
+  assert.deepEqual([...retained], ["RR-1", "RR-2"]);
+  assert.deepEqual(
+    getEligibleSelectedRequests(
+      [{ id: "RR-1" }, { id: "RR-2" }],
+      retained,
+    ),
+    [{ id: "RR-1" }, { id: "RR-2" }],
+  );
+});
+
+test("empty Gmail draft batches cannot start", async () => {
+  let calls = 0;
+  assert.equal(hasGmailDraftBatchItems([]), false);
+  const result = await runGmailDraftBatch([], async () => {
+    calls += 1;
+  });
+
+  assert.equal(calls, 0);
+  assert.deepEqual(result, {
+    completed: 0,
+    total: 0,
+    successes: [],
+    failures: [],
+  });
+});
+
+test("frontend email eligibility matches the server limit and newline guard", () => {
+  const localPart = "a".repeat(308);
+  const valid = `${localPart}@example.gov`;
+  assert.equal(valid.length, 320);
+  assert.equal(isValidRecipientEmail(valid), true);
+  assert.equal(isValidRecipientEmail(`${"a".repeat(309)}@example.gov`), false);
+  assert.equal(isValidRecipientEmail("records\n@example.gov"), false);
+});
 
 test("Gmail draft batch processing is sequential and continues after failures", async () => {
   const requests: RequestStub[] = [

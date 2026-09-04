@@ -8,10 +8,7 @@ import {
 } from '@workspace/api-client-react';
 import type { GmailDraftResultAction, RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-
-function validEmail(value: string | null): value is string {
-  return Boolean(value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
-}
+import { isValidRecipientEmail } from '@/lib/gmail-draft-batch';
 
 function dateTimeLabel(value: string) {
   const date = new Date(value);
@@ -29,7 +26,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const queryClient = useQueryClient();
   const mutation = useCreateOrUpdateRecordsRequestGmailDraft();
   const [confirmation, setConfirmation] = useState<GmailDraftResultAction | null>(null);
-  const hasEmail = validEmail(request.recipientEmail);
+  const hasEmail = isValidRecipientEmail(request.recipientEmail);
   const eligible = request.stage === 'Stage 1'
     && ['Draft', 'Ready to send'].includes(request.status)
     && !request.dateSent
@@ -61,7 +58,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Outgoing email</p>
           <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Gmail draft</h2>
           <p className="mt-1 max-w-[650px] text-xs leading-5 text-muted-foreground">
-            Create an unsent draft from the approved request language. This action never sends the email or changes the request status.
+            Create an unsent draft from the current request language. This action never sends the email or changes the request status.
           </p>
         </div>
         {eligible && (
@@ -109,7 +106,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
 
       {confirmation && (
         <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-3 text-sm text-foreground" role="status" data-testid="confirmation-gmail-draft">
-          <span className="font-semibold">Draft {confirmation} — not sent.</span> Gmail saved the current recipient, subject, and approved Request Text.
+          <span className="font-semibold">Draft {confirmation} — not sent.</span> Gmail saved the current recipient, subject, and current Request Text.
         </div>
       )}
 
