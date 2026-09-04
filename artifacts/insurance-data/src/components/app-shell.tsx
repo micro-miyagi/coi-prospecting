@@ -74,8 +74,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [activePrimarySection, setActivePrimarySection] = useState(routePrimarySection);
 
   useEffect(() => {
-    if (isAccounts) setAccountsOpen(true);
-    if (isRecords) setRecordsOpen(true);
+    setAccountsOpen(isAccounts);
+    setRecordsOpen(isRecords);
   }, [isAccounts, isRecords]);
 
   useEffect(() => {
@@ -99,8 +99,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           onClick={() => {
             setActivePrimarySection("accounts");
-            setAccountsOpen(true);
-            navigate("/public-entities");
+            if (accountsOpen) {
+              setAccountsOpen(false);
+            } else {
+              setAccountsOpen(true);
+              setRecordsOpen(false);
+              navigate("/public-entities");
+            }
           }}
           className={navItemClass(activePrimarySection === "accounts") + " justify-between group"}
           aria-expanded={accountsOpen}
@@ -122,8 +127,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           onClick={() => {
             setActivePrimarySection("records");
-            setRecordsOpen(true);
-            navigate("/records-requests");
+            if (recordsOpen) {
+              setRecordsOpen(false);
+            } else {
+              setRecordsOpen(true);
+              setAccountsOpen(false);
+              navigate("/records-requests");
+            }
           }}
           className={navItemClass(activePrimarySection === "records") + " justify-between group"}
           aria-expanded={recordsOpen}
