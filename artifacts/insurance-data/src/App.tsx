@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { AppShell } from '@/components/app-shell';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import Home from '@/pages/home';
 import NotFound from '@/pages/not-found';
 import PublicEntitiesList from '@/pages/public-entities-list';
 import PublicEntitiesImport from '@/pages/public-entities-import';
@@ -44,7 +45,7 @@ function Router() {
     <AppShell>
       <RoutedErrorBoundary>
         <Switch>
-          <Route path="/" component={PublicEntitiesList} />
+          <Route path="/" component={Home} />
           <Route path="/public-entities" component={PublicEntitiesList} />
           <Route path="/public-entities/import" component={PublicEntitiesImport} />
           <Route path="/public-entities/new" component={PublicEntityNew} />

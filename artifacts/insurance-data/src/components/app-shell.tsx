@@ -1,117 +1,146 @@
-import { Building2, BriefcaseBusiness, ChevronRight, ClipboardCheck, ClipboardList, FileArchive, ShieldCheck, BadgeCheck, ListChecks } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Link, useLocation } from 'wouter';
+import * as Dialog from "@radix-ui/react-dialog";
+import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation } from "wouter";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  const isDirectory = location === '/' || location.startsWith('/public-entities');
-  const isRecordsRequests = location.startsWith('/records-requests');
-  const isReturnedBusinessRecords = location.startsWith('/returned-business-records');
-  const isCoiRecords = location.startsWith('/coi-records');
-  const isCompanies = location.startsWith('/companies');
-  const isRiskProfiles = location.startsWith('/commercial-risk-profiles');
-  const isReviewItems = location.startsWith('/review-items');
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const isHome = location === '/';
+  const isCustodians = location.startsWith('/public-entities');
+  const isVendors = location.startsWith('/companies');
+  const isAccounts = isCustodians || isVendors;
+
+  const isRequests =
+    location.startsWith("/records-requests") ||
+    location.startsWith("/deliveries");
+  const isVendorLists = location.startsWith('/returned-business-records');
+  const isCOIs = location.startsWith('/coi-records');
+  const isRecords = isRequests || isVendorLists || isCOIs;
+
+  const isReview = location.startsWith('/review-items');
+  const isRisk = location.startsWith('/commercial-risk-profiles');
+
+  const [accountsOpen, setAccountsOpen] = useState(isAccounts);
+  const [recordsOpen, setRecordsOpen] = useState(isRecords);
+
+  useEffect(() => {
+    if (isAccounts) setAccountsOpen(true);
+    if (isRecords) setRecordsOpen(true);
+  }, [isAccounts, isRecords]);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location]);
+
+  const navItemClass = (isActive: boolean) =>
+    `px-3 py-2 text-sm font-semibold tracking-[0.04em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`;
+
+  const navChildClass =
+    "px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
+
+  const NavContent = ({ idSuffix }: { idSuffix: string }) => (
+    <nav className="flex flex-col space-y-1.5 p-4 font-sans" aria-label="Primary navigation">
+      <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>HOME</Link>
+
+      <div className="flex flex-col">
+        <button
+          onClick={() => setAccountsOpen(!accountsOpen)}
+          className={`w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded transition-colors ${isAccounts ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-foreground'}`}
+          aria-expanded={accountsOpen}
+          aria-controls={`accounts-navigation-${idSuffix}`}
+          data-testid={`button-toggle-accounts-${idSuffix}`}
+        >
+          <span>ACCOUNTS</span>
+          {accountsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        {accountsOpen && (
+          <div id={`accounts-navigation-${idSuffix}`} className="flex flex-col pl-6 py-1 space-y-1">
+            <Link href="/public-entities" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
+            <Link href="/companies" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-companies" : "link-companies-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col">
+        <button
+          onClick={() => setRecordsOpen(!recordsOpen)}
+          className={`w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded transition-colors ${isRecords ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-foreground'}`}
+          aria-expanded={recordsOpen}
+          aria-controls={`records-navigation-${idSuffix}`}
+          data-testid={`button-toggle-records-${idSuffix}`}
+        >
+          <span>RECORDS</span>
+          {recordsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        {recordsOpen && (
+          <div id={`records-navigation-${idSuffix}`} className="flex flex-col pl-6 py-1 space-y-1">
+            <Link href="/records-requests" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
+            <Link href="/returned-business-records" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
+            <Link href="/coi-records" className={navChildClass} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
+          </div>
+        )}
+      </div>
+
+      <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"}>REVIEW QUEUE</Link>
+      <Link href="/commercial-risk-profiles" className={navItemClass(isRisk)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"}>RISK PROFILES</Link>
+    </nav>
+  );
 
   return (
-    <div className="min-h-[100dvh] bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col bg-sidebar text-sidebar-foreground md:flex">
-        <div className="flex h-[74px] items-center border-b border-sidebar-border px-7">
-          <Link href="/" className="flex items-center gap-3" data-testid="link-brand">
-            <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-sidebar-primary text-sidebar-primary-foreground" data-testid="icon-brand">
-              <ShieldCheck size={18} strokeWidth={2.3} />
-            </span>
-            <span>
-              <span className="block font-serif text-[21px] leading-none tracking-[-0.03em]">Insurance Data</span>
-              <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.17em] text-sidebar-foreground/55">Operations workspace</span>
-            </span>
+    <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+    <div className="min-h-[100dvh] flex bg-background text-foreground font-sans">
+      {/* Desktop Rail */}
+      <aside className="hidden md:flex flex-col w-[260px] border-r border-border bg-sidebar shrink-0">
+        <div className="h-[60px] flex items-center px-6 border-b border-border shrink-0">
+          <Link href="/" className="font-display font-bold tracking-widest text-[13px] text-sidebar-foreground" data-testid="link-brand">
+            <span data-testid="icon-brand">INSURANCE DATA</span>
           </Link>
         </div>
-
-        <div className="flex-1 px-4 py-7">
-          <p className="px-3 font-mono text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/40">Workspace</p>
-          <nav className="mt-3 space-y-1" aria-label="Primary navigation">
-            <Link
-              href="/"
-              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isDirectory ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
-              data-testid="link-public-entities"
-            >
-              <Building2 size={17} strokeWidth={1.8} />
-              <span className="flex-1">Public entities</span>
-              {isDirectory && <ChevronRight size={14} className="text-sidebar-primary" />}
-            </Link>
-            <Link
-              href="/records-requests"
-              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isRecordsRequests ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
-              data-testid="link-records-requests"
-            >
-              <ClipboardList size={17} strokeWidth={1.8} />
-              <span className="flex-1">Records requests</span>
-              {isRecordsRequests && <ChevronRight size={14} className="text-sidebar-primary" />}
-            </Link>
-            <Link
-              href="/companies"
-              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isCompanies ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
-              data-testid="link-companies"
-            >
-              <BriefcaseBusiness size={17} strokeWidth={1.8} />
-              <span className="flex-1">Companies</span>
-              {isCompanies && <ChevronRight size={14} className="text-sidebar-primary" />}
-            </Link>
-            <Link
-              href="/returned-business-records"
-              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isReturnedBusinessRecords ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
-              data-testid="link-returned-business-records"
-            >
-              <FileArchive size={17} strokeWidth={1.8} />
-              <span className="flex-1">Returned business records</span>
-              {isReturnedBusinessRecords && <ChevronRight size={14} className="text-sidebar-primary" />}
-            </Link>
-            <Link
-              href="/coi-records"
-              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isCoiRecords ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
-              data-testid="link-coi-records"
-            >
-              <BadgeCheck size={17} strokeWidth={1.8} />
-              <span className="flex-1">COI records</span>
-              {isCoiRecords && <ChevronRight size={14} className="text-sidebar-primary" />}
-            </Link>
-            <Link
-              href="/commercial-risk-profiles"
-              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isRiskProfiles ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
-              data-testid="nav-risk-profiles"
-            >
-              <ClipboardCheck size={17} strokeWidth={1.8} />
-              <span className="flex-1">Risk profiles</span>
-              {isRiskProfiles && <ChevronRight size={14} className="text-sidebar-primary" />}
-            </Link>
-            <Link
-              href="/review-items"
-              className={`group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm ${isReviewItems ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground'}`}
-              data-testid="link-review-items"
-            >
-              <ListChecks size={17} strokeWidth={1.8} />
-              <span className="flex-1">Review queue</span>
-              {isReviewItems && <ChevronRight size={14} className="text-sidebar-primary" />}
-            </Link>
-          </nav>
-        </div>
-
-        <div className="border-t border-sidebar-border px-7 py-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-sidebar-foreground/40">Internal only</p>
-          <p className="mt-2 text-xs leading-relaxed text-sidebar-foreground/60">Public records operations<br />v0.1 · Connected</p>
+        <div className="flex-1 overflow-y-auto">
+          <NavContent idSuffix="desktop" />
         </div>
       </aside>
 
-      <div className="md:pl-[248px]">
-        <header className="flex h-[66px] items-center justify-between border-b border-border bg-card/80 px-5 backdrop-blur-sm md:hidden">
-          <Link href="/" className="flex items-center gap-2.5" data-testid="link-mobile-brand">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground"><ShieldCheck size={16} /></span>
-            <span className="font-serif text-lg tracking-[-0.03em]">Insurance Data</span>
-          </Link>
-          <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground">Internal</span>
+      <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 md:hidden" />
+          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-4/5 max-w-[280px] flex-col border-r border-border bg-sidebar shadow-xl focus:outline-none md:hidden">
+            <div className="h-[60px] flex items-center justify-between px-6 border-b border-border shrink-0">
+              <Link href="/" className="font-display font-bold tracking-widest text-[13px] text-sidebar-foreground" onClick={() => setMobileOpen(false)} data-testid="link-mobile-brand">
+                INSURANCE DATA
+              </Link>
+              <Dialog.Close asChild>
+                <button className="p-2 -mr-2 text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring" aria-label="Close navigation" data-testid="button-close-mobile-navigation">
+                  <X size={20} />
+                </button>
+              </Dialog.Close>
+            </div>
+            <Dialog.Title className="sr-only">Primary navigation</Dialog.Title>
+            <Dialog.Description className="sr-only">Navigate the Insurance Data workspace.</Dialog.Description>
+            <div className="flex-1 overflow-y-auto">
+              <NavContent idSuffix="mobile" />
+            </div>
+          </Dialog.Content>
+      </Dialog.Portal>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="h-[60px] border-b border-border flex items-center justify-between px-4 md:px-8 bg-card shrink-0">
+          <div className="flex items-center">
+            <Dialog.Trigger asChild>
+              <button className="md:hidden p-2 -ml-2 text-foreground mr-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Open navigation" data-testid="button-open-mobile-navigation">
+                <Menu size={20} />
+              </button>
+            </Dialog.Trigger>
+          </div>
+          <div className="font-display font-bold text-lg tracking-wider text-foreground">MC</div>
         </header>
-        <main className="min-h-[calc(100dvh-66px)] md:min-h-[100dvh]">{children}</main>
+        <main className="flex-1 overflow-auto bg-background">
+          {children}
+        </main>
       </div>
     </div>
+    </Dialog.Root>
   );
 }
