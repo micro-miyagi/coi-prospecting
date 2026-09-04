@@ -377,11 +377,8 @@ router.post(
     let createdDraftId: string | null = null;
     let existingDraftId: string | null = null;
     let requestId = params.data.id;
-    let databasePersistenceState:
-      | "not-attempted"
-      | "failed"
-      | "saved-before-commit"
-      | "committed" = "not-attempted";
+    let databaseSaveSucceeded = false;
+    let databaseTransactionCommitted = false;
 
     try {
       const result = await db.transaction(async (tx) => {
@@ -459,9 +456,8 @@ router.post(
           if (!persisted) {
             throw new Error("Records request disappeared while saving Gmail draft");
           }
-          databasePersistenceState = "saved-before-commit";
+          databaseSaveSucceeded = true;
         } catch (error) {
-          databasePersistenceState = "failed";
           throw error;
         }
 
@@ -471,7 +467,7 @@ router.post(
           draftCreatedAt,
         };
       });
-      databasePersistenceState = "committed";
+      databaseTransactionCommitted = true;
 
       const updatedRequest = await recordsRequestGmailDraftDependencies.read(requestId);
       res.status(201).json(
@@ -485,8 +481,7 @@ router.post(
     } catch (error) {
       if (
         createdDraftId &&
-        (databasePersistenceState === "not-attempted" ||
-          databasePersistenceState === "failed")
+        !databaseSaveSucceeded
       ) {
         try {
           await gmailDraftOperations.delete(createdDraftId);
@@ -498,12 +493,14 @@ router.post(
         }
       } else if (
         createdDraftId &&
-        databasePersistenceState === "saved-before-commit"
+        databaseSaveSucceeded &&
+        !databaseTransactionCommitted
       ) {
         req.log.warn(
           {
             draftId: createdDraftId,
-            databasePersistenceState,
+            databaseSaveSucceeded,
+            databaseTransactionCommitted,
           },
           "Keeping Gmail draft because database commit outcome is uncertain",
         );
