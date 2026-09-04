@@ -12,6 +12,7 @@ import {
 } from "@workspace/db";
 import app from "../app";
 import {
+  type ConfirmedSentGmailMessage,
   GmailDraftError,
   gmailDraftOperations,
   type GmailDraftOperations,
@@ -24,10 +25,25 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
   readonly createdInputs: DraftInput[] = [];
   readonly updatedInputs: Array<{ draftId: string; input: DraftInput }> = [];
   readonly deletedDraftIds: string[] = [];
+  readonly sentDraftIds: string[] = [];
+  readonly findSentInputs: Array<{
+    threadId: string;
+    input: { to: string; subject: string };
+  }> = [];
   nextDraftId = "fake-draft-1";
   nextThreadId = "fake-thread-1";
   createDelayMs = 0;
   createError: Error | null = null;
+  updateError: Error | null = null;
+  sendError: Error | null = null;
+  sendErrorAfterSending: Error | null = null;
+  sendDelayMs = 0;
+  sentMessage: ConfirmedSentGmailMessage | null = null;
+  nextSentMessage: ConfirmedSentGmailMessage = {
+    messageId: `fake-sent-message-${randomUUID()}`,
+    threadId: "fake-thread-1",
+    sentAt: new Date("2026-09-03T14:30:00.000Z"),
+  };
 
   create = async (input: DraftInput) => {
     this.createdInputs.push(input);
@@ -43,6 +59,7 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
 
   update = async (draftId: string, input: DraftInput) => {
     this.updatedInputs.push({ draftId, input });
+    if (this.updateError) throw this.updateError;
     return {
       draftId,
       threadId: this.nextThreadId,
@@ -52,10 +69,33 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
   delete = async (draftId: string) => {
     this.deletedDraftIds.push(draftId);
   };
+
+  findSent = async (
+    threadId: string,
+    input: { to: string; subject: string },
+  ) => {
+    this.findSentInputs.push({ threadId, input });
+    return this.sentMessage;
+  };
+
+  send = async (draftId: string) => {
+    this.sentDraftIds.push(draftId);
+    if (this.sendDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.sendDelayMs));
+    }
+    if (this.sendError) throw this.sendError;
+    this.sentMessage = this.nextSentMessage;
+    if (this.sendErrorAfterSending) throw this.sendErrorAfterSending;
+    return this.nextSentMessage;
+  };
 }
 
 const originalGmailOperations = { ...gmailDraftOperations };
 const originalGmailDraftReader = recordsRequestGmailDraftDependencies.read;
+const originalAfterSendBeforePersistence =
+  recordsRequestGmailDraftDependencies.afterSendBeforePersistence;
+const originalAfterSendTransactionCommit =
+  recordsRequestGmailDraftDependencies.afterSendTransactionCommit;
 const entityIds = new Set<string>();
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
@@ -66,6 +106,8 @@ function installFakeGmail(fake: GmailDraftOperations) {
   gmailDraftOperations.create = fake.create;
   gmailDraftOperations.update = fake.update;
   gmailDraftOperations.delete = fake.delete;
+  gmailDraftOperations.findSent = fake.findSent;
+  gmailDraftOperations.send = fake.send;
 }
 
 async function createRequest(
@@ -110,6 +152,28 @@ async function createDraft(requestId: string, createOnly = true) {
   });
 }
 
+async function approveDraft(requestId: string) {
+  return fetch(`${baseUrl}/records-requests/${requestId}/gmail-draft/approve`, {
+    method: "POST",
+  });
+}
+
+async function sendDraft(requestId: string, confirmed = true) {
+  return fetch(`${baseUrl}/records-requests/${requestId}/gmail-draft/send`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ confirmed }),
+  });
+}
+
+async function updateRequest(requestId: string, data: Record<string, unknown>) {
+  return fetch(`${baseUrl}/records-requests/${requestId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
 async function readRequest(requestId: string) {
   const [request] = await db
     .select()
@@ -123,6 +187,10 @@ async function readRequest(requestId: string) {
 after(async () => {
   Object.assign(gmailDraftOperations, originalGmailOperations);
   recordsRequestGmailDraftDependencies.read = originalGmailDraftReader;
+  recordsRequestGmailDraftDependencies.afterSendBeforePersistence =
+    originalAfterSendBeforePersistence;
+  recordsRequestGmailDraftDependencies.afterSendTransactionCommit =
+    originalAfterSendTransactionCommit;
   if (entityIds.size > 0) {
     await db
       .delete(recordsRequestsTable)
@@ -169,7 +237,7 @@ test("creates an exact unsent Gmail draft and preserves request status", async (
   assert.equal(saved.nextAction, "Review Gmail draft");
 });
 
-test("allows Ready to send and updates an existing draft without creating another", async () => {
+test("updating an approved draft returns the request to Draft", async () => {
   const fake = new FakeGmailDraftAdapter();
   fake.nextThreadId = "updated-thread";
   installFakeGmail(fake);
@@ -203,9 +271,90 @@ test("allows Ready to send and updates an existing draft without creating anothe
   assert.equal(saved.gmailDraftId, "existing-draft");
   assert.equal(saved.gmailThreadId, "updated-thread");
   assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
-  assert.equal(saved.status, "Ready to send");
+  assert.equal(saved.status, "Draft");
   assert.equal(saved.dateSent, null);
   assert.equal(saved.nextAction, "Review Gmail draft");
+});
+
+test("approves an existing draft by updating Gmail without sending", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const request = await createRequest({
+    gmailDraftId: "approval-draft",
+    gmailThreadId: "approval-thread",
+    gmailDraftCreatedAt: new Date("2026-09-01T12:00:00.000Z"),
+  });
+
+  const response = await approveDraft(request.id);
+  assert.equal(response.status, 200);
+  const result = await response.json() as {
+    action: string;
+    draftId: string;
+  };
+  assert.equal(result.action, "approved");
+  assert.equal(result.draftId, "approval-draft");
+  assert.deepEqual(fake.updatedInputs, [
+    {
+      draftId: "approval-draft",
+      input: {
+        to: "records@example.gov",
+        subject: `${request.id} — Vendor activity records`,
+        body: "Please provide the requested vendor activity records.",
+      },
+    },
+  ]);
+  assert.equal(fake.sentDraftIds.length, 0);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Ready to send");
+  assert.equal(saved.nextAction, "Send Gmail draft");
+  assert.equal(saved.dateSent, null);
+});
+
+test("changing approved email content requires approval again", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const scenarios = [
+    { shortTitle: "Updated title" },
+    { requestText: "Updated complete request text." },
+    { recipientEmail: "updated@example.gov" },
+  ];
+
+  for (const changes of scenarios) {
+    const request = await createRequest({
+      status: "Ready to send",
+      gmailDraftId: `approved-draft-${randomUUID()}`,
+      gmailThreadId: `approved-thread-${randomUUID()}`,
+      gmailDraftCreatedAt: new Date("2026-09-01T12:00:00.000Z"),
+      nextAction: "Send Gmail draft",
+    });
+    const response = await updateRequest(request.id, changes);
+    assert.equal(response.status, 200);
+    const saved = await readRequest(request.id);
+    assert.equal(saved.status, "Draft");
+    assert.equal(saved.nextAction, "Review Gmail draft");
+  }
+});
+
+test("manual status editing cannot bypass Gmail approval or sending", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const request = await createRequest({
+    gmailDraftId: "protected-draft",
+    gmailThreadId: "protected-thread",
+    gmailDraftCreatedAt: new Date("2026-09-01T12:00:00.000Z"),
+  });
+
+  const ready = await updateRequest(request.id, { status: "Ready to send" });
+  assert.equal(ready.status, 400);
+  const sent = await updateRequest(request.id, { status: "Sent" });
+  assert.equal(sent.status, 400);
+  const dated = await updateRequest(request.id, { dateSent: "2026-09-03" });
+  assert.equal(dated.status, 400);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Draft");
+  assert.equal(saved.dateSent, null);
 });
 
 test("rejects ineligible, sent, dated-sent, and invalid-recipient requests before Gmail", async () => {
@@ -312,4 +461,280 @@ test("keeps the Gmail draft when a post-commit read fails", async () => {
   assert.equal(saved.status, "Draft");
   assert.equal(saved.dateSent, null);
   assert.equal(saved.nextAction, "Review Gmail draft");
+});
+
+test("sends the exact approved draft and records the New York sent date", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  const createdAt = new Date("2026-09-01T12:00:00.000Z");
+  fake.nextThreadId = "refreshed-send-thread";
+  fake.nextSentMessage = {
+    messageId: `sent-${randomUUID()}`,
+    threadId: "confirmed-send-thread",
+    sentAt: new Date("2026-09-04T03:30:00.000Z"),
+  };
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "exact-approved-draft",
+    gmailThreadId: "approved-thread",
+    gmailDraftCreatedAt: createdAt,
+    nextAction: "Send Gmail draft",
+  });
+
+  const response = await sendDraft(request.id);
+  assert.equal(response.status, 200);
+  const result = await response.json() as {
+    action: string;
+    sentMessageId: string;
+    threadId: string;
+    dateSent: string;
+  };
+  assert.equal(result.action, "sent");
+  assert.equal(result.sentMessageId, fake.nextSentMessage.messageId);
+  assert.equal(result.threadId, "confirmed-send-thread");
+  assert.equal(result.dateSent, "2026-09-03");
+  assert.deepEqual(fake.sentDraftIds, ["exact-approved-draft"]);
+  assert.deepEqual(fake.findSentInputs[0], {
+    threadId: "approved-thread",
+    input: {
+      to: "records@example.gov",
+      subject: `${request.id} — Vendor activity records`,
+      body: "Please provide the requested vendor activity records.",
+    },
+  });
+  assert.deepEqual(fake.updatedInputs, [
+    {
+      draftId: "exact-approved-draft",
+      input: {
+        to: "records@example.gov",
+        subject: `${request.id} — Vendor activity records`,
+        body: "Please provide the requested vendor activity records.",
+      },
+    },
+  ]);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
+  assert.deepEqual(saved.gmailSentAt, fake.nextSentMessage.sentAt);
+  assert.equal(saved.gmailThreadId, "confirmed-send-thread");
+  assert.equal(saved.gmailDraftId, null);
+  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
+  assert.equal(saved.dateSent, "2026-09-03");
+  assert.equal(saved.status, "Sent");
+  assert.equal(saved.nextAction, "Monitor for response");
+});
+
+test("only eligible requests can be sent", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const requests = await Promise.all([
+    createRequest({
+      stage: "Stage 2",
+      status: "Ready to send",
+      gmailDraftId: "stage-two-draft",
+      gmailThreadId: "stage-two-thread",
+    }),
+    createRequest({
+      status: "Draft",
+      gmailDraftId: "unapproved-draft",
+      gmailThreadId: "unapproved-thread",
+    }),
+    createRequest({
+      status: "Ready to send",
+      gmailDraftId: null,
+      gmailThreadId: null,
+    }),
+    createRequest({
+      status: "Ready to send",
+      gmailDraftId: "dated-draft",
+      gmailThreadId: "dated-thread",
+      dateSent: "2026-09-01",
+    }),
+  ]);
+
+  const responses = [];
+  for (const request of requests) responses.push(await sendDraft(request.id));
+  assert.deepEqual(
+    responses.map((response) => response.status),
+    [400, 409, 409, 409],
+  );
+  assert.equal(fake.sentDraftIds.length, 0);
+});
+
+test("reconciles an already-sent message before sending again", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.sentMessage = {
+    messageId: `already-sent-${randomUUID()}`,
+    threadId: "existing-thread",
+    sentAt: new Date("2026-09-03T14:00:00.000Z"),
+  };
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "consumed-draft",
+    gmailThreadId: "existing-thread",
+  });
+
+  const response = await sendDraft(request.id);
+  assert.equal(response.status, 200);
+  const result = await response.json() as { action: string };
+  assert.equal(result.action, "reconciled");
+  assert.equal(fake.updatedInputs.length, 0);
+  assert.equal(fake.sentDraftIds.length, 0);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Sent");
+  assert.equal(saved.gmailSentMessageId, fake.sentMessage.messageId);
+  assert.equal(saved.gmailDraftId, null);
+});
+
+test("two concurrent send calls send no more than one email", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.sendDelayMs = 75;
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "concurrent-send-draft",
+    gmailThreadId: "fake-thread-1",
+  });
+
+  const [first, second] = await Promise.all([
+    sendDraft(request.id),
+    sendDraft(request.id),
+  ]);
+  assert.deepEqual([first.status, second.status], [200, 200]);
+  assert.equal(fake.sentDraftIds.length, 1);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Sent");
+  assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
+});
+
+test("reconciles a Gmail error after Gmail successfully sent the draft", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.sendErrorAfterSending = new GmailDraftError(
+    "Connection failed after send",
+    503,
+  );
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "error-after-send-draft",
+    gmailThreadId: "fake-thread-1",
+  });
+
+  const response = await sendDraft(request.id);
+  assert.equal(response.status, 200);
+  const result = await response.json() as { action: string };
+  assert.equal(result.action, "reconciled");
+  assert.equal(fake.sentDraftIds.length, 1);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Sent");
+  assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
+});
+
+test("reconciles after Gmail succeeds but persistence initially fails", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "post-send-persistence-draft",
+    gmailThreadId: "fake-thread-1",
+  });
+  recordsRequestGmailDraftDependencies.afterSendBeforePersistence = async () => {
+    throw new Error("Simulated post-send persistence failure");
+  };
+
+  const response = await sendDraft(request.id);
+  recordsRequestGmailDraftDependencies.afterSendBeforePersistence =
+    originalAfterSendBeforePersistence;
+
+  assert.equal(response.status, 200);
+  const result = await response.json() as { action: string };
+  assert.equal(result.action, "reconciled");
+  assert.equal(fake.sentDraftIds.length, 1);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Sent");
+  assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
+  assert.equal(saved.gmailDraftId, null);
+});
+
+test("reconciles one send when the transaction commit result is uncertain", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "commit-uncertain-draft",
+    gmailThreadId: "fake-thread-1",
+  });
+  recordsRequestGmailDraftDependencies.afterSendTransactionCommit = async () => {
+    throw new Error("Simulated lost commit acknowledgement");
+  };
+
+  const response = await sendDraft(request.id);
+  recordsRequestGmailDraftDependencies.afterSendTransactionCommit =
+    originalAfterSendTransactionCommit;
+
+  assert.equal(response.status, 200);
+  const result = await response.json() as { action: string };
+  assert.equal(result.action, "reconciled");
+  assert.deepEqual(fake.sentDraftIds, ["commit-uncertain-draft"]);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Sent");
+  assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
+  assert.equal(saved.gmailDraftId, null);
+});
+
+test("an uncertain send remains Ready to send and never retries or replaces the draft", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.sendError = new GmailDraftError("Uncertain Gmail failure", 503);
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "uncertain-draft",
+    gmailThreadId: "fake-thread-1",
+    nextAction: "Send Gmail draft",
+  });
+
+  const response = await sendDraft(request.id);
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), {
+    error: "Gmail may have sent this email. Check Gmail Sent before trying again.",
+  });
+  assert.deepEqual(fake.sentDraftIds, ["uncertain-draft"]);
+  assert.equal(fake.createdInputs.length, 0);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Ready to send");
+  assert.equal(saved.gmailDraftId, "uncertain-draft");
+  assert.equal(saved.gmailSentMessageId, null);
+  assert.equal(saved.dateSent, null);
+});
+
+test("a missing unsent draft returns the request to Draft without replacement", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "missing-draft",
+    gmailThreadId: "missing-thread",
+    gmailDraftCreatedAt: new Date("2026-09-01T12:00:00.000Z"),
+    nextAction: "Send Gmail draft",
+  });
+
+  const response = await sendDraft(request.id);
+  assert.equal(response.status, 409);
+  assert.equal(fake.sentDraftIds.length, 0);
+  assert.equal(fake.createdInputs.length, 0);
+
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Draft");
+  assert.equal(saved.gmailDraftId, null);
+  assert.equal(saved.gmailThreadId, null);
+  assert.equal(saved.gmailDraftCreatedAt, null);
+  assert.equal(saved.nextAction, "Create Gmail draft");
 });

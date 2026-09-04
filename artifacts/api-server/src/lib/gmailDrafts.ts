@@ -1,6 +1,7 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
 
 const CONNECTOR_NAME = "google-mail";
+const DEFAULT_GMAIL_TIMEOUT_MS = 30_000;
 
 export class GmailDraftError extends Error {
   constructor(
@@ -15,6 +16,36 @@ export class GmailDraftError extends Error {
 type GmailDraftResponse = {
   id?: string;
   message?: { threadId?: string };
+};
+
+type GmailMessageResponse = {
+  id?: string;
+  threadId?: string;
+  labelIds?: string[];
+  internalDate?: string;
+  payload?: {
+    headers?: Array<{ name?: string; value?: string }>;
+  };
+};
+
+type GmailThreadResponse = {
+  messages?: GmailMessageResponse[];
+};
+
+const connectorFetch = new ReplitConnectors().createProxyFetch(CONNECTOR_NAME);
+
+export const gmailDraftDependencies: {
+  fetch: typeof fetch;
+  timeoutMs: number;
+} = {
+  fetch: connectorFetch,
+  timeoutMs: DEFAULT_GMAIL_TIMEOUT_MS,
+};
+
+export type ConfirmedSentGmailMessage = {
+  messageId: string;
+  threadId: string;
+  sentAt: Date;
 };
 
 function encodedHeader(value: string): string {
@@ -35,26 +66,41 @@ function rawDraftMessage(to: string, subject: string, body: string): string {
   return Buffer.from(mime, "utf8").toString("base64url");
 }
 
-async function gmailRequest(
+async function gmailRequest<T>(
   path: string,
-  method: "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   body?: unknown,
-): Promise<GmailDraftResponse | null> {
-  const connectors = new ReplitConnectors();
-  const response = await connectors.proxy(CONNECTOR_NAME, path, {
-    method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    throw new GmailDraftError(
-      `Gmail draft request failed with status ${response.status}`,
-      response.status,
-    );
+): Promise<T | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    gmailDraftDependencies.timeoutMs,
+  );
+  let response: Response;
+  try {
+    response = await gmailDraftDependencies.fetch(path, {
+      method,
+      signal: controller.signal,
+      headers:
+        body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new GmailDraftError(
+        `Gmail draft request failed with status ${response.status}`,
+        response.status,
+      );
+    }
+    if (response.status === 204) return null;
+    return (await response.json()) as T;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new GmailDraftError("Gmail request timed out", 504);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-  if (response.status === 204) return null;
-  return (await response.json()) as GmailDraftResponse;
 }
 
 export async function createGmailDraft(input: {
@@ -62,7 +108,7 @@ export async function createGmailDraft(input: {
   subject: string;
   body: string;
 }): Promise<{ draftId: string; threadId: string }> {
-  const response = await gmailRequest("/gmail/v1/users/me/drafts", "POST", {
+  const response = await gmailRequest<GmailDraftResponse>("/gmail/v1/users/me/drafts", "POST", {
     message: {
       raw: rawDraftMessage(input.to, input.subject, input.body),
     },
@@ -81,7 +127,7 @@ export async function updateGmailDraft(
     body: string;
   },
 ): Promise<{ draftId: string; threadId: string }> {
-  const response = await gmailRequest(
+  const response = await gmailRequest<GmailDraftResponse>(
     `/gmail/v1/users/me/drafts/${encodeURIComponent(draftId)}`,
     "PUT",
     {
@@ -97,20 +143,106 @@ export async function updateGmailDraft(
 }
 
 export async function deleteGmailDraft(draftId: string): Promise<void> {
-  await gmailRequest(
+  await gmailRequest<never>(
     `/gmail/v1/users/me/drafts/${encodeURIComponent(draftId)}`,
     "DELETE",
   );
+}
+
+function gmailHeader(
+  message: GmailMessageResponse,
+  name: string,
+): string | null {
+  return message.payload?.headers
+    ?.find((item) => item.name?.toLowerCase() === name.toLowerCase())
+    ?.value?.trim() ?? null;
+}
+
+function includesRecipient(value: string | null, recipient: string): boolean {
+  if (!value) return false;
+  const addresses = value.match(
+    /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)*/gi,
+  ) ?? [];
+  return addresses.some(
+    (address) => address.toLowerCase() === recipient.toLowerCase(),
+  );
+}
+
+function confirmedSentMessage(
+  message: GmailMessageResponse,
+  input: { to: string; subject: string },
+): ConfirmedSentGmailMessage | null {
+  const internalDate = Number(message.internalDate);
+  if (
+    !message.id ||
+    !message.threadId ||
+    !message.labelIds?.includes("SENT") ||
+    !Number.isFinite(internalDate) ||
+    gmailHeader(message, "subject") !== input.subject ||
+    !includesRecipient(gmailHeader(message, "to"), input.to)
+  ) {
+    return null;
+  }
+  return {
+    messageId: message.id,
+    threadId: message.threadId,
+    sentAt: new Date(internalDate),
+  };
+}
+
+export async function findSentGmailMessage(
+  threadId: string,
+  input: { to: string; subject: string },
+): Promise<ConfirmedSentGmailMessage | null> {
+  const thread = await gmailRequest<GmailThreadResponse>(
+    `/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}?format=full`,
+    "GET",
+  );
+  for (const message of [...(thread?.messages ?? [])].reverse()) {
+    const confirmed = confirmedSentMessage(message, input);
+    if (confirmed) return confirmed;
+  }
+  return null;
+}
+
+export async function sendGmailDraft(
+  draftId: string,
+): Promise<ConfirmedSentGmailMessage> {
+  const response = await gmailRequest<GmailMessageResponse>(
+    "/gmail/v1/users/me/drafts/send",
+    "POST",
+    { id: draftId },
+  );
+  const internalDate = Number(response?.internalDate);
+  if (
+    !response?.id ||
+    !response.threadId ||
+    !Number.isFinite(internalDate)
+  ) {
+    throw new GmailDraftError(
+      "Gmail did not return sent message identifiers and timestamp",
+      502,
+    );
+  }
+  return {
+    messageId: response.id,
+    threadId: response.threadId,
+    sentAt: new Date(internalDate),
+  };
 }
 
 export interface GmailDraftOperations {
   create: typeof createGmailDraft;
   update: typeof updateGmailDraft;
   delete: typeof deleteGmailDraft;
+  findSent: typeof findSentGmailMessage;
+  send: typeof sendGmailDraft;
 }
 
 export const gmailDraftOperations: GmailDraftOperations = {
   create: createGmailDraft,
   update: updateGmailDraft,
   delete: deleteGmailDraft,
+  findSent: findSentGmailMessage,
+  send: sendGmailDraft,
 };

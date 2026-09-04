@@ -320,6 +320,16 @@ export interface RecordsRequest {
      * @nullable
      */
   gmailDraftCreatedAt: string | null;
+  /**
+     * Unique Gmail message ID for the confirmed sent email
+     * @nullable
+     */
+  gmailSentMessageId: string | null;
+  /**
+     * Exact Gmail timestamp for the confirmed sent email
+     * @nullable
+     */
+  gmailSentAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -396,6 +406,40 @@ export interface GmailDraftResult {
   action: GmailDraftResultAction;
   draftId: string;
   createdAt: string;
+  request: RecordsRequest;
+}
+
+export type GmailDraftApprovalResultAction = typeof GmailDraftApprovalResultAction[keyof typeof GmailDraftApprovalResultAction];
+
+
+export const GmailDraftApprovalResultAction = {
+  approved: 'approved',
+} as const;
+
+export interface GmailDraftApprovalResult {
+  action: GmailDraftApprovalResultAction;
+  draftId: string;
+  request: RecordsRequest;
+}
+
+export interface GmailDraftSendInput {
+  confirmed: boolean;
+}
+
+export type GmailDraftSendResultAction = typeof GmailDraftSendResultAction[keyof typeof GmailDraftSendResultAction];
+
+
+export const GmailDraftSendResultAction = {
+  sent: 'sent',
+  reconciled: 'reconciled',
+} as const;
+
+export interface GmailDraftSendResult {
+  action: GmailDraftSendResultAction;
+  sentMessageId: string;
+  threadId: string;
+  sentAt: string;
+  dateSent: string;
   request: RecordsRequest;
 }
 

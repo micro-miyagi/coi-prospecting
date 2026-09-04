@@ -55,7 +55,10 @@ import type {
   DeliveryInput,
   DeliveryUpdate,
   Error,
+  GmailDraftApprovalResult,
   GmailDraftResult,
+  GmailDraftSendInput,
+  GmailDraftSendResult,
   GmailReplyCandidate,
   GmailReplyImportInput,
   HealthStatus,
@@ -1312,6 +1315,149 @@ export const useCreateOrUpdateRecordsRequestGmailDraft = <TError = ErrorType<Err
         TContext
       > => {
       return useMutation(getCreateOrUpdateRecordsRequestGmailDraftMutationOptions(options));
+    }
+
+export const getApproveRecordsRequestGmailDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}/gmail-draft/approve`
+}
+
+/**
+ * @summary Approve an existing Stage 1 Gmail draft without sending it
+ */
+export const approveRecordsRequestGmailDraft = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<GmailDraftApprovalResult> => {
+
+  return customFetch<GmailDraftApprovalResult>(getApproveRecordsRequestGmailDraftUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApproveRecordsRequestGmailDraftMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveRecordsRequestGmailDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveRecordsRequestGmailDraft>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['approveRecordsRequestGmailDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveRecordsRequestGmailDraft>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  approveRecordsRequestGmailDraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveRecordsRequestGmailDraftMutationResult = NonNullable<Awaited<ReturnType<typeof approveRecordsRequestGmailDraft>>>
+
+    export type ApproveRecordsRequestGmailDraftMutationError = ErrorType<Error>
+
+    /**
+ * @summary Approve an existing Stage 1 Gmail draft without sending it
+ */
+export const useApproveRecordsRequestGmailDraft = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveRecordsRequestGmailDraft>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveRecordsRequestGmailDraft>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getApproveRecordsRequestGmailDraftMutationOptions(options));
+    }
+
+export const getSendRecordsRequestGmailDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}/gmail-draft/send`
+}
+
+/**
+ * @summary Send one approved Stage 1 Gmail draft immediately
+ */
+export const sendRecordsRequestGmailDraft = async (id: string,
+    gmailDraftSendInput: GmailDraftSendInput, options?: Parameters<typeof customFetch>[1]): Promise<GmailDraftSendResult> => {
+
+  return customFetch<GmailDraftSendResult>(getSendRecordsRequestGmailDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(gmailDraftSendInput)
+  }
+);}
+
+
+
+
+
+export const getSendRecordsRequestGmailDraftMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<GmailDraftSendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<GmailDraftSendInput>}, TContext> => {
+
+const mutationKey = ['sendRecordsRequestGmailDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, {id: string;data: BodyType<GmailDraftSendInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  sendRecordsRequestGmailDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendRecordsRequestGmailDraftMutationResult = NonNullable<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>>
+    export type SendRecordsRequestGmailDraftMutationBody = BodyType<GmailDraftSendInput>
+    export type SendRecordsRequestGmailDraftMutationError = ErrorType<Error>
+
+    /**
+ * @summary Send one approved Stage 1 Gmail draft immediately
+ */
+export const useSendRecordsRequestGmailDraft = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<GmailDraftSendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>,
+        TError,
+        {id: string;data: BodyType<GmailDraftSendInput>},
+        TContext
+      > => {
+      return useMutation(getSendRecordsRequestGmailDraftMutationOptions(options));
     }
 
 export const getListDeliveriesUrl = (requestId: string,) => {

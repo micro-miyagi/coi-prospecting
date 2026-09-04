@@ -85,6 +85,16 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
     },
   });
   const { data: entities, isLoading: entitiesLoading, isError: entitiesError } = useListPublicEntities();
+  const hasUnsentGmailDraft = Boolean(
+    request?.gmailDraftId && !request.dateSent && request.status !== 'Sent',
+  );
+  const availableStatusOptions = hasUnsentGmailDraft
+    ? statusOptions.filter(
+        (status) =>
+          status !== 'Sent'
+          && (status !== 'Ready to send' || request?.status === 'Ready to send'),
+      )
+    : statusOptions;
   const entityList = entities ?? [];
 
   useEffect(() => {
@@ -147,7 +157,8 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
             <FormField control={form.control} name="status" render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-xs font-semibold text-foreground">Status</FormLabel>
-                <FormControl><select {...field} className={selectClass} data-testid="select-records-request-status">{statusOptions.map((status) => <option value={status} key={status}>{status}</option>)}</select></FormControl>
+                <FormControl><select {...field} className={selectClass} data-testid="select-records-request-status">{availableStatusOptions.map((status) => <option value={status} key={status}>{status}</option>)}</select></FormControl>
+                {hasUnsentGmailDraft && <FormDescription>Use the Gmail draft controls to approve or send this request.</FormDescription>}
                 <FormMessage />
               </FormItem>
             )} />
@@ -205,7 +216,7 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
               <FormItem><FormLabel className="text-xs font-semibold text-foreground">Records through</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-records-end-date" /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="dateSent" render={({ field }) => (
-              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Date sent</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-date-sent" /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel className="text-xs font-semibold text-foreground">Date sent</FormLabel><FormControl><Input {...field} type="date" disabled={hasUnsentGmailDraft} className={inputClass} data-testid="input-date-sent" /></FormControl>{hasUnsentGmailDraft && <FormDescription>Recorded automatically after Gmail confirms the send.</FormDescription>}<FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="followUpDate" render={({ field }) => (
               <FormItem><FormLabel className="text-xs font-semibold text-foreground">Follow up on</FormLabel><FormControl><Input {...field} type="date" className={inputClass} data-testid="input-follow-up-date" /></FormControl><FormMessage /></FormItem>

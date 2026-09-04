@@ -52,6 +52,16 @@ export interface RecordsRequest {
      * @nullable
      */
   gmailDraftCreatedAt: Date | null;
+  /**
+     * Unique Gmail message ID for the confirmed sent email
+     * @nullable
+     */
+  gmailSentMessageId: string | null;
+  /**
+     * Exact Gmail timestamp for the confirmed sent email
+     * @nullable
+     */
+  gmailSentAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

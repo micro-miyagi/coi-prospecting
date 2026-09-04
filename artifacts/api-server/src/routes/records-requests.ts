@@ -8,11 +8,16 @@ import {
   CreateOrUpdateRecordsRequestGmailDraftBody,
   CreateOrUpdateRecordsRequestGmailDraftParams,
   CreateOrUpdateRecordsRequestGmailDraftResponse,
+  ApproveRecordsRequestGmailDraftParams,
+  ApproveRecordsRequestGmailDraftResponse,
   GetRecordsRequestParams,
   GetRecordsRequestResponse,
   ListRecordsRequestsResponse,
   PreviewStage1RecordsRequestBatchBody,
   PreviewStage1RecordsRequestBatchResponse,
+  SendRecordsRequestGmailDraftBody,
+  SendRecordsRequestGmailDraftParams,
+  SendRecordsRequestGmailDraftResponse,
   UpdateRecordsRequestBody,
   UpdateRecordsRequestParams,
   UpdateRecordsRequestResponse,
@@ -25,6 +30,7 @@ import {
 import {
   GmailDraftError,
   gmailDraftOperations,
+  type ConfirmedSentGmailMessage,
 } from "../lib/gmailDrafts";
 import {
   allocateRecordsRequestIdentity,
@@ -57,6 +63,8 @@ const requestSelection = {
   gmailDraftId: recordsRequestsTable.gmailDraftId,
   gmailThreadId: recordsRequestsTable.gmailThreadId,
   gmailDraftCreatedAt: recordsRequestsTable.gmailDraftCreatedAt,
+  gmailSentMessageId: recordsRequestsTable.gmailSentMessageId,
+  gmailSentAt: recordsRequestsTable.gmailSentAt,
   createdAt: recordsRequestsTable.createdAt,
   updatedAt: recordsRequestsTable.updatedAt,
   publicEntity: {
@@ -84,6 +92,37 @@ function isValidRecipientEmail(value: string | null): value is string {
   );
 }
 
+function gmailDraftInput(request: {
+  id: string;
+  shortTitle: string;
+  recipientEmail: string;
+  requestText: string;
+}) {
+  return {
+    to: request.recipientEmail,
+    subject: `${request.id} — ${request.shortTitle}`,
+    body: request.requestText,
+  };
+}
+
+export function newYorkCalendarDate(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const value = (type: "year" | "month" | "day") =>
+    parts.find((part) => part.type === type)?.value;
+  const year = value("year");
+  const month = value("month");
+  const day = value("day");
+  if (!year || !month || !day) {
+    throw new Error("Could not calculate America/New_York sent date");
+  }
+  return `${year}-${month}-${day}`;
+}
+
 class GmailDraftEligibilityError extends Error {
   constructor(
     message: string,
@@ -109,6 +148,8 @@ async function findRequest(id: string) {
 
 export const recordsRequestGmailDraftDependencies = {
   read: findRequest,
+  afterSendBeforePersistence: async () => {},
+  afterSendTransactionCommit: async () => {},
 };
 
 router.get("/records-requests", async (_req, res): Promise<void> => {
@@ -336,12 +377,82 @@ router.patch("/records-requests/:id", async (req, res): Promise<void> => {
 
   let updated: { id: string } | undefined;
   try {
-    [updated] = await db
-      .update(recordsRequestsTable)
-      .set(changes)
-      .where(eq(recordsRequestsTable.id, params.data.id))
-      .returning({ id: recordsRequestsTable.id });
+    const rows = await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          id: recordsRequestsTable.id,
+          shortTitle: recordsRequestsTable.shortTitle,
+          status: recordsRequestsTable.status,
+          requestText: recordsRequestsTable.requestText,
+          recipientEmail: recordsRequestsTable.recipientEmail,
+          gmailDraftId: recordsRequestsTable.gmailDraftId,
+          dateSent: recordsRequestsTable.dateSent,
+        })
+        .from(recordsRequestsTable)
+        .where(eq(recordsRequestsTable.id, params.data.id))
+        .for("update", { of: recordsRequestsTable });
+      if (!current) return [];
+
+      if (
+        current.gmailDraftId &&
+        parsed.data.status === "Ready to send" &&
+        current.status !== "Ready to send"
+      ) {
+        throw new GmailDraftEligibilityError(
+          "Use Approve draft to change this request to Ready to send",
+          400,
+        );
+      }
+      if (
+        current.gmailDraftId &&
+        !current.dateSent &&
+        (
+          parsed.data.status === "Sent" ||
+          (parsed.data.dateSent !== undefined && parsed.data.dateSent !== null)
+        )
+      ) {
+        throw new GmailDraftEligibilityError(
+          "Use Send email now to record this Gmail draft as sent",
+          400,
+        );
+      }
+
+      const approvedContentChanged =
+        current.status === "Ready to send" &&
+        (
+          (
+            parsed.data.shortTitle !== undefined &&
+            parsed.data.shortTitle.trim() !== current.shortTitle
+          ) ||
+          (
+            parsed.data.requestText !== undefined &&
+            parsed.data.requestText.trim() !== current.requestText
+          ) ||
+          (
+            parsed.data.recipientEmail !== undefined &&
+            normalizeOptional(parsed.data.recipientEmail) !== current.recipientEmail
+          )
+        );
+      const effectiveChanges = approvedContentChanged
+        ? {
+            ...changes,
+            status: "Draft",
+            nextAction: "Review Gmail draft",
+          }
+        : changes;
+
+      return tx
+        .update(recordsRequestsTable)
+        .set(effectiveChanges)
+        .where(eq(recordsRequestsTable.id, params.data.id))
+        .returning({ id: recordsRequestsTable.id });
+    });
+    [updated] = rows;
   } catch (error) {
+    if (error instanceof GmailDraftEligibilityError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
     if (isStageOneRequestConflict(error)) {
       res.status(409).json({ error: stageOneRequestConflictMessage });
       return;
@@ -424,11 +535,10 @@ router.post(
           );
         }
 
-        const draftInput = {
-          to: request.recipientEmail,
-          subject: `${request.id} — ${request.shortTitle}`,
-          body: request.requestText,
-        };
+        const draftInput = gmailDraftInput({
+          ...request,
+          recipientEmail: request.recipientEmail,
+        });
         existingDraftId = request.gmailDraftId;
         if (body.data.createOnly && existingDraftId) {
           throw new GmailDraftEligibilityError(
@@ -449,6 +559,7 @@ router.post(
               gmailDraftId: draft.draftId,
               gmailThreadId: draft.threadId,
               gmailDraftCreatedAt: draftCreatedAt,
+              status: request.status === "Ready to send" ? "Draft" : request.status,
               nextAction: "Review Gmail draft",
             })
             .where(eq(recordsRequestsTable.id, request.id))
@@ -521,6 +632,437 @@ router.post(
         error: existingDraftId
           ? "The existing Gmail draft could not be updated"
           : "The Gmail draft could not be created",
+      });
+    }
+  },
+);
+
+router.post(
+  "/records-requests/:id/gmail-draft/approve",
+  async (req, res): Promise<void> => {
+    const params = ApproveRecordsRequestGmailDraftParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    let missingDraft = false;
+    try {
+      const result = await db.transaction(async (tx) => {
+        const [request] = await tx
+          .select(requestSelection)
+          .from(recordsRequestsTable)
+          .innerJoin(
+            publicEntitiesTable,
+            eq(recordsRequestsTable.publicEntityId, publicEntitiesTable.id),
+          )
+          .where(eq(recordsRequestsTable.id, params.data.id))
+          .for("update", { of: recordsRequestsTable });
+
+        if (!request) {
+          throw new GmailDraftEligibilityError("Records request not found", 404);
+        }
+        if (request.stage !== "Stage 1") {
+          throw new GmailDraftEligibilityError(
+            "Only Stage 1 records requests can be approved",
+            400,
+          );
+        }
+        if (request.status !== "Draft" || request.dateSent) {
+          throw new GmailDraftEligibilityError(
+            "The records request must be an unsent Draft before approval",
+            409,
+          );
+        }
+        if (!request.gmailDraftId) {
+          throw new GmailDraftEligibilityError(
+            "Create a Gmail draft before approving it",
+            409,
+          );
+        }
+        if (!isValidRecipientEmail(request.recipientEmail)) {
+          throw new GmailDraftEligibilityError(
+            "A valid recipient email is required before approval",
+            400,
+          );
+        }
+
+        let draft;
+        try {
+          draft = await gmailDraftOperations.update(
+            request.gmailDraftId,
+            gmailDraftInput({
+              ...request,
+              recipientEmail: request.recipientEmail,
+            }),
+          );
+        } catch (error) {
+          if (error instanceof GmailDraftError && error.status === 404) {
+            missingDraft = true;
+            await tx
+              .update(recordsRequestsTable)
+              .set({
+                gmailDraftId: null,
+                gmailThreadId: null,
+                gmailDraftCreatedAt: null,
+                status: "Draft",
+                nextAction: "Create Gmail draft",
+              })
+              .where(eq(recordsRequestsTable.id, request.id));
+            return null;
+          }
+          throw error;
+        }
+
+        await tx
+          .update(recordsRequestsTable)
+          .set({
+            gmailDraftId: draft.draftId,
+            gmailThreadId: draft.threadId,
+            status: "Ready to send",
+            nextAction: "Send Gmail draft",
+          })
+          .where(eq(recordsRequestsTable.id, request.id));
+        return {
+          draftId: draft.draftId,
+          requestId: request.id,
+        };
+      });
+
+      if (!result || missingDraft) {
+        res.status(409).json({
+          error: "The saved Gmail draft no longer exists. Create a new draft.",
+        });
+        return;
+      }
+      const updatedRequest = await recordsRequestGmailDraftDependencies.read(
+        result.requestId,
+      );
+      res.json(
+        ApproveRecordsRequestGmailDraftResponse.parse({
+          action: "approved",
+          draftId: result.draftId,
+          request: updatedRequest,
+        }),
+      );
+    } catch (error) {
+      if (error instanceof GmailDraftEligibilityError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
+      req.log.error(
+        {
+          err: error,
+          requestId: params.data.id,
+          gmailStatus: error instanceof GmailDraftError ? error.status : undefined,
+        },
+        "Failed to approve Gmail draft",
+      );
+      res.status(502).json({
+        error: "The Gmail draft could not be approved. Nothing was sent.",
+      });
+    }
+  },
+);
+
+router.post(
+  "/records-requests/:id/gmail-draft/send",
+  async (req, res): Promise<void> => {
+    const params = SendRecordsRequestGmailDraftParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const body = SendRecordsRequestGmailDraftBody.safeParse(req.body);
+    if (!body.success || body.data.confirmed !== true) {
+      res.status(400).json({ error: "Valid confirmation is required." });
+      return;
+    }
+
+    const sendContext: {
+      attempted: boolean;
+      reconciliation: {
+        requestId: string;
+        threadId: string;
+        to: string;
+        subject: string;
+      } | null;
+    } = {
+      attempted: false,
+      reconciliation: null,
+    };
+    const uncertainMessage =
+      "Gmail may have sent this email. Check Gmail Sent before trying again.";
+
+    const respondWithSent = async (
+      action: "sent" | "reconciled",
+      message: ConfirmedSentGmailMessage,
+      dateSent: string,
+    ) => {
+      const updatedRequest = await recordsRequestGmailDraftDependencies.read(
+        params.data.id,
+      );
+      res.json(
+        SendRecordsRequestGmailDraftResponse.parse({
+          action,
+          sentMessageId: message.messageId,
+          threadId: message.threadId,
+          sentAt: message.sentAt,
+          dateSent,
+          request: updatedRequest,
+        }),
+      );
+    };
+
+    try {
+      const outcome = await db.transaction(async (tx) => {
+        const [request] = await tx
+          .select(requestSelection)
+          .from(recordsRequestsTable)
+          .innerJoin(
+            publicEntitiesTable,
+            eq(recordsRequestsTable.publicEntityId, publicEntitiesTable.id),
+          )
+          .where(eq(recordsRequestsTable.id, params.data.id))
+          .for("update", { of: recordsRequestsTable });
+
+        if (!request) {
+          throw new GmailDraftEligibilityError("Records request not found", 404);
+        }
+
+        const markSent = async (
+          action: "sent" | "reconciled",
+          message: ConfirmedSentGmailMessage,
+        ) => {
+          const dateSent = newYorkCalendarDate(message.sentAt);
+          await tx
+            .update(recordsRequestsTable)
+            .set({
+              gmailSentMessageId: message.messageId,
+              gmailSentAt: message.sentAt,
+              gmailThreadId: message.threadId,
+              gmailDraftId: null,
+              status: "Sent",
+              dateSent,
+              nextAction: "Monitor for response",
+            })
+            .where(eq(recordsRequestsTable.id, request.id));
+          return { kind: "sent" as const, action, message, dateSent };
+        };
+
+        if (
+          request.status === "Sent" &&
+          request.gmailSentMessageId &&
+          request.gmailSentAt &&
+          request.gmailThreadId &&
+          request.dateSent
+        ) {
+          return {
+            kind: "sent" as const,
+            action: "reconciled" as const,
+            message: {
+              messageId: request.gmailSentMessageId,
+              threadId: request.gmailThreadId,
+              sentAt: request.gmailSentAt,
+            },
+            dateSent: request.dateSent,
+          };
+        }
+        if (request.stage !== "Stage 1") {
+          throw new GmailDraftEligibilityError(
+            "Only Stage 1 records requests can be sent",
+            400,
+          );
+        }
+        if (request.status !== "Ready to send" || request.dateSent) {
+          throw new GmailDraftEligibilityError(
+            "Approve the Gmail draft before sending",
+            409,
+          );
+        }
+        if (!request.gmailDraftId || !request.gmailThreadId) {
+          throw new GmailDraftEligibilityError(
+            "An existing Gmail draft and thread are required before sending",
+            409,
+          );
+        }
+        if (!isValidRecipientEmail(request.recipientEmail)) {
+          throw new GmailDraftEligibilityError(
+            "A valid recipient email is required before sending",
+            400,
+          );
+        }
+
+        const input = gmailDraftInput({
+          ...request,
+          recipientEmail: request.recipientEmail,
+        });
+        sendContext.reconciliation = {
+          requestId: request.id,
+          threadId: request.gmailThreadId,
+          to: input.to,
+          subject: input.subject,
+        };
+
+        const existingSent = await gmailDraftOperations.findSent(
+          request.gmailThreadId,
+          input,
+        );
+        if (existingSent) {
+          return markSent("reconciled", existingSent);
+        }
+
+        let refreshedDraft;
+        try {
+          refreshedDraft = await gmailDraftOperations.update(
+            request.gmailDraftId,
+            input,
+          );
+        } catch (error) {
+          if (error instanceof GmailDraftError && error.status === 404) {
+            await tx
+              .update(recordsRequestsTable)
+              .set({
+                gmailDraftId: null,
+                gmailThreadId: null,
+                gmailDraftCreatedAt: null,
+                status: "Draft",
+                nextAction: "Create Gmail draft",
+              })
+              .where(eq(recordsRequestsTable.id, request.id));
+            return { kind: "missing" as const };
+          }
+          throw error;
+        }
+
+        sendContext.reconciliation = {
+          ...sendContext.reconciliation,
+          threadId: refreshedDraft.threadId,
+        };
+        await tx
+          .update(recordsRequestsTable)
+          .set({ gmailThreadId: refreshedDraft.threadId })
+          .where(eq(recordsRequestsTable.id, request.id));
+
+        if (refreshedDraft.threadId !== request.gmailThreadId) {
+          const existingOnRefreshedThread =
+            await gmailDraftOperations.findSent(refreshedDraft.threadId, input);
+          if (existingOnRefreshedThread) {
+            return markSent("reconciled", existingOnRefreshedThread);
+          }
+        }
+
+        sendContext.attempted = true;
+        try {
+          const sent = await gmailDraftOperations.send(refreshedDraft.draftId);
+          await recordsRequestGmailDraftDependencies.afterSendBeforePersistence();
+          return markSent("sent", sent);
+        } catch (error) {
+          req.log.warn(
+            {
+              err: error,
+              requestId: request.id,
+              draftId: refreshedDraft.draftId,
+            },
+            "Gmail send returned an error; checking Gmail Sent",
+          );
+          try {
+            const reconciled = await gmailDraftOperations.findSent(
+              refreshedDraft.threadId,
+              input,
+            );
+            if (reconciled) return markSent("reconciled", reconciled);
+          } catch (reconcileError) {
+            req.log.warn(
+              { err: reconcileError, requestId: request.id },
+              "Gmail Sent reconciliation failed after send error",
+            );
+          }
+          return { kind: "uncertain" as const };
+        }
+      });
+      await recordsRequestGmailDraftDependencies.afterSendTransactionCommit();
+
+      if (outcome.kind === "missing") {
+        res.status(409).json({
+          error: "The saved Gmail draft no longer exists. Create a new draft.",
+        });
+        return;
+      }
+      if (outcome.kind === "uncertain") {
+        res.status(502).json({ error: uncertainMessage });
+        return;
+      }
+      await respondWithSent(outcome.action, outcome.message, outcome.dateSent);
+    } catch (error) {
+      if (error instanceof GmailDraftEligibilityError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
+
+      if (sendContext.attempted && sendContext.reconciliation) {
+        try {
+          const reconciled = await gmailDraftOperations.findSent(
+            sendContext.reconciliation.threadId,
+            {
+              to: sendContext.reconciliation.to,
+              subject: sendContext.reconciliation.subject,
+            },
+          );
+          if (reconciled) {
+            const dateSent = newYorkCalendarDate(reconciled.sentAt);
+            await db.transaction(async (tx) => {
+              await tx
+                .select({ id: recordsRequestsTable.id })
+                .from(recordsRequestsTable)
+                .where(
+                  eq(
+                    recordsRequestsTable.id,
+                    sendContext.reconciliation!.requestId,
+                  ),
+                )
+                .for("update", { of: recordsRequestsTable });
+              await tx
+                .update(recordsRequestsTable)
+                .set({
+                  gmailSentMessageId: reconciled.messageId,
+                  gmailSentAt: reconciled.sentAt,
+                  gmailThreadId: reconciled.threadId,
+                  gmailDraftId: null,
+                  status: "Sent",
+                  dateSent,
+                  nextAction: "Monitor for response",
+                })
+                .where(
+                  eq(
+                    recordsRequestsTable.id,
+                    sendContext.reconciliation!.requestId,
+                  ),
+                );
+            });
+            await respondWithSent("reconciled", reconciled, dateSent);
+            return;
+          }
+        } catch (reconcileError) {
+          req.log.warn(
+            { err: reconcileError, requestId: params.data.id },
+            "Gmail Sent reconciliation failed after uncertain send",
+          );
+        }
+      }
+
+      req.log.error(
+        {
+          err: error,
+          requestId: params.data.id,
+          gmailStatus: error instanceof GmailDraftError ? error.status : undefined,
+        },
+        "Failed to send Gmail draft",
+      );
+      res.status(502).json({
+        error: sendContext.attempted
+          ? uncertainMessage
+          : "Gmail Sent could not be checked. Nothing was sent.",
       });
     }
   },

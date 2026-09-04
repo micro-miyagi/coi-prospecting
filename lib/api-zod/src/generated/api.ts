@@ -283,6 +283,8 @@ export const ListRecordsRequestsResponseItem = zod.object({
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
   "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
+  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -341,6 +343,8 @@ export const CreateRecordsRequestResponse = zod.object({
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
   "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
+  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -437,6 +441,8 @@ export const GetRecordsRequestResponse = zod.object({
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
   "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
+  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -496,6 +502,8 @@ export const UpdateRecordsRequestResponse = zod.object({
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
   "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
+  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -542,6 +550,103 @@ export const CreateOrUpdateRecordsRequestGmailDraftResponse = zod.object({
   "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
   "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
   "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
+  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+
+
+/**
+ * @summary Approve an existing Stage 1 Gmail draft without sending it
+ */
+export const ApproveRecordsRequestGmailDraftParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ApproveRecordsRequestGmailDraftResponse = zod.object({
+  "action": zod.enum(['approved']),
+  "draftId": zod.string(),
+  "request": zod.object({
+  "id": zod.string().describe('Permanent records request ID'),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string().nullable(),
+  "state": zod.string()
+}),
+  "state": zod.string(),
+  "shortTitle": zod.string(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "recordsStartDate": zod.string().nullable(),
+  "recordsEndDate": zod.string().nullable(),
+  "dateSent": zod.string().nullable(),
+  "externalCaseNumber": zod.string().nullable(),
+  "nextAction": zod.string().nullable(),
+  "followUpDate": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
+  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
+  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+
+
+/**
+ * @summary Send one approved Stage 1 Gmail draft immediately
+ */
+export const SendRecordsRequestGmailDraftParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SendRecordsRequestGmailDraftBody = zod.object({
+  "confirmed": zod.boolean()
+})
+
+export const SendRecordsRequestGmailDraftResponse = zod.object({
+  "action": zod.enum(['sent', 'reconciled']),
+  "sentMessageId": zod.string(),
+  "threadId": zod.string(),
+  "sentAt": zod.coerce.date(),
+  "dateSent": zod.string(),
+  "request": zod.object({
+  "id": zod.string().describe('Permanent records request ID'),
+  "publicEntityId": zod.string(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string().nullable(),
+  "state": zod.string()
+}),
+  "state": zod.string(),
+  "shortTitle": zod.string(),
+  "stage": zod.enum(['Stage 1', 'Stage 2']),
+  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
+  "requestText": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "recordsStartDate": zod.string().nullable(),
+  "recordsEndDate": zod.string().nullable(),
+  "dateSent": zod.string().nullable(),
+  "externalCaseNumber": zod.string().nullable(),
+  "nextAction": zod.string().nullable(),
+  "followUpDate": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
+  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
+  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
+  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
+  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

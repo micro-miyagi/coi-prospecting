@@ -479,6 +479,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /records-requests/{id}/gmail-draft/approve:
+    post:
+      summary: Approve an existing Stage 1 Gmail draft without sending it
+      operationId: approveRecordsRequestGmailDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Gmail draft approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GmailDraftApprovalResult"
+        "400":
+          description: Request is not eligible for approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Existing Gmail draft is unavailable or request is not in Draft status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Gmail draft could not be approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /records-requests/{id}/gmail-draft/send:
+    post:
+      summary: Send one approved Stage 1 Gmail draft immediately
+      operationId: sendRecordsRequestGmailDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GmailDraftSendInput"
+      responses:
+        "200":
+          description: Gmail draft sent or reconciled from Gmail Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GmailDraftSendResult"
+        "400":
+          description: Request is not eligible to send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Records request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Gmail draft is missing or request is not ready to send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Gmail may have sent the email but the result cannot be confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /records-requests/{requestId}/deliveries:
     parameters:
       - name: requestId
@@ -3185,6 +3273,13 @@ components:
           type: ["string", "null"]
           format: date-time
           description: Date and time the current Gmail draft was first created
+        gmailSentMessageId:
+          type: ["string", "null"]
+          description: Unique Gmail message ID for the confirmed sent email
+        gmailSentAt:
+          type: ["string", "null"]
+          format: date-time
+          description: Exact Gmail timestamp for the confirmed sent email
         createdAt:
           type: string
           format: date-time
@@ -3212,6 +3307,8 @@ components:
         - gmailDraftId
         - gmailThreadId
         - gmailDraftCreatedAt
+        - gmailSentMessageId
+        - gmailSentAt
         - createdAt
         - updatedAt
     RecordsRequestInput:
@@ -3311,6 +3408,54 @@ components:
         - action
         - draftId
         - createdAt
+        - request
+    GmailDraftApprovalResult:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+            - approved
+        draftId:
+          type: string
+        request:
+          $ref: "#/components/schemas/RecordsRequest"
+      required:
+        - action
+        - draftId
+        - request
+    GmailDraftSendInput:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+      required:
+        - confirmed
+    GmailDraftSendResult:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+            - sent
+            - reconciled
+        sentMessageId:
+          type: string
+        threadId:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        dateSent:
+          type: string
+        request:
+          $ref: "#/components/schemas/RecordsRequest"
+      required:
+        - action
+        - sentMessageId
+        - threadId
+        - sentAt
+        - dateSent
         - request
     GmailReplyMatch:
       type: object

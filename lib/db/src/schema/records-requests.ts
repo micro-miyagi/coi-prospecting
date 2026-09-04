@@ -31,6 +31,8 @@ export const recordsRequestsTable = pgTable(
     gmailDraftCreatedAt: timestamp("gmail_draft_created_at", {
       withTimezone: true,
     }),
+    gmailSentMessageId: text("gmail_sent_message_id"),
+    gmailSentAt: timestamp("gmail_sent_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -55,6 +57,9 @@ export const recordsRequestsTable = pgTable(
       .where(
         sql`${table.stage} = 'Stage 1' and ${table.recordsStartDate} is not null and ${table.recordsEndDate} is not null`,
       ),
+    gmailSentMessageUnique: uniqueIndex(
+      "records_requests_gmail_sent_message_idx",
+    ).on(table.gmailSentMessageId),
   }),
 );
 

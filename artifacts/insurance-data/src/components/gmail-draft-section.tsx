@@ -1,14 +1,28 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, LoaderCircle, MailPlus, RefreshCw } from 'lucide-react';
+import { CheckCircle2, LoaderCircle, MailPlus, RefreshCw, Send, ShieldCheck } from 'lucide-react';
 import {
   getGetRecordsRequestQueryKey,
   getListRecordsRequestsQueryKey,
+  useApproveRecordsRequestGmailDraft,
   useCreateOrUpdateRecordsRequestGmailDraft,
+  useSendRecordsRequestGmailDraft,
 } from '@workspace/api-client-react';
 import type { GmailDraftResultAction, RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { isValidRecipientEmail } from '@/lib/gmail-draft-batch';
+import { serverErrorMessage } from '@/lib/server-error-message';
 
 function dateTimeLabel(value: string) {
   const date = new Date(value);
@@ -24,28 +38,81 @@ function dateTimeLabel(value: string) {
 
 export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const queryClient = useQueryClient();
-  const mutation = useCreateOrUpdateRecordsRequestGmailDraft();
+  const draftMutation = useCreateOrUpdateRecordsRequestGmailDraft();
+  const approveMutation = useApproveRecordsRequestGmailDraft();
+  const sendMutation = useSendRecordsRequestGmailDraft();
   const [confirmation, setConfirmation] = useState<GmailDraftResultAction | null>(null);
+  const [approved, setApproved] = useState(false);
   const hasEmail = isValidRecipientEmail(request.recipientEmail);
-  const eligible = request.stage === 'Stage 1'
+  const draftEligible = request.stage === 'Stage 1'
     && ['Draft', 'Ready to send'].includes(request.status)
     && !request.dateSent
     && hasEmail;
-
-  if (!hasEmail) return null;
-
   const existingDraft = Boolean(request.gmailDraftId);
+  const canApprove = request.stage === 'Stage 1'
+    && request.status === 'Draft'
+    && existingDraft
+    && !request.dateSent
+    && hasEmail;
+  const canSend = request.stage === 'Stage 1'
+    && request.status === 'Ready to send'
+    && existingDraft
+    && !request.dateSent
+    && hasEmail;
+  const sent = request.status === 'Sent'
+    && Boolean(request.gmailSentMessageId)
+    && Boolean(request.gmailSentAt);
   const subject = `${request.id} — ${request.shortTitle}`;
+
+  const cacheRequest = (updated: RecordsRequest) => {
+    queryClient.setQueryData(getGetRecordsRequestQueryKey(request.id), updated);
+    queryClient.invalidateQueries({ queryKey: getListRecordsRequestsQueryKey() });
+  };
 
   const handleDraft = () => {
     setConfirmation(null);
-    mutation.mutate(
+    setApproved(false);
+    draftMutation.mutate(
       { id: request.id, data: { createOnly: false } },
       {
         onSuccess: (result) => {
-          queryClient.setQueryData(getGetRecordsRequestQueryKey(request.id), result.request);
-          queryClient.invalidateQueries({ queryKey: getListRecordsRequestsQueryKey() });
+          cacheRequest(result.request);
           setConfirmation(result.action);
+        },
+      },
+    );
+  };
+
+  const handleApprove = () => {
+    setConfirmation(null);
+    setApproved(false);
+    approveMutation.mutate(
+      { id: request.id },
+      {
+        onSuccess: (result) => {
+          cacheRequest(result.request);
+          setApproved(true);
+        },
+        onError: () => {
+          queryClient.invalidateQueries({
+            queryKey: getGetRecordsRequestQueryKey(request.id),
+          });
+        },
+      },
+    );
+  };
+
+  const handleSend = () => {
+    sendMutation.mutate(
+      { id: request.id, data: { confirmed: true } },
+      {
+        onSuccess: (result) => {
+          cacheRequest(result.request);
+        },
+        onError: () => {
+          queryClient.invalidateQueries({
+            queryKey: getGetRecordsRequestQueryKey(request.id),
+          });
         },
       },
     );
@@ -58,20 +125,91 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary/70">Outgoing email</p>
           <h2 className="mt-2 font-serif text-[24px] tracking-[-0.03em]">Gmail draft</h2>
           <p className="mt-1 max-w-[650px] text-xs leading-5 text-muted-foreground">
-            Create an unsent draft from the current request language. This action never sends the email or changes the request status.
+            Review the complete email, approve the saved Gmail draft, and send one Stage 1 request at a time.
           </p>
         </div>
-        {eligible && (
-          <Button
-            type="button"
-            className="gap-2 self-start"
-            disabled={mutation.isPending}
-            onClick={handleDraft}
-            data-testid="button-create-update-gmail-draft"
-          >
-            {mutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : existingDraft ? <RefreshCw size={15} /> : <MailPlus size={15} />}
-            {mutation.isPending ? 'Saving Gmail draft…' : existingDraft ? 'Update Gmail draft' : 'Create Gmail draft'}
-          </Button>
+        {!sent && (
+          <div className="flex flex-wrap gap-2">
+            {draftEligible && (
+              <Button
+                type="button"
+                variant={existingDraft ? 'outline' : 'default'}
+                className="gap-2 self-start"
+                disabled={draftMutation.isPending || approveMutation.isPending || sendMutation.isPending}
+                onClick={handleDraft}
+                data-testid="button-create-update-gmail-draft"
+              >
+                {draftMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : existingDraft ? <RefreshCw size={15} /> : <MailPlus size={15} />}
+                {draftMutation.isPending ? 'Saving Gmail draft…' : existingDraft ? 'Update Gmail draft' : 'Create Gmail draft'}
+              </Button>
+            )}
+            {canApprove && (
+              <Button
+                type="button"
+                className="gap-2 self-start"
+                disabled={draftMutation.isPending || approveMutation.isPending || sendMutation.isPending}
+                onClick={handleApprove}
+                data-testid="button-approve-gmail-draft"
+              >
+                {approveMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
+                {approveMutation.isPending ? 'Approving draft…' : 'Approve draft'}
+              </Button>
+            )}
+            {canSend && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    type="button"
+                    className="gap-2 self-start"
+                    disabled={draftMutation.isPending || approveMutation.isPending || sendMutation.isPending}
+                    data-testid="button-open-send-gmail-confirmation"
+                  >
+                    {sendMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <Send size={15} />}
+                    Send email now
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto" data-testid="dialog-send-gmail-confirmation">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Send this email now?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Review every field below. Gmail will send the existing saved draft immediately.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <div className="space-y-4 rounded-md border border-border bg-muted/20 p-4 text-sm">
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Public entity</p>
+                      <p className="mt-1 font-semibold" data-testid="text-send-confirmation-entity">{request.publicEntity.officialName}</p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Recipient</p>
+                      <p className="mt-1 break-all" data-testid="text-send-confirmation-recipient">{request.recipientEmail}</p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Subject</p>
+                      <p className="mt-1" data-testid="text-send-confirmation-subject">{subject}</p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Complete email body</p>
+                      <p className="mt-1 whitespace-pre-wrap leading-6" data-testid="text-send-confirmation-body">{request.requestText}</p>
+                    </div>
+                  </div>
+                  <p className="rounded-md border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm font-semibold text-destructive">
+                    This sends the email immediately and cannot be undone.
+                  </p>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={sendMutation.isPending}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      disabled={sendMutation.isPending}
+                      onClick={handleSend}
+                      data-testid="button-confirm-send-gmail"
+                    >
+                      Send email now
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </div>
         )}
       </div>
 
@@ -86,6 +224,11 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
         </div>
       </div>
 
+      <div className="mt-5 border-t border-border/75 pt-5">
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Complete Request Text</p>
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-foreground/85" data-testid="text-gmail-draft-body">{request.requestText}</p>
+      </div>
+
       {request.gmailDraftId && request.gmailDraftCreatedAt && (
         <div className="mt-5 rounded-md border border-chart-3/25 bg-chart-3/8 px-4 py-3" data-testid="status-existing-gmail-draft">
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -98,7 +241,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
         </div>
       )}
 
-      {!eligible && (
+      {!draftEligible && !sent && (
         <p className="mt-5 rounded-md border border-border bg-muted/35 px-4 py-3 text-xs text-muted-foreground" data-testid="status-gmail-draft-ineligible">
           Only unsent Stage 1 requests in Draft or Ready to send status can use Gmail drafts.
         </p>
@@ -110,9 +253,38 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
         </div>
       )}
 
-      {mutation.isError && (
+      {approved && (
+        <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-3 text-sm text-foreground" role="status" data-testid="confirmation-gmail-draft-approved">
+          <span className="font-semibold">Draft approved — not sent.</span> Gmail saved the recipient, subject, and complete Request Text. The request is Ready to send.
+        </div>
+      )}
+
+      {sent && (
+        <div className="mt-5 rounded-md border border-chart-3/30 bg-chart-3/10 px-4 py-4" role="status" data-testid="confirmation-gmail-sent">
+          <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 size={16} className="text-chart-3" /> Sent</p>
+          <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+            <div><dt className="text-muted-foreground">Recipient</dt><dd className="mt-1 break-all">{request.recipientEmail}</dd></div>
+            <div><dt className="text-muted-foreground">Subject</dt><dd className="mt-1">{subject}</dd></div>
+            <div><dt className="text-muted-foreground">Sent date and time</dt><dd className="mt-1">{request.gmailSentAt ? dateTimeLabel(request.gmailSentAt) : 'Unknown date'}</dd></div>
+            <div><dt className="text-muted-foreground">Gmail message ID</dt><dd className="mt-1 break-all font-mono">{request.gmailSentMessageId}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-muted-foreground">Gmail thread ID</dt><dd className="mt-1 break-all font-mono">{request.gmailThreadId}</dd></div>
+          </dl>
+        </div>
+      )}
+
+      {draftMutation.isError && (
         <div className="mt-5 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert" data-testid="error-gmail-draft">
           The Gmail draft could not be {existingDraft ? 'updated' : 'created'}. Nothing was sent.
+        </div>
+      )}
+      {approveMutation.isError && (
+        <div className="mt-5 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert" data-testid="error-gmail-draft-approval">
+          {serverErrorMessage(approveMutation.error) ?? 'The Gmail draft could not be approved. Nothing was sent.'}
+        </div>
+      )}
+      {sendMutation.isError && (
+        <div className="mt-5 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert" data-testid="error-gmail-draft-send">
+          {serverErrorMessage(sendMutation.error) ?? 'Gmail may have sent this email. Check Gmail Sent before trying again.'}
         </div>
       )}
     </section>
