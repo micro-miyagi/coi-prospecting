@@ -112,8 +112,10 @@ const server = app.listen(0);
 const address = server.address() as AddressInfo;
 const baseUrl = `http://127.0.0.1:${address.port}/api`;
 let sequenceNumber = 1_500_000_000;
+let activeFake: FakeGmailDraftAdapter | null = null;
 
 function installFakeGmail(fake: GmailDraftOperations) {
+  activeFake = fake as FakeGmailDraftAdapter;
   gmailDraftOperations.create = fake.create;
   gmailDraftOperations.update = fake.update;
   gmailDraftOperations.delete = fake.delete;
@@ -171,19 +173,22 @@ async function approveDraft(requestId: string) {
 
 async function sendDraft(requestId: string) {
   const request = await readRequest(requestId);
-  const sentBefore = new Set(request.gmailSentMessageId ? [request.gmailDraftId ?? ""] : []);
+  const sentCountBefore = activeFake?.sentDraftIds.length ?? 0;
   try {
     const result = await sendStageOneGmailJob(requestId);
+    const saved = await readRequest(requestId);
     return new TestResponse(200, {
-      action: sentBefore.has(request.gmailDraftId ?? "") ? "reconciled" : "sent",
+      action: (activeFake?.sentDraftIds.length ?? 0) === sentCountBefore
+        ? "reconciled"
+        : "sent",
       sentMessageId: result.sentMessageId,
-      threadId: result.sentAt ? (await readRequest(requestId)).gmailThreadId : undefined,
-      dateSent: (await readRequest(requestId)).dateSent,
+      threadId: saved.gmailThreadId,
+      dateSent: saved.dateSent,
     });
   } catch (error) {
     const saved = await readRequest(requestId);
     if (error instanceof StageOneGmailSendError) {
-      const status = saved.status === "Draft" ? 409 : error.requiresReview ? 502 : 409;
+      const status = saved.status === "Draft" || error.requiresReview ? 409 : 409;
       return new TestResponse(status, {
         error: error.message.includes("uncertain")
           ? "Gmail may have sent this email. Check Gmail Sent before trying again."
