@@ -502,7 +502,7 @@ test("keeps the Gmail draft when a post-commit read fails", async () => {
   assert.equal(saved.nextAction, "Review Gmail draft");
 });
 
-test.skip("legacy immediate send was replaced by the controlled worker queue", async () => {
+test("controlled worker sends the approved draft exactly once", async () => {
   const fake = new FakeGmailDraftAdapter();
   const createdAt = new Date("2026-09-01T12:00:00.000Z");
   fake.nextThreadId = "refreshed-send-thread";
@@ -563,7 +563,7 @@ test.skip("legacy immediate send was replaced by the controlled worker queue", a
   assert.equal(saved.nextAction, "Monitor for response");
 });
 
-test.skip("legacy immediate-send eligibility moved to queue validation", async () => {
+test("shared send service enforces Stage 1 eligibility before Gmail", async () => {
   const fake = new FakeGmailDraftAdapter();
   installFakeGmail(fake);
   const requests = await Promise.all([
@@ -600,7 +600,7 @@ test.skip("legacy immediate-send eligibility moved to queue validation", async (
   assert.equal(fake.sentDraftIds.length, 0);
 });
 
-test.skip("legacy immediate-send reconciliation moved to the worker", async () => {
+test("worker reconciles Gmail Sent before sending", async () => {
   const fake = new FakeGmailDraftAdapter();
   const createdAt = new Date("2026-09-01T10:00:00.000Z");
   fake.sentMessage = {
@@ -630,7 +630,7 @@ test.skip("legacy immediate-send reconciliation moved to the worker", async () =
   assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
-test.skip("legacy HTTP send concurrency moved to worker tests", async () => {
+test("concurrent shared sends result in one confirmed Gmail send", async () => {
   const fake = new FakeGmailDraftAdapter();
   const createdAt = new Date("2026-09-02T18:00:00.000Z");
   fake.sendDelayMs = 75;
@@ -662,7 +662,7 @@ test.skip("legacy HTTP send concurrency moved to worker tests", async () => {
   assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
-test.skip("legacy immediate-send uncertainty moved to the worker", async () => {
+test("uncertain Gmail results remain unresolved for review", async () => {
   const fake = new FakeGmailDraftAdapter();
   const createdAt = new Date("2026-09-02T17:00:00.000Z");
   fake.sendErrorAfterSending = new GmailDraftError(
@@ -690,7 +690,7 @@ test.skip("legacy immediate-send uncertainty moved to the worker", async () => {
   assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
-test.skip("legacy immediate-send persistence reconciliation moved to the worker", async () => {
+test("send persistence uncertainty reconciles Gmail Sent", async () => {
   const fake = new FakeGmailDraftAdapter();
   const createdAt = new Date("2026-09-02T16:00:00.000Z");
   installFakeGmail(fake);
@@ -720,7 +720,7 @@ test.skip("legacy immediate-send persistence reconciliation moved to the worker"
   assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
-test.skip("legacy immediate-send commit reconciliation moved to the worker", async () => {
+test("post-commit persistence uncertainty reconciles Gmail Sent", async () => {
   const fake = new FakeGmailDraftAdapter();
   const createdAt = new Date("2026-09-02T15:00:00.000Z");
   installFakeGmail(fake);
@@ -750,7 +750,7 @@ test.skip("legacy immediate-send commit reconciliation moved to the worker", asy
   assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
 });
 
-test.skip("legacy immediate-send uncertain outcome moved to the worker", async () => {
+test("pre-send Gmail uncertainty does not claim delivery", async () => {
   const fake = new FakeGmailDraftAdapter();
   fake.sendError = new GmailDraftError("Uncertain Gmail failure", 503);
   installFakeGmail(fake);
@@ -776,7 +776,7 @@ test.skip("legacy immediate-send uncertain outcome moved to the worker", async (
   assert.equal(saved.dateSent, null);
 });
 
-test.skip("legacy immediate-send missing draft moved to the worker", async () => {
+test("missing Gmail drafts reset the request safely", async () => {
   const fake = new FakeGmailDraftAdapter();
   fake.updateError = new GmailDraftError("Draft not found", 404);
   installFakeGmail(fake);
@@ -801,7 +801,7 @@ test.skip("legacy immediate-send missing draft moved to the worker", async () =>
   assert.equal(saved.nextAction, "Create Gmail draft");
 });
 
-test.skip("legacy immediate-send missing thread moved to queue validation", async () => {
+test("missing Gmail threads and drafts reset the request safely", async () => {
   const fake = new FakeGmailDraftAdapter();
   fake.findSentError = new GmailDraftError("Thread not found", 404);
   fake.updateError = new GmailDraftError("Draft not found", 404);
@@ -829,7 +829,7 @@ test.skip("legacy immediate-send missing thread moved to queue validation", asyn
   assert.equal(saved.nextAction, "Create Gmail draft");
 });
 
-test.skip("legacy immediate-send idempotency moved to worker reconciliation", async () => {
+test("existing sent evidence blocks edits and re-sends", async () => {
   const fake = new FakeGmailDraftAdapter();
   installFakeGmail(fake);
   const sentAt = new Date("2026-09-03T14:30:00.000Z");
@@ -882,7 +882,7 @@ test.skip("legacy immediate-send idempotency moved to worker reconciliation", as
   assert.equal(fake.createdInputs.length, 0);
 });
 
-test.skip("legacy immediate-send sent-evidence guard moved to worker", async () => {
+test("incomplete sent evidence is fail-closed", async () => {
   const fake = new FakeGmailDraftAdapter();
   installFakeGmail(fake);
   const request = await createRequest({
@@ -909,7 +909,7 @@ test.skip("legacy immediate-send sent-evidence guard moved to worker", async () 
   assert.equal(fake.findSentInputs.length, 0);
 });
 
-test.skip("legacy immediate-send evidence consistency moved to worker", async () => {
+test("contradictory sent evidence is fail-closed", async () => {
   const fake = new FakeGmailDraftAdapter();
   installFakeGmail(fake);
   const sentAt = new Date("2026-09-03T23:30:00.000Z");
