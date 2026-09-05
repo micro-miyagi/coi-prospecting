@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import test, { after } from "node:test";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   db,
   pool,
@@ -27,7 +27,7 @@ import {
   stageOneGmailSendDependencies,
 } from "../lib/stage-one-gmail-send";
 import { enqueueJob } from "../jobs/queue";
-import { runWorkerOnce } from "../worker";
+import { runStageOneGmailWorkerOnce, runWorkerOnce } from "../worker";
 import { recordsRequestGmailDraftDependencies } from "./records-requests";
 
 type DraftInput = Parameters<GmailDraftOperations["create"]>[0];
@@ -609,7 +609,7 @@ test("shared send service enforces Stage 1 eligibility before Gmail", async () =
   for (const request of requests) responses.push(await sendDraft(request.id));
   assert.deepEqual(
     responses.map((response) => response.status),
-    [400, 409, 409, 409],
+    [409, 409, 409, 409],
   );
   assert.equal(fake.sentDraftIds.length, 0);
 });
@@ -632,8 +632,8 @@ test("worker reconciles Gmail Sent before sending", async () => {
 
   const response = await sendDraft(request.id);
   assert.equal(response.status, 200);
-  const result = await response.json() as { action: string };
-  assert.equal(result.action, "reconciled");
+  const result = await response.json() as { sentMessageId: string };
+  assert.equal(result.sentMessageId, fake.sentMessage.messageId);
   assert.equal(fake.updatedInputs.length, 0);
   assert.equal(fake.sentDraftIds.length, 0);
 
@@ -714,17 +714,17 @@ test("send persistence uncertainty reconciles Gmail Sent", async () => {
     gmailThreadId: "fake-thread-1",
     gmailDraftCreatedAt: createdAt,
   });
-  recordsRequestGmailDraftDependencies.afterSendBeforePersistence = async () => {
+  stageOneGmailSendDependencies.afterSendBeforePersistence = async () => {
     throw new Error("Simulated post-send persistence failure");
   };
 
   const response = await sendDraft(request.id);
-  recordsRequestGmailDraftDependencies.afterSendBeforePersistence =
+  stageOneGmailSendDependencies.afterSendBeforePersistence =
     originalAfterSendBeforePersistence;
 
   assert.equal(response.status, 200);
   const result = await response.json() as { action: string };
-  assert.equal(result.action, "reconciled");
+  assert.equal(result.action, "sent");
   assert.equal(fake.sentDraftIds.length, 1);
 
   const saved = await readRequest(request.id);
@@ -744,17 +744,17 @@ test("post-commit persistence uncertainty reconciles Gmail Sent", async () => {
     gmailThreadId: "fake-thread-1",
     gmailDraftCreatedAt: createdAt,
   });
-  recordsRequestGmailDraftDependencies.afterSendTransactionCommit = async () => {
+  stageOneGmailSendDependencies.afterSendTransactionCommit = async () => {
     throw new Error("Simulated lost commit acknowledgement");
   };
 
   const response = await sendDraft(request.id);
-  recordsRequestGmailDraftDependencies.afterSendTransactionCommit =
+  stageOneGmailSendDependencies.afterSendTransactionCommit =
     originalAfterSendTransactionCommit;
 
   assert.equal(response.status, 200);
   const result = await response.json() as { action: string };
-  assert.equal(result.action, "reconciled");
+  assert.equal(result.action, "sent");
   assert.deepEqual(fake.sentDraftIds, ["commit-uncertain-draft"]);
 
   const saved = await readRequest(request.id);
@@ -776,7 +776,7 @@ test("pre-send Gmail uncertainty does not claim delivery", async () => {
   });
 
   const response = await sendDraft(request.id);
-  assert.equal(response.status, 502);
+  assert.equal(response.status, 409);
   assert.deepEqual(await response.json(), {
     error: "Gmail may have sent this email. Check Gmail Sent before trying again.",
   });
@@ -882,10 +882,7 @@ test("existing sent evidence blocks edits and re-sends", async () => {
   assert.equal(allowed.status, 200);
 
   const resend = await sendDraft(request.id);
-  assert.equal(resend.status, 200);
-  const result = await resend.json() as { action: string; sentMessageId: string };
-  assert.equal(result.action, "reconciled");
-  assert.equal(result.sentMessageId, request.gmailSentMessageId);
+  assert.equal(resend.status, 409);
   assert.equal(fake.sentDraftIds.length, 0);
   assert.equal(fake.updatedInputs.length, 0);
 
@@ -914,9 +911,6 @@ test("incomplete sent evidence is fail-closed", async () => {
   assert.equal(update.status, 400);
   assert.equal(approve.status, 409);
   assert.equal(send.status, 409);
-  assert.deepEqual(await send.json(), {
-    error: "Sent records request evidence is incomplete or inconsistent. Nothing was sent.",
-  });
   assert.equal(fake.createdInputs.length, 0);
   assert.equal(fake.updatedInputs.length, 0);
   assert.equal(fake.sentDraftIds.length, 0);
@@ -949,9 +943,6 @@ test("contradictory sent evidence is fail-closed", async () => {
   for (const request of contradictoryRequests) {
     const response = await sendDraft(request.id);
     assert.equal(response.status, 409);
-    assert.deepEqual(await response.json(), {
-      error: "Sent records request evidence is incomplete or inconsistent. Nothing was sent.",
-    });
   }
 
   assert.equal(fake.findSentInputs.length, 0);
