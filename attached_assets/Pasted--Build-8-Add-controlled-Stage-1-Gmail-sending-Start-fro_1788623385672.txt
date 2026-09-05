@@ -1,0 +1,239 @@
+# Build 8: Add controlled Stage 1 Gmail sending
+
+Start from the current clean `main` branch. Read the current code before making changes.
+
+First, synchronize Replit with `github/main`. The current Replit-only commit is empty, so push it without changing any code.
+
+## Goal
+
+Allow approved Stage 1 Gmail drafts to be added to a send queue and sent at a controlled pace.
+
+The queue must start paused.
+
+Do not send any live emails while building or testing.
+
+## Reuse the current system
+
+Reuse:
+
+* The existing `processing_jobs` queue
+* The existing worker
+* Existing review items
+* Existing Stage 1 draft approval
+* Existing Gmail send and reconciliation protections
+* Existing OpenAPI and React Query patterns
+
+Do not create another queue, worker system, or Gmail send process.
+
+Move the existing Gmail send logic into one shared server service if needed.
+
+Only the worker may perform the actual Gmail send.
+
+## Send settings
+
+Add one Stage 1 send-settings record with these defaults:
+
+* Paused: Yes
+* Daily limit: 25
+* Sending days: Monday through Friday
+* Sending window: 9:00 AM to 4:00 PM
+* Time zone: `America/New_York`
+* Minimum time between confirmed sends: 10 minutes
+
+Allow these settings to be changed from the existing Stage 1 Gmail page.
+
+If the settings cannot be read, treat the queue as paused.
+
+Do not build a general settings system.
+
+## Stage 1 Gmail page
+
+Keep the existing page and add a third section:
+
+1. Create drafts
+2. Approve drafts
+3. Send queue
+
+The Send queue should:
+
+* Show Stage 1 requests that are `Ready to send`
+* Require a valid Gmail draft and recipient
+* Allow individual selection
+* Include Select all shown and Clear selection
+* Show the Custodian, request ID, recipient, subject, and full email body
+* Show a preview before queueing
+* Explain that queueing does not send immediately
+* Require confirmation
+* Create one processing job per selected request
+* Prevent duplicate jobs for the same request
+
+Queueing must not change the request to `Sent`.
+
+## Remove immediate sending
+
+The Request detail page currently has a “Send email now” action.
+
+Replace it with “Add to send queue.”
+
+No browser or normal API request should send an email immediately after Build 8. All actual sends must go through the worker.
+
+## Worker behavior
+
+Add one Stage 1 Gmail send handler to the existing worker.
+
+Each worker run should send no more than one email.
+
+Before sending, check:
+
+* The queue is not paused
+* Today is an allowed sending day
+* The current time is inside the New York sending window
+* Today’s confirmed sends are below the daily limit
+* At least 10 minutes have passed since the last confirmed send
+* The request is still Stage 1
+* The request is still `Ready to send`
+* The Gmail draft and recipient still exist
+* The request has not already been sent
+
+Use the existing Gmail reconciliation protections before sending.
+
+Make sure two workers cannot send emails at the same time.
+
+If an email cannot be sent yet because of the schedule, daily limit, spacing, or paused status, leave it pending for later. This must not use a retry attempt.
+
+## Send results
+
+After Gmail confirms the send:
+
+* Store the Gmail message ID
+* Store the Gmail thread ID
+* Store the confirmed send time
+* Preserve the original draft-created time
+* Clear the active draft ID
+* Change the request to `Sent`
+* Set the sent date using the New York calendar date
+* Set the next action to monitor for a response
+
+If Gmail may have sent the email but the result is uncertain:
+
+* Do not retry automatically
+* Pause the queue
+* Create one review item linked to the request and job
+
+If Gmail returns an authentication or sending-limit error:
+
+* Pause the queue
+* Create one review item
+* Do not retry automatically
+
+## Queue controls
+
+Show:
+
+* Whether the queue is paused
+* Pending jobs
+* Confirmed sends
+* Failed jobs
+* Items needing review
+* Current send settings
+* Pause button
+* Start or Resume button
+
+Starting or resuming the queue must require confirmation.
+
+Do not add review-item editing or resolution in this build.
+
+## Scheduling
+
+Do not add a timer inside Express.
+
+Add or confirm one command that:
+
+* Processes only Stage 1 Gmail send jobs
+* Sends no more than one eligible email
+* Exits cleanly
+
+Do not enable scheduled live sending during development.
+
+Report the command and recommended Replit Scheduled Deployment interval when finished.
+
+## API and database
+
+Follow the current contract-first process:
+
+1. Update the OpenAPI contract.
+2. Regenerate the Zod schemas and React client.
+3. Implement the Express routes.
+4. Use the generated React Query hooks.
+
+Use the normal non-force database schema process.
+
+Stop if a destructive schema warning appears.
+
+## Tests
+
+Use fake Gmail data only.
+
+Test the important rules:
+
+* Queue starts paused
+* Queueing does not send
+* Only eligible requests can be queued
+* Duplicate queue submissions do not create duplicate jobs
+* One worker run sends at most one email
+* Two workers cannot send at the same time
+* Schedule, daily-limit, and spacing rules work
+* Deferred jobs do not consume retry attempts
+* Existing sent evidence prevents another send
+* Uncertain, authentication, and sending-limit errors pause the queue
+* Confirmed sends update the existing audit fields correctly
+* The old immediate-send path no longer exists
+
+## Do not build
+
+* Gmail inbox monitoring
+* OpenAI processing
+* Stage 2
+* Dashboard changes
+* Portal automation
+* A general settings system
+* Another job queue
+* Another worker platform
+* A continuous worker
+* Application authentication
+* Live email tests
+* Unrelated cleanup or refactoring
+
+## Final checks
+
+Run:
+
+* Focused Build 8 tests
+* All tracked tests
+* `pnpm run typecheck`
+* Production build
+* `/api/healthz`
+
+Confirm:
+
+* The app remains private
+* The queue remains paused
+* No live schedule was enabled
+* No live email was sent
+
+Commit and push the work to `github/main`.
+
+Confirm Replit and GitHub are synchronized.
+
+Do not publish.
+
+Report:
+
+* Files changed
+* Tests passed
+* Final commit SHA
+* Replit and GitHub sync status
+* Worker command
+* Recommended schedule interval
+* Confirmation that the queue is paused
+* Confirmation that no live email was sent
