@@ -19,15 +19,6 @@ import {
   UpdateRecordsRequestParams,
   UpdateRecordsRequestResponse,
 } from "@workspace/api-zod";
-// Sending is retained here only as a compatibility error route until clients
-// move to the controlled queue; it is never registered by the API contract.
-const SendRecordsRequestGmailDraftParams = {
-  safeParse: (value: unknown): any => ({ success: true, data: value as { id: string } }),
-};
-const SendRecordsRequestGmailDraftBody = {
-  safeParse: (value: unknown): any => ({ success: !!(value && typeof value === "object" && (value as { confirmed?: unknown }).confirmed === true), data: value as { confirmed: true } }),
-};
-const SendRecordsRequestGmailDraftResponse = { parse: <T>(value: T) => value };
 import {
   db,
   publicEntitiesTable,
@@ -36,7 +27,6 @@ import {
 import {
   GmailDraftError,
   gmailDraftOperations,
-  type ConfirmedSentGmailMessage,
 } from "../lib/gmailDrafts";
 import {
   allocateRecordsRequestIdentity,
@@ -111,24 +101,6 @@ function gmailDraftInput(request: {
   };
 }
 
-export function newYorkCalendarDate(date: Date): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const value = (type: "year" | "month" | "day") =>
-    parts.find((part) => part.type === type)?.value;
-  const year = value("year");
-  const month = value("month");
-  const day = value("day");
-  if (!year || !month || !day) {
-    throw new Error("Could not calculate America/New_York sent date");
-  }
-  return `${year}-${month}-${day}`;
-}
-
 class GmailDraftEligibilityError extends Error {
   constructor(
     message: string,
@@ -154,8 +126,6 @@ async function findRequest(id: string) {
 
 export const recordsRequestGmailDraftDependencies = {
   read: findRequest,
-  afterSendBeforePersistence: async () => {},
-  afterSendTransactionCommit: async () => {},
 };
 
 router.get("/records-requests", async (_req, res): Promise<void> => {
