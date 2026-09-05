@@ -33,6 +33,19 @@ export function gmailDraftApprovalIneligibilityReason(
   return null;
 }
 
+export function gmailDraftQueueIneligibilityReason(
+  request: GmailDraftApprovalCandidate,
+): string | null {
+  if (request.dateSent || request.gmailSentMessageId || request.gmailSentAt || request.status === 'Sent') {
+    return 'Already sent';
+  }
+  if (request.stage !== 'Stage 1') return 'Not eligible';
+  if (!isValidRecipientEmail(request.recipientEmail)) return 'Invalid recipient email';
+  if (request.status !== 'Ready to send') return 'Not Ready to send';
+  if (!request.gmailDraftId) return 'Draft required';
+  return null;
+}
+
 export function retainEligibleSelection(
   selectedIds: ReadonlySet<string>,
   eligibleIds: ReadonlySet<string>,

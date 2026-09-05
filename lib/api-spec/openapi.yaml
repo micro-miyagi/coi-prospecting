@@ -520,49 +520,134 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /records-requests/{id}/gmail-draft/send:
+  /stage-one-gmail-send-queue:
+    get:
+      summary: Read the controlled Stage 1 Gmail send queue
+      operationId: getStageOneGmailSendQueue
+      responses:
+        "200":
+          description: Queue settings, counts, and jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOneGmailSendQueue"
+  /stage-one-gmail-send-queue/preview:
     post:
-      summary: Send one approved Stage 1 Gmail draft immediately
-      operationId: sendRecordsRequestGmailDraft
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+      summary: Validate and preview records requests before queueing
+      operationId: previewStageOneGmailSends
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GmailDraftSendInput"
+              $ref: "#/components/schemas/StageOneGmailSendSelection"
       responses:
         "200":
-          description: Gmail draft sent or reconciled from Gmail Sent
+          description: Queue preview
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GmailDraftSendResult"
+                $ref: "#/components/schemas/StageOneGmailSendPreview"
         "400":
-          description: Request is not eligible to send
+          description: Invalid or ineligible selection
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "404":
-          description: Records request not found
+  /stage-one-gmail-send-queue/jobs:
+    post:
+      summary: Add approved Stage 1 Gmail drafts to the paused-controlled queue
+      operationId: queueStageOneGmailSends
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageOneGmailSendQueueInput"
+      responses:
+        "200":
+          description: Idempotent queue result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOneGmailSendQueueResult"
+        "400":
+          description: Confirmation or selection is invalid
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Gmail draft is missing or request is not ready to send
+          description: One or more requests are no longer eligible
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "502":
-          description: Gmail may have sent the email but the result cannot be confirmed
+  /stage-one-gmail-send-settings:
+    patch:
+      summary: Update controlled Stage 1 Gmail send limits and window
+      operationId: updateStageOneGmailSendSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageOneGmailSendSettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOneGmailSendSettings"
+        "400":
+          description: Invalid settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /stage-one-gmail-send-queue/pause:
+    post:
+      summary: Pause the Stage 1 Gmail send queue
+      operationId: pauseStageOneGmailSendQueue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageOneGmailSendQueueControl"
+      responses:
+        "200":
+          description: Paused settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOneGmailSendSettings"
+        "400":
+          description: Confirmation is required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /stage-one-gmail-send-queue/resume:
+    post:
+      summary: Resume the controlled Stage 1 Gmail send queue
+      operationId: resumeStageOneGmailSendQueue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageOneGmailSendQueueControl"
+      responses:
+        "200":
+          description: Resumed settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOneGmailSendSettings"
+        "400":
+          description: Confirmation is required
           content:
             application/json:
               schema:
@@ -3424,39 +3509,122 @@ components:
         - action
         - draftId
         - request
-    GmailDraftSendInput:
+    StageOneGmailSendSettings:
       type: object
       properties:
-        confirmed:
-          type: boolean
-      required:
-        - confirmed
-    GmailDraftSendResult:
+        paused: { type: boolean }
+        dailyLimit: { type: number, minimum: 1 }
+        sendingDays:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
+        windowStart: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        windowEnd: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        timeZone: { type: string, enum: [America/New_York] }
+        minimumSpacingMinutes: { type: number, minimum: 0 }
+        updatedAt: { type: string, format: date-time }
+      required: [paused, dailyLimit, sendingDays, windowStart, windowEnd, timeZone, minimumSpacingMinutes, updatedAt]
+    StageOneGmailSendSettingsUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        dailyLimit: { type: number, minimum: 1 }
+        sendingDays:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
+        windowStart: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        windowEnd: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        minimumSpacingMinutes: { type: number, minimum: 0 }
+    StageOneGmailSendQueueControl:
       type: object
       properties:
-        action:
+        confirmed: { type: boolean }
+      required: [confirmed]
+    StageOneGmailSendSelection:
+      type: object
+      properties:
+        requestIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, minLength: 1 }
+      required: [requestIds]
+    StageOneGmailSendQueueInput:
+      allOf:
+        - $ref: "#/components/schemas/StageOneGmailSendSelection"
+        - type: object
+          properties:
+            confirmed: { type: boolean }
+          required: [confirmed]
+    StageOneGmailSendPreviewItem:
+      type: object
+      properties:
+        requestId: { type: string }
+        publicEntityName: { type: string }
+        to: { type: string }
+        subject: { type: string }
+        body: { type: string }
+      required: [requestId, publicEntityName, to, subject, body]
+    StageOneGmailSendPreview:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StageOneGmailSendPreviewItem"
+      required: [items]
+    StageOneGmailSendJob:
+      type: object
+      properties:
+        id: { type: string }
+        requestId: { type: string }
+        status:
           type: string
-          enum:
-            - sent
-            - reconciled
-        sentMessageId:
-          type: string
-        threadId:
-          type: string
-        sentAt:
-          type: string
-          format: date-time
-        dateSent:
-          type: string
-        request:
-          $ref: "#/components/schemas/RecordsRequest"
-      required:
-        - action
-        - sentMessageId
-        - threadId
-        - sentAt
-        - dateSent
-        - request
+          enum: [Pending, Running, Completed, Failed]
+        attemptCount: { type: number }
+        lastError: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: ["string", "null"], format: date-time }
+      required: [id, requestId, status, attemptCount, lastError, createdAt, completedAt]
+    StageOneGmailSendQueueCounts:
+      type: object
+      properties:
+        pending: { type: number }
+        running: { type: number }
+        completed: { type: number }
+        failed: { type: number }
+        openReviewItems: { type: number }
+        confirmedToday: { type: number }
+      required: [pending, running, completed, failed, openReviewItems, confirmedToday]
+    StageOneGmailSendQueue:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/StageOneGmailSendSettings"
+        counts:
+          $ref: "#/components/schemas/StageOneGmailSendQueueCounts"
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/StageOneGmailSendJob"
+      required: [settings, counts, jobs]
+    StageOneGmailSendQueueResult:
+      type: object
+      properties:
+        createdCount: { type: number }
+        duplicateCount: { type: number }
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/StageOneGmailSendJob"
+      required: [createdCount, duplicateCount, jobs]
     GmailReplyMatch:
       type: object
       properties:

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, LoaderCircle, MailPlus, RefreshCw, Send, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, LoaderCircle, MailPlus, RefreshCw, Send, ShieldCheck, ListPlus } from 'lucide-react';
 import {
   getGetRecordsRequestQueryKey,
   getListRecordsRequestsQueryKey,
   useApproveRecordsRequestGmailDraft,
   useCreateOrUpdateRecordsRequestGmailDraft,
-  useSendRecordsRequestGmailDraft,
+  useQueueStageOneGmailSends,
 } from '@workspace/api-client-react';
 import type { GmailDraftResultAction, RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ import { serverErrorMessage } from '@/lib/server-error-message';
 import {
   approvedGmailDraftFeedback,
   gmailDraftSuccessMessages,
-  sentGmailDraftFeedback,
+  queuedGmailDraftFeedback,
 } from './gmail-draft-section-helpers';
 
 function dateTimeLabel(value: string) {
@@ -45,9 +45,11 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const queryClient = useQueryClient();
   const draftMutation = useCreateOrUpdateRecordsRequestGmailDraft();
   const approveMutation = useApproveRecordsRequestGmailDraft();
-  const sendMutation = useSendRecordsRequestGmailDraft();
+  const queueMutation = useQueueStageOneGmailSends();
   const [confirmation, setConfirmation] = useState<GmailDraftResultAction | null>(null);
   const [approved, setApproved] = useState(false);
+  const [queued, setQueued] = useState(false);
+  
   const hasEmail = isValidRecipientEmail(request.recipientEmail);
   const draftEligible = request.stage === 'Stage 1'
     && ['Draft', 'Ready to send'].includes(request.status)
@@ -59,7 +61,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
     && existingDraft
     && !request.dateSent
     && hasEmail;
-  const canSend = request.stage === 'Stage 1'
+  const canQueue = request.stage === 'Stage 1'
     && request.status === 'Ready to send'
     && existingDraft
     && !request.dateSent
@@ -67,10 +69,12 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const sent = request.status === 'Sent'
     && Boolean(request.gmailSentMessageId)
     && Boolean(request.gmailSentAt);
+  
   const successMessages = gmailDraftSuccessMessages(
-    { canSend, sent },
-    { confirmation, approved },
+    { canSend: canQueue, sent },
+    { confirmation, approved, queued },
   );
+  
   const subject = `${request.id} — ${request.shortTitle}`;
 
   const cacheRequest = (updated: RecordsRequest) => {
@@ -81,6 +85,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const handleDraft = () => {
     setConfirmation(null);
     setApproved(false);
+    setQueued(false);
     draftMutation.mutate(
       { id: request.id, data: { createOnly: false } },
       {
@@ -95,6 +100,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const handleApprove = () => {
     setConfirmation(null);
     setApproved(false);
+    setQueued(false);
     approveMutation.mutate(
       { id: request.id },
       {
@@ -113,15 +119,18 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
     );
   };
 
-  const handleSend = () => {
-    sendMutation.mutate(
-      { id: request.id, data: { confirmed: true } },
+  const handleQueue = () => {
+    queueMutation.mutate(
+      { data: { requestIds: [request.id], confirmed: true } },
       {
-        onSuccess: (result) => {
-          cacheRequest(result.request);
-          const feedback = sentGmailDraftFeedback();
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetRecordsRequestQueryKey(request.id) });
+          queryClient.invalidateQueries({ queryKey: getListRecordsRequestsQueryKey() });
+          
+          const feedback = queuedGmailDraftFeedback();
           setConfirmation(feedback.confirmation);
           setApproved(feedback.approved);
+          setQueued(feedback.queued || false);
         },
         onError: () => {
           queryClient.invalidateQueries({
@@ -149,7 +158,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
                 type="button"
                 variant={existingDraft ? 'outline' : 'default'}
                 className="gap-2 self-start"
-                disabled={draftMutation.isPending || approveMutation.isPending || sendMutation.isPending}
+                disabled={draftMutation.isPending || approveMutation.isPending || queueMutation.isPending}
                 onClick={handleDraft}
                 data-testid="button-create-update-gmail-draft"
               >
@@ -161,7 +170,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
               <Button
                 type="button"
                 className="gap-2 self-start"
-                disabled={draftMutation.isPending || approveMutation.isPending || sendMutation.isPending}
+                disabled={draftMutation.isPending || approveMutation.isPending || queueMutation.isPending}
                 onClick={handleApprove}
                 data-testid="button-approve-gmail-draft"
               >
@@ -169,55 +178,55 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
                 {approveMutation.isPending ? 'Approving draft…' : 'Approve draft'}
               </Button>
             )}
-            {canSend && (
+            {canQueue && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
                     type="button"
                     className="gap-2 self-start"
-                    disabled={draftMutation.isPending || approveMutation.isPending || sendMutation.isPending}
-                    data-testid="button-open-send-gmail-confirmation"
+                    disabled={draftMutation.isPending || approveMutation.isPending || queueMutation.isPending}
+                    data-testid="button-open-queue-gmail-confirmation"
                   >
-                    {sendMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <Send size={15} />}
-                    Send email now
+                    {queueMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <ListPlus size={15} />}
+                    Add to send queue
                   </Button>
                 </AlertDialogTrigger>
-                <AlertDialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto" data-testid="dialog-send-gmail-confirmation">
+                <AlertDialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto" data-testid="dialog-queue-gmail-confirmation">
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Send this email now?</AlertDialogTitle>
+                    <AlertDialogTitle>Add to send queue?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Review every field below. Gmail will send the existing saved draft immediately.
+                      Review every field below. The request will be added to the Stage 1 send queue and will be sent automatically during the sending window. It will not send immediately.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <div className="space-y-4 rounded-md border border-[#DDDDDD] bg-muted/20 p-4 text-sm">
                     <div>
                       <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Public entity</p>
-                      <p className="mt-1 font-semibold" data-testid="text-send-confirmation-entity">{request.publicEntity.officialName}</p>
+                      <p className="mt-1 font-semibold" data-testid="text-queue-confirmation-entity">{request.publicEntity.officialName}</p>
                     </div>
                     <div>
                       <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Recipient</p>
-                      <p className="mt-1 break-all" data-testid="text-send-confirmation-recipient">{request.recipientEmail}</p>
+                      <p className="mt-1 break-all" data-testid="text-queue-confirmation-recipient">{request.recipientEmail}</p>
                     </div>
                     <div>
                       <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Subject</p>
-                      <p className="mt-1" data-testid="text-send-confirmation-subject">{subject}</p>
+                      <p className="mt-1" data-testid="text-queue-confirmation-subject">{subject}</p>
                     </div>
                     <div>
                       <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Complete email body</p>
-                      <p className="mt-1 whitespace-pre-wrap leading-6" data-testid="text-send-confirmation-body">{request.requestText}</p>
+                      <p className="mt-1 whitespace-pre-wrap leading-6" data-testid="text-queue-confirmation-body">{request.requestText}</p>
                     </div>
                   </div>
-                  <p className="rounded-md border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm font-semibold text-destructive">
-                    This sends the email immediately and cannot be undone.
+                  <p className="rounded-md border border-chart-2/30 bg-chart-2/10 px-4 py-3 text-sm font-semibold text-chart-2">
+                    Queueing does not send immediately. It waits for the configured sending window and respects daily limits.
                   </p>
                   <AlertDialogFooter>
-                    <AlertDialogCancel disabled={sendMutation.isPending}>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel disabled={queueMutation.isPending}>Cancel</AlertDialogCancel>
                     <AlertDialogAction
-                      disabled={sendMutation.isPending}
-                      onClick={handleSend}
-                      data-testid="button-confirm-send-gmail"
+                      disabled={queueMutation.isPending}
+                      onClick={handleQueue}
+                      data-testid="button-confirm-queue-gmail"
                     >
-                      Send email now
+                      Add to queue
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -273,6 +282,12 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
         </div>
       )}
 
+      {successMessages.queued && (
+        <div className="mt-5 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 text-sm text-[#111111]" role="status" data-testid="confirmation-gmail-queued">
+          <span className="font-semibold">Added to send queue.</span> The email will be sent automatically during the sending window.
+        </div>
+      )}
+
       {successMessages.sent && (
         <div className="mt-5 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-4" role="status" data-testid="confirmation-gmail-sent">
           <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 size={16} className="text-chart-3" /> Sent</p>
@@ -296,9 +311,9 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
           {serverErrorMessage(approveMutation.error) ?? 'The Gmail draft could not be approved. Nothing was sent.'}
         </div>
       )}
-      {sendMutation.isError && (
-        <div className="mt-5 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert" data-testid="error-gmail-draft-send">
-          {serverErrorMessage(sendMutation.error) ?? 'Gmail may have sent this email. Check Gmail Sent before trying again.'}
+      {queueMutation.isError && (
+        <div className="mt-5 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert" data-testid="error-gmail-draft-queue">
+          {serverErrorMessage(queueMutation.error) ?? 'Could not add to the send queue.'}
         </div>
       )}
     </section>

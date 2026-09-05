@@ -6,6 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface GmailDraftSendInput {
+export interface StageOneGmailSendQueueControl {
   confirmed: boolean;
 }

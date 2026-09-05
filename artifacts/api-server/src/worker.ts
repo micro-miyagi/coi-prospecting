@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { pool } from "@workspace/db";
+import { db, pool, recordsRequestsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
 import { logger as defaultLogger } from "./lib/logger";
 import {
   claimNextJob,
@@ -8,6 +8,16 @@ import {
   failClaimedJob,
 } from "./jobs/queue";
 import type { ProcessingJob } from "@workspace/db";
+import { and, eq } from "drizzle-orm";
+import { createReviewItem } from "./lib/review-items";
+import {
+  getStageOneGmailSendSettings,
+  mostRecentConfirmedStageOneSend,
+  newYorkCalendarDate,
+  sendStageOneGmailJob,
+  STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+  StageOneGmailSendError,
+} from "./lib/stage-one-gmail-send";
 
 export interface WorkerHandlerContext {
   workerId: string;
@@ -119,6 +129,7 @@ export async function runWorkerOnce(
         workerId,
         error: message,
         retryDelayMs,
+        retryable: error instanceof StageOneGmailSendError ? error.retryable : true,
       });
       workerLogger.error(
         {
@@ -137,9 +148,69 @@ export async function runWorkerOnce(
   return { workerId, processed };
 }
 
+function newYorkParts(now: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", weekday: "long", hour: "2-digit", minute: "2-digit",
+    hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return { weekday: get("weekday"), time: `${get("hour")}:${get("minute")}` };
+}
+
+/** Executes at most one controlled Gmail job, guarded across worker processes. */
+export async function runStageOneGmailWorkerOnce(options: Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> = {}) {
+  const client = await pool.connect();
+  try {
+    const lock = await client.query<{ locked: boolean }>("select pg_try_advisory_lock(818202501) as locked");
+    if (!lock.rows[0]?.locked) return { workerId: options.workerId ?? "locked", processed: 0 };
+    const settings = await getStageOneGmailSendSettings();
+    const now = new Date();
+    const local = newYorkParts(now);
+    if (settings.paused || !settings.sendingDays.includes(local.weekday) ||
+      local.time < settings.windowStart || local.time >= settings.windowEnd) {
+      return { workerId: options.workerId ?? "deferred", processed: 0 };
+    }
+    const today = newYorkCalendarDate(now);
+    const sentToday = await db.select({ id: recordsRequestsTable.id }).from(recordsRequestsTable)
+      .where(and(eq(recordsRequestsTable.stage, "Stage 1"), eq(recordsRequestsTable.dateSent, today)));
+    const latest = await mostRecentConfirmedStageOneSend();
+    if (sentToday.length >= settings.dailyLimit ||
+      (latest && now.getTime() - latest.getTime() < settings.minimumSpacingMinutes * 60_000)) {
+      return { workerId: options.workerId ?? "deferred", processed: 0 };
+    }
+    return runWorkerOnce({
+      ...options, jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE, maxJobs: 1,
+      handlers: {
+        [STAGE_ONE_GMAIL_SEND_JOB_TYPE]: async (job) => {
+          const requestId = job.relatedRecordId;
+          if (!requestId) throw new StageOneGmailSendError("Gmail job has no request ID.", false);
+          try {
+            return await sendStageOneGmailJob(requestId);
+          } catch (error) {
+            if (error instanceof StageOneGmailSendError && error.requiresReview) {
+              await createReviewItem({
+                reviewType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+                idempotencyKey: `${job.id}:send-review`,
+                processingJobId: job.id, relatedRecordType: "records_request", relatedRecordId: requestId,
+                summary: error.message, proposedData: { requestId, jobId: job.id },
+              });
+              await db.update(stageOneGmailSendSettingsTable)
+                .set({ paused: true }).where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+            }
+            throw error;
+          }
+        },
+      },
+    });
+  } finally {
+    await client.query("select pg_advisory_unlock(818202501)").catch(() => undefined);
+    client.release();
+  }
+}
+
 export async function runWorkerProcess(options: RunOnceOptions = {}) {
   try {
-    return await runWorkerOnce(options);
+    return await runStageOneGmailWorkerOnce(options);
   } finally {
     await pool.end();
   }

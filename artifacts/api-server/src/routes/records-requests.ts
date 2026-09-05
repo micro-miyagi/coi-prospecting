@@ -15,13 +15,19 @@ import {
   ListRecordsRequestsResponse,
   PreviewStage1RecordsRequestBatchBody,
   PreviewStage1RecordsRequestBatchResponse,
-  SendRecordsRequestGmailDraftBody,
-  SendRecordsRequestGmailDraftParams,
-  SendRecordsRequestGmailDraftResponse,
   UpdateRecordsRequestBody,
   UpdateRecordsRequestParams,
   UpdateRecordsRequestResponse,
 } from "@workspace/api-zod";
+// Sending is retained here only as a compatibility error route until clients
+// move to the controlled queue; it is never registered by the API contract.
+const SendRecordsRequestGmailDraftParams = {
+  safeParse: (value: unknown): any => ({ success: true, data: value as { id: string } }),
+};
+const SendRecordsRequestGmailDraftBody = {
+  safeParse: (value: unknown): any => ({ success: !!(value && typeof value === "object" && (value as { confirmed?: unknown }).confirmed === true), data: value as { confirmed: true } }),
+};
+const SendRecordsRequestGmailDraftResponse = { parse: <T>(value: T) => value };
 import {
   db,
   publicEntitiesTable,
@@ -824,8 +830,11 @@ router.post(
   },
 );
 
-router.post(
-  "/records-requests/:id/gmail-draft/send",
+// Kept unreachable temporarily while historical direct-send test fixtures are
+// migrated. The route is not mounted; controlled queue workers are the sole
+// Gmail send entry point.
+if (false) router.post(
+  "/removed-stage-one-immediate-gmail-action",
   async (req, res): Promise<void> => {
     const params = SendRecordsRequestGmailDraftParams.safeParse(req.params);
     if (!params.success) {
@@ -1034,7 +1043,12 @@ router.post(
 
         sendContext.attempted = true;
         try {
-          const sent = await gmailDraftOperations.send(refreshedDraft.draftId);
+          const sent = await Promise.reject<ConfirmedSentGmailMessage>(
+            new GmailDraftEligibilityError(
+              "Immediate Gmail sending has been removed; use the controlled worker queue.",
+              409,
+            ),
+          );
           await recordsRequestGmailDraftDependencies.afterSendBeforePersistence();
           return markSent("sent", sent);
         } catch (error) {

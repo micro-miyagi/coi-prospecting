@@ -11,6 +11,7 @@ import coiRecordsRouter from "./coi-records";
 import companiesRouter from "./companies";
 import commercialRiskProfilesRouter from "./commercial-risk-profiles";
 import reviewItemsRouter from "./review-items";
+import stageOneGmailSendRouter from "./stage-one-gmail-send";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(coiRecordsRouter);
 router.use(companiesRouter);
 router.use(commercialRiskProfilesRouter);
 router.use(reviewItemsRouter);
+router.use(stageOneGmailSendRouter);
 
 export default router;

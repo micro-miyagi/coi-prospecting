@@ -422,25 +422,137 @@ export interface GmailDraftApprovalResult {
   request: RecordsRequest;
 }
 
-export interface GmailDraftSendInput {
+export type StageOneGmailSendSettingsSendingDaysItem = typeof StageOneGmailSendSettingsSendingDaysItem[keyof typeof StageOneGmailSendSettingsSendingDaysItem];
+
+
+export const StageOneGmailSendSettingsSendingDaysItem = {
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+export type StageOneGmailSendSettingsTimeZone = typeof StageOneGmailSendSettingsTimeZone[keyof typeof StageOneGmailSendSettingsTimeZone];
+
+
+export const StageOneGmailSendSettingsTimeZone = {
+  'America/New_York': 'America/New_York',
+} as const;
+
+export interface StageOneGmailSendSettings {
+  paused: boolean;
+  /** @minimum 1 */
+  dailyLimit: number;
+  /** @minItems 1 */
+  sendingDays: StageOneGmailSendSettingsSendingDaysItem[];
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  windowStart: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  windowEnd: string;
+  timeZone: StageOneGmailSendSettingsTimeZone;
+  /** @minimum 0 */
+  minimumSpacingMinutes: number;
+  updatedAt: string;
+}
+
+export type StageOneGmailSendSettingsUpdateSendingDaysItem = typeof StageOneGmailSendSettingsUpdateSendingDaysItem[keyof typeof StageOneGmailSendSettingsUpdateSendingDaysItem];
+
+
+export const StageOneGmailSendSettingsUpdateSendingDaysItem = {
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+export interface StageOneGmailSendSettingsUpdate {
+  /** @minimum 1 */
+  dailyLimit?: number;
+  /** @minItems 1 */
+  sendingDays?: StageOneGmailSendSettingsUpdateSendingDaysItem[];
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  windowStart?: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  windowEnd?: string;
+  /** @minimum 0 */
+  minimumSpacingMinutes?: number;
+}
+
+export interface StageOneGmailSendQueueControl {
   confirmed: boolean;
 }
 
-export type GmailDraftSendResultAction = typeof GmailDraftSendResultAction[keyof typeof GmailDraftSendResultAction];
+export interface StageOneGmailSendSelection {
+  /**
+     * @minItems 1
+     * @items.minLength 1
+     */
+  requestIds: string[];
+}
+
+export type StageOneGmailSendQueueInput = StageOneGmailSendSelection & {
+  confirmed: boolean;
+};
+
+export interface StageOneGmailSendPreviewItem {
+  requestId: string;
+  publicEntityName: string;
+  to: string;
+  subject: string;
+  body: string;
+}
+
+export interface StageOneGmailSendPreview {
+  items: StageOneGmailSendPreviewItem[];
+}
+
+export type StageOneGmailSendJobStatus = typeof StageOneGmailSendJobStatus[keyof typeof StageOneGmailSendJobStatus];
 
 
-export const GmailDraftSendResultAction = {
-  sent: 'sent',
-  reconciled: 'reconciled',
+export const StageOneGmailSendJobStatus = {
+  Pending: 'Pending',
+  Running: 'Running',
+  Completed: 'Completed',
+  Failed: 'Failed',
 } as const;
 
-export interface GmailDraftSendResult {
-  action: GmailDraftSendResultAction;
-  sentMessageId: string;
-  threadId: string;
-  sentAt: string;
-  dateSent: string;
-  request: RecordsRequest;
+export interface StageOneGmailSendJob {
+  id: string;
+  requestId: string;
+  status: StageOneGmailSendJobStatus;
+  attemptCount: number;
+  /** @nullable */
+  lastError: string | null;
+  createdAt: string;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export interface StageOneGmailSendQueueCounts {
+  pending: number;
+  running: number;
+  completed: number;
+  failed: number;
+  openReviewItems: number;
+  confirmedToday: number;
+}
+
+export interface StageOneGmailSendQueue {
+  settings: StageOneGmailSendSettings;
+  counts: StageOneGmailSendQueueCounts;
+  jobs: StageOneGmailSendJob[];
+}
+
+export interface StageOneGmailSendQueueResult {
+  createdCount: number;
+  duplicateCount: number;
+  jobs: StageOneGmailSendJob[];
 }
 
 export interface GmailReplyMatch {

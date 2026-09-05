@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle, MailPlus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle, MailPlus, RefreshCw, Search, ShieldCheck, ListPlus } from 'lucide-react';
+import { StageOneGmailSendQueueStatus } from '@/components/gmail-send-queue-status';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getListRecordsRequestsQueryKey,
   useApproveRecordsRequestGmailDraft,
   useCreateOrUpdateRecordsRequestGmailDraft,
   useListRecordsRequests,
+  usePreviewStageOneGmailSends,
+  useQueueStageOneGmailSends,
 } from '@workspace/api-client-react';
 import type { RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -24,6 +27,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   gmailDraftApprovalIneligibilityReason,
+  gmailDraftQueueIneligibilityReason,
   getEligibleSelectedRequests,
   hasGmailDraftBatchItems,
   isValidRecipientEmail,
@@ -32,7 +36,7 @@ import {
   runGmailDraftBatch,
 } from '@/lib/gmail-draft-batch';
 
-type WorkflowMode = 'create' | 'approve';
+type WorkflowMode = 'create' | 'approve' | 'queue';
 
 function isEligibleForBatchDraft(request: RecordsRequest) {
   if (request.stage !== 'Stage 1') return false;
@@ -48,6 +52,9 @@ export default function RecordsRequestsGmailDrafts() {
   const { data: requests, isLoading, isError, refetch } = useListRecordsRequests();
   const mutation = useCreateOrUpdateRecordsRequestGmailDraft();
   const approveMutation = useApproveRecordsRequestGmailDraft();
+  const previewMutation = usePreviewStageOneGmailSends();
+  const queueMutation = useQueueStageOneGmailSends();
+  const [queuePreviewData, setQueuePreviewData] = useState<import('@workspace/api-client-react').StageOneGmailSendPreview | null>(null);
 
   const [workflowMode, setWorkflowMode] = useState<WorkflowMode>('create');
   const [query, setQuery] = useState('');
@@ -66,11 +73,12 @@ export default function RecordsRequestsGmailDrafts() {
   } | null>(null);
 
   const eligibleRequests = useMemo(() => {
-    return (requests ?? []).filter((request) => (
-      workflowMode === 'create'
-        ? isEligibleForBatchDraft(request)
-        : gmailDraftApprovalIneligibilityReason(request) === null
-    ));
+    return (requests ?? []).filter((request) => {
+      if (workflowMode === 'create') return isEligibleForBatchDraft(request);
+      if (workflowMode === 'approve') return gmailDraftApprovalIneligibilityReason(request) === null;
+      if (workflowMode === 'queue') return gmailDraftQueueIneligibilityReason(request) === null;
+      return false;
+    });
   }, [requests, workflowMode]);
   const eligibleRequestIds = useMemo(
     () => new Set(eligibleRequests.map((request) => request.id)),
@@ -112,8 +120,12 @@ export default function RecordsRequestsGmailDrafts() {
     setSelectedIds(curr => {
       const next = new Set(curr);
       filteredRequests.forEach((request) => {
-        if (workflowMode === 'create' || gmailDraftApprovalIneligibilityReason(request) === null) {
-          next.add(request.id);
+        if (workflowMode === 'create') {
+          if (isEligibleForBatchDraft(request)) next.add(request.id);
+        } else if (workflowMode === 'approve') {
+          if (gmailDraftApprovalIneligibilityReason(request) === null) next.add(request.id);
+        } else if (workflowMode === 'queue') {
+          if (gmailDraftQueueIneligibilityReason(request) === null) next.add(request.id);
         }
       });
       return next;
@@ -217,11 +229,79 @@ export default function RecordsRequestsGmailDrafts() {
       return;
     }
     setShowConfirmation(false);
-    void processBatch(currentSelectedRequests, workflowMode);
+    
+    if (workflowMode === 'queue') {
+      processingGuard.current = true;
+      setIsProcessing(true);
+      queueMutation.mutate({ data: { requestIds: Array.from(selectedIds), confirmed: true } }, {
+        onSuccess: (data) => {
+          setSelectedIds(new Set());
+          queryClient.invalidateQueries({ queryKey: getListRecordsRequestsQueryKey() });
+          setProgress({
+            mode: 'queue',
+            total: currentSelectedRequests.length,
+            current: currentSelectedRequests.length,
+            successes: data.createdCount,
+            failures: [],
+            isComplete: true,
+          });
+        },
+        onError: (error) => {
+          setProgress({
+            mode: 'queue',
+            total: currentSelectedRequests.length,
+            current: currentSelectedRequests.length,
+            successes: 0,
+            failures: [{ request: currentSelectedRequests[0], error: "Failed to add to queue" }],
+            isComplete: true,
+          });
+        },
+        onSettled: () => {
+          processingGuard.current = false;
+          setIsProcessing(false);
+        }
+      });
+    } else {
+      void processBatch(currentSelectedRequests, workflowMode);
+    }
   };
   const retryFailed = () => {
     if (progress && progress.failures.length > 0) {
-      void processBatch(progress.failures.map(f => f.request), progress.mode);
+      if (progress.mode === 'queue') {
+        const requests = progress.failures.map(f => f.request);
+        processingGuard.current = true;
+        setIsProcessing(true);
+        queueMutation.mutate({ data: { requestIds: requests.map(r => r.id), confirmed: true } }, {
+          onSuccess: (data) => {
+            setSelectedIds(new Set());
+            queryClient.invalidateQueries({ queryKey: getListRecordsRequestsQueryKey() });
+            setProgress({
+              mode: 'queue',
+              total: requests.length,
+              current: requests.length,
+              successes: data.createdCount,
+              failures: [],
+              isComplete: true,
+            });
+          },
+          onError: () => {
+            setProgress({
+              mode: 'queue',
+              total: requests.length,
+              current: requests.length,
+              successes: 0,
+              failures: [{ request: requests[0], error: "Failed to add to queue" }],
+              isComplete: true,
+            });
+          },
+          onSettled: () => {
+            processingGuard.current = false;
+            setIsProcessing(false);
+          }
+        });
+      } else {
+        void processBatch(progress.failures.map(f => f.request), progress.mode);
+      }
     }
   };
 
@@ -254,8 +334,24 @@ export default function RecordsRequestsGmailDrafts() {
             >
               Approve drafts
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={workflowMode === 'queue' ? 'default' : 'ghost'}
+              onClick={() => switchWorkflow('queue')}
+              disabled={isProcessing}
+              data-testid="button-workflow-queue-drafts"
+            >
+              Send queue
+            </Button>
           </div>
         </div>
+
+        {workflowMode === 'queue' && (
+          <div className="mt-8">
+            <StageOneGmailSendQueueStatus />
+          </div>
+        )}
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_420px]">
           <section className="flex flex-col gap-5 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
@@ -271,10 +367,10 @@ export default function RecordsRequestsGmailDrafts() {
                ) : filteredRequests.length === 0 ? <p className="p-6 text-sm text-[#666666]">No requests match this search.</p> : (
                 <div className="max-h-[500px] overflow-y-auto divide-y divide-border quiet-scrollbar">
                   {filteredRequests.map((request) => {
-                    const approvalReason = workflowMode === 'approve'
-                      ? gmailDraftApprovalIneligibilityReason(request)
-                      : null;
-                    const disabled = isProcessing || approvalReason !== null;
+                    let rowReason = null;
+                    if (workflowMode === 'approve') rowReason = gmailDraftApprovalIneligibilityReason(request);
+                    else if (workflowMode === 'queue') rowReason = gmailDraftQueueIneligibilityReason(request);
+                    const disabled = isProcessing || rowReason !== null;
                     return (
                     <label key={request.id} className={`group grid gap-2 px-4 py-4 sm:grid-cols-[24px_1fr_1fr] sm:items-center ${disabled ? 'cursor-not-allowed bg-muted/20 opacity-65' : 'cursor-pointer hover:bg-[#F5F5F5]'}`} data-testid={`row-draft-request-${request.id}`}>
                       <input type="checkbox" checked={selectedIds.has(request.id)} onChange={() => toggleSelection(request.id)} disabled={disabled} className="h-4 w-4 accent-primary" aria-label={`Select ${request.shortTitle}`} data-testid={`checkbox-draft-request-${request.id}`} />
@@ -284,7 +380,7 @@ export default function RecordsRequestsGmailDrafts() {
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-xs text-[#111111]/80">To: {request.recipientEmail}</p>
-                        <p className="mt-1 truncate font-sans text-[10px] text-[#666666]" data-testid={`status-draft-request-${request.id}`}>{approvalReason ?? request.status}</p>
+                        <p className="mt-1 truncate font-sans text-[10px] text-[#666666]" data-testid={`status-draft-request-${request.id}`}>{rowReason ?? request.status}</p>
                       </div>
                     </label>
                     );
@@ -297,7 +393,7 @@ export default function RecordsRequestsGmailDrafts() {
           <div className="flex flex-col gap-6">
             <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
               <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 text-sm text-[#111111]">
-                <span className="font-semibold text-chart-2">Important:</span> {workflowMode === 'create' ? 'Drafts will be saved in your Gmail account.' : 'Saved Gmail drafts will be updated and marked Ready to send.'} <span className="font-semibold underline underline-offset-2">Nothing will be sent.</span>
+                <span className="font-semibold text-chart-2">Important:</span> {workflowMode === 'create' ? 'Drafts will be saved in your Gmail account. Nothing will be sent.' : workflowMode === 'approve' ? 'Saved Gmail drafts will be updated and marked Ready to send. Nothing will be sent.' : 'Queueing requests does not send them immediately. They will be sent automatically during the next available sending window based on daily limits.'}
               </div>
 
               <div className="mt-6">
@@ -328,17 +424,28 @@ export default function RecordsRequestsGmailDrafts() {
                     <Button
                     className="w-full gap-2"
                     disabled={selectedCount === 0 || isProcessing}
-                    onClick={() => setShowConfirmation(true)}
-                      data-testid={workflowMode === 'create' ? 'button-create-drafts-batch' : 'button-approve-drafts-batch'}
+                    onClick={() => {
+                      if (workflowMode === 'queue') {
+                        previewMutation.mutate({ data: { requestIds: Array.from(selectedIds) } }, {
+                          onSuccess: (data) => {
+                            setQueuePreviewData(data);
+                            setShowConfirmation(true);
+                          }
+                        });
+                      } else {
+                        setShowConfirmation(true);
+                      }
+                    }}
+                    data-testid={workflowMode === 'create' ? 'button-create-drafts-batch' : workflowMode === 'approve' ? 'button-approve-drafts-batch' : 'button-queue-drafts-batch'}
                   >
-                    {workflowMode === 'create' ? <MailPlus size={16} /> : <ShieldCheck size={16} />}
-                    {workflowMode === 'create' ? 'Create' : 'Approve'} {selectedCount} {selectedCount === 1 ? 'draft' : 'drafts'}
+                    {workflowMode === 'create' ? <MailPlus size={16} /> : workflowMode === 'approve' ? <ShieldCheck size={16} /> : <ListPlus size={16} />}
+                    {previewMutation.isPending ? 'Loading preview...' : workflowMode === 'create' ? 'Create' : workflowMode === 'approve' ? 'Approve' : 'Queue'} {selectedCount} {selectedCount === 1 ? 'draft' : 'drafts'}
                   </Button>
                 ) : (
                   <div className="space-y-4" data-testid="drafts-batch-progress">
                     <div className="flex items-center justify-between text-sm">
                       <span className="font-semibold">
-                        {progress.isComplete ? 'Processing complete' : progress.mode === 'create' ? 'Creating drafts…' : 'Approving drafts…'}
+                        {progress.isComplete ? 'Processing complete' : progress.mode === 'create' ? 'Creating drafts…' : progress.mode === 'approve' ? 'Approving drafts…' : 'Queueing drafts…'}
                       </span>
                       <span className="font-sans text-xs text-[#666666]">
                         {progress.current} / {progress.total}
@@ -350,7 +457,7 @@ export default function RecordsRequestsGmailDrafts() {
                       <div className="grid gap-2">
                         <div className="flex items-center gap-2 text-sm text-chart-3">
                           <CheckCircle2 size={16} />
-                          {progress.successes} {progress.mode === 'create' ? 'created' : 'approved'} successfully
+                          {progress.successes} {progress.mode === 'create' ? 'created' : progress.mode === 'approve' ? 'approved' : 'queued'} successfully
                         </div>
                         {progress.failures.length > 0 && (
                           <div className="flex flex-col gap-3 rounded-md border border-destructive/20 bg-destructive/5 p-3">
@@ -371,7 +478,7 @@ export default function RecordsRequestsGmailDrafts() {
                               className="mt-2 w-full gap-2 border-destructive/30 text-destructive hover:bg-destructive/10"
                               onClick={retryFailed}
                               disabled={isProcessing}
-                              data-testid={progress.mode === 'create' ? 'button-retry-failed-drafts' : 'button-retry-failed-approvals'}
+                              data-testid={progress.mode === 'create' ? 'button-retry-failed-drafts' : progress.mode === 'approve' ? 'button-retry-failed-approvals' : 'button-retry-failed-queue'}
                             >
                               {isProcessing ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                               Retry failed
@@ -403,32 +510,48 @@ export default function RecordsRequestsGmailDrafts() {
             <AlertDialogTitle>
               {workflowMode === 'create'
                 ? `Create ${selectedCount} unsent Gmail ${selectedCount === 1 ? 'draft' : 'drafts'}?`
-                : 'Approve these drafts?'}
+                : workflowMode === 'approve' 
+                  ? 'Approve these drafts?' 
+                  : `Add ${selectedCount} ${selectedCount === 1 ? 'draft' : 'drafts'} to send queue?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {workflowMode === 'create'
                 ? 'Each request will be processed one at a time. Drafts will be saved in Gmail, but no email will be sent and no request will be marked sent.'
-                : 'This will update the saved Gmail drafts and mark the requests Ready to send. No emails will be sent.'}
+                : workflowMode === 'approve'
+                  ? 'This will update the saved Gmail drafts and mark the requests Ready to send. No emails will be sent.'
+                  : 'This adds the requests to the send queue. They will not be sent immediately. They will wait for the configured sending window and respect daily limits.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="max-h-48 overflow-y-auto rounded-md border border-[#DDDDDD] bg-muted/25 p-3" data-testid="list-confirm-gmail-drafts">
             <p className="mb-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]" data-testid="text-confirm-selection-count">{selectedCount} selected</p>
             <div className="space-y-2">
-              {selectedRequests.map((request) => (
-                <div key={request.id} className="rounded border border-[#DDDDDD] bg-background/60 p-3 text-xs leading-5" data-testid={`item-confirm-gmail-draft-${request.id}`}>
-                  <p className="font-semibold">{request.publicEntity.officialName}</p>
-                  <p className="font-sans text-[10px] text-[#666666]">Request ID: {request.id}</p>
-                  <p className="mt-2 font-medium">To: {request.recipientEmail}</p>
-                  <p className="break-words text-[#666666]">Subject: {request.id} — {request.shortTitle}</p>
-                  <pre className="mt-2 whitespace-pre-wrap border-t border-[#DDDDDD]/60 pt-2 font-sans text-xs text-[#111111]/80">{request.requestText}</pre>
-                </div>
-              ))}
+              {workflowMode === 'queue' && queuePreviewData ? (
+                queuePreviewData.items.map((item) => (
+                  <div key={item.requestId} className="rounded border border-[#DDDDDD] bg-background/60 p-3 text-xs leading-5" data-testid={`item-confirm-gmail-queue-${item.requestId}`}>
+                    <p className="font-semibold">{item.publicEntityName}</p>
+                    <p className="font-sans text-[10px] text-[#666666]">Request ID: {item.requestId}</p>
+                    <p className="mt-2 font-medium">To: {item.to}</p>
+                    <p className="break-words text-[#666666]">Subject: {item.subject}</p>
+                    <pre className="mt-2 whitespace-pre-wrap border-t border-[#DDDDDD]/60 pt-2 font-sans text-xs text-[#111111]/80">{item.body}</pre>
+                  </div>
+                ))
+              ) : (
+                selectedRequests.map((request) => (
+                  <div key={request.id} className="rounded border border-[#DDDDDD] bg-background/60 p-3 text-xs leading-5" data-testid={`item-confirm-gmail-draft-${request.id}`}>
+                    <p className="font-semibold">{request.publicEntity.officialName}</p>
+                    <p className="font-sans text-[10px] text-[#666666]">Request ID: {request.id}</p>
+                    <p className="mt-2 font-medium">To: {request.recipientEmail}</p>
+                    <p className="break-words text-[#666666]">Subject: {request.id} — {request.shortTitle}</p>
+                    <pre className="mt-2 whitespace-pre-wrap border-t border-[#DDDDDD]/60 pt-2 font-sans text-xs text-[#111111]/80">{request.requestText}</pre>
+                  </div>
+                ))
+              )}
             </div>
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isProcessing} data-testid="button-cancel-gmail-drafts">Cancel</AlertDialogCancel>
             <AlertDialogAction disabled={isProcessing} onClick={startBatch} data-testid="button-confirm-gmail-drafts">
-              {workflowMode === 'create' ? 'Create drafts — do not send' : 'Approve drafts — do not send'}
+              {workflowMode === 'create' ? 'Create drafts — do not send' : workflowMode === 'approve' ? 'Approve drafts — do not send' : 'Queue drafts'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

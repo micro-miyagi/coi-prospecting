@@ -19,3 +19,4 @@ export * from "./commercial-risk-profile-insurance";
 export * from "./commercial-risk-profile-policy-source-references";
 export * from "./processing-jobs";
 export * from "./review-items";
+export * from "./stage-one-gmail-send-settings";

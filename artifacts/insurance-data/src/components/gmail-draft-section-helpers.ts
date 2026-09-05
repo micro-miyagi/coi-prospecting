@@ -1,5 +1,6 @@
 type GmailDraftFeedbackState = {
   confirmation: 'created' | 'updated' | null;
+  queued?: boolean;
   approved: boolean;
 };
 
@@ -7,8 +8,8 @@ export function approvedGmailDraftFeedback(): GmailDraftFeedbackState {
   return { confirmation: null, approved: true };
 }
 
-export function sentGmailDraftFeedback(): GmailDraftFeedbackState {
-  return { confirmation: null, approved: false };
+export function queuedGmailDraftFeedback(): GmailDraftFeedbackState {
+  return { confirmation: null, approved: false, queued: true };
 }
 
 export function gmailDraftSuccessMessages(
@@ -19,5 +20,6 @@ export function gmailDraftSuccessMessages(
     draft: Boolean(feedback.confirmation) && !requestState.sent,
     approval: feedback.approved && requestState.canSend,
     sent: requestState.sent,
+    queued: feedback.queued,
   };
 }

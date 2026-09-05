@@ -57,8 +57,6 @@ import type {
   Error,
   GmailDraftApprovalResult,
   GmailDraftResult,
-  GmailDraftSendInput,
-  GmailDraftSendResult,
   GmailReplyCandidate,
   GmailReplyImportInput,
   HealthStatus,
@@ -86,6 +84,14 @@ import type {
   Stage1RecordsRequestBatchPreview,
   Stage1RecordsRequestBatchPreviewInput,
   Stage1RecordsRequestBatchResult,
+  StageOneGmailSendPreview,
+  StageOneGmailSendQueue,
+  StageOneGmailSendQueueControl,
+  StageOneGmailSendQueueInput,
+  StageOneGmailSendQueueResult,
+  StageOneGmailSendSelection,
+  StageOneGmailSendSettings,
+  StageOneGmailSendSettingsUpdate,
   UploadUrlRequest,
   UploadUrlResponse
 } from './api.schemas';
@@ -1388,26 +1394,25 @@ export const useApproveRecordsRequestGmailDraft = <TError = ErrorType<Error>,
       return useMutation(getApproveRecordsRequestGmailDraftMutationOptions(options));
     }
 
-export const getSendRecordsRequestGmailDraftUrl = (id: string,) => {
+export const getGetStageOneGmailSendQueueUrl = () => {
 
 
 
 
-  return `/api/records-requests/${id}/gmail-draft/send`
+  return `/api/stage-one-gmail-send-queue`
 }
 
 /**
- * @summary Send one approved Stage 1 Gmail draft immediately
+ * @summary Read the controlled Stage 1 Gmail send queue
  */
-export const sendRecordsRequestGmailDraft = async (id: string,
-    gmailDraftSendInput: GmailDraftSendInput, options?: Parameters<typeof customFetch>[1]): Promise<GmailDraftSendResult> => {
+export const getStageOneGmailSendQueue = async ( options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailSendQueue> => {
 
-  return customFetch<GmailDraftSendResult>(getSendRecordsRequestGmailDraftUrl(id),
+  return customFetch<StageOneGmailSendQueue>(getGetStageOneGmailSendQueueUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(gmailDraftSendInput)
+    method: 'GET'
+
+
   }
 );}
 
@@ -1415,11 +1420,88 @@ export const sendRecordsRequestGmailDraft = async (id: string,
 
 
 
-export const getSendRecordsRequestGmailDraftMutationOptions = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<GmailDraftSendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<GmailDraftSendInput>}, TContext> => {
+export const getGetStageOneGmailSendQueueQueryKey = () => {
+    return [
+    `/api/stage-one-gmail-send-queue`
+    ] as const;
+    }
 
-const mutationKey = ['sendRecordsRequestGmailDraft'];
+
+export const getGetStageOneGmailSendQueueQueryOptions = <TData = Awaited<ReturnType<typeof getStageOneGmailSendQueue>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStageOneGmailSendQueue>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStageOneGmailSendQueueQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStageOneGmailSendQueue>>> = ({ signal }) => getStageOneGmailSendQueue({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStageOneGmailSendQueue>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStageOneGmailSendQueueQueryResult = NonNullable<Awaited<ReturnType<typeof getStageOneGmailSendQueue>>>
+export type GetStageOneGmailSendQueueQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read the controlled Stage 1 Gmail send queue
+ */
+
+export function useGetStageOneGmailSendQueue<TData = Awaited<ReturnType<typeof getStageOneGmailSendQueue>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStageOneGmailSendQueue>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStageOneGmailSendQueueQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPreviewStageOneGmailSendsUrl = () => {
+
+
+
+
+  return `/api/stage-one-gmail-send-queue/preview`
+}
+
+/**
+ * @summary Validate and preview records requests before queueing
+ */
+export const previewStageOneGmailSends = async (stageOneGmailSendSelection: StageOneGmailSendSelection, options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailSendPreview> => {
+
+  return customFetch<StageOneGmailSendPreview>(getPreviewStageOneGmailSendsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stageOneGmailSendSelection)
+  }
+);}
+
+
+
+
+
+export const getPreviewStageOneGmailSendsMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStageOneGmailSends>>, TError,{data: BodyType<StageOneGmailSendSelection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewStageOneGmailSends>>, TError,{data: BodyType<StageOneGmailSendSelection>}, TContext> => {
+
+const mutationKey = ['previewStageOneGmailSends'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1429,10 +1511,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, {id: string;data: BodyType<GmailDraftSendInput>}> = (props) => {
-          const {id,data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewStageOneGmailSends>>, {data: BodyType<StageOneGmailSendSelection>}> = (props) => {
+          const {data} = props ?? {};
 
-          return  sendRecordsRequestGmailDraft(id,data,requestOptions)
+          return  previewStageOneGmailSends(data,requestOptions)
         }
 
 
@@ -1442,22 +1524,306 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type SendRecordsRequestGmailDraftMutationResult = NonNullable<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>>
-    export type SendRecordsRequestGmailDraftMutationBody = BodyType<GmailDraftSendInput>
-    export type SendRecordsRequestGmailDraftMutationError = ErrorType<Error>
+    export type PreviewStageOneGmailSendsMutationResult = NonNullable<Awaited<ReturnType<typeof previewStageOneGmailSends>>>
+    export type PreviewStageOneGmailSendsMutationBody = BodyType<StageOneGmailSendSelection>
+    export type PreviewStageOneGmailSendsMutationError = ErrorType<Error>
 
     /**
- * @summary Send one approved Stage 1 Gmail draft immediately
+ * @summary Validate and preview records requests before queueing
  */
-export const useSendRecordsRequestGmailDraft = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>, TError,{id: string;data: BodyType<GmailDraftSendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const usePreviewStageOneGmailSends = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStageOneGmailSends>>, TError,{data: BodyType<StageOneGmailSendSelection>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof sendRecordsRequestGmailDraft>>,
+        Awaited<ReturnType<typeof previewStageOneGmailSends>>,
         TError,
-        {id: string;data: BodyType<GmailDraftSendInput>},
+        {data: BodyType<StageOneGmailSendSelection>},
         TContext
       > => {
-      return useMutation(getSendRecordsRequestGmailDraftMutationOptions(options));
+      return useMutation(getPreviewStageOneGmailSendsMutationOptions(options));
+    }
+
+export const getQueueStageOneGmailSendsUrl = () => {
+
+
+
+
+  return `/api/stage-one-gmail-send-queue/jobs`
+}
+
+/**
+ * @summary Add approved Stage 1 Gmail drafts to the paused-controlled queue
+ */
+export const queueStageOneGmailSends = async (stageOneGmailSendQueueInput: StageOneGmailSendQueueInput, options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailSendQueueResult> => {
+
+  return customFetch<StageOneGmailSendQueueResult>(getQueueStageOneGmailSendsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stageOneGmailSendQueueInput)
+  }
+);}
+
+
+
+
+
+export const getQueueStageOneGmailSendsMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof queueStageOneGmailSends>>, TError,{data: BodyType<StageOneGmailSendQueueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof queueStageOneGmailSends>>, TError,{data: BodyType<StageOneGmailSendQueueInput>}, TContext> => {
+
+const mutationKey = ['queueStageOneGmailSends'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof queueStageOneGmailSends>>, {data: BodyType<StageOneGmailSendQueueInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  queueStageOneGmailSends(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type QueueStageOneGmailSendsMutationResult = NonNullable<Awaited<ReturnType<typeof queueStageOneGmailSends>>>
+    export type QueueStageOneGmailSendsMutationBody = BodyType<StageOneGmailSendQueueInput>
+    export type QueueStageOneGmailSendsMutationError = ErrorType<Error>
+
+    /**
+ * @summary Add approved Stage 1 Gmail drafts to the paused-controlled queue
+ */
+export const useQueueStageOneGmailSends = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof queueStageOneGmailSends>>, TError,{data: BodyType<StageOneGmailSendQueueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof queueStageOneGmailSends>>,
+        TError,
+        {data: BodyType<StageOneGmailSendQueueInput>},
+        TContext
+      > => {
+      return useMutation(getQueueStageOneGmailSendsMutationOptions(options));
+    }
+
+export const getUpdateStageOneGmailSendSettingsUrl = () => {
+
+
+
+
+  return `/api/stage-one-gmail-send-settings`
+}
+
+/**
+ * @summary Update controlled Stage 1 Gmail send limits and window
+ */
+export const updateStageOneGmailSendSettings = async (stageOneGmailSendSettingsUpdate: StageOneGmailSendSettingsUpdate, options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailSendSettings> => {
+
+  return customFetch<StageOneGmailSendSettings>(getUpdateStageOneGmailSendSettingsUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stageOneGmailSendSettingsUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateStageOneGmailSendSettingsMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStageOneGmailSendSettings>>, TError,{data: BodyType<StageOneGmailSendSettingsUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStageOneGmailSendSettings>>, TError,{data: BodyType<StageOneGmailSendSettingsUpdate>}, TContext> => {
+
+const mutationKey = ['updateStageOneGmailSendSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStageOneGmailSendSettings>>, {data: BodyType<StageOneGmailSendSettingsUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateStageOneGmailSendSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStageOneGmailSendSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateStageOneGmailSendSettings>>>
+    export type UpdateStageOneGmailSendSettingsMutationBody = BodyType<StageOneGmailSendSettingsUpdate>
+    export type UpdateStageOneGmailSendSettingsMutationError = ErrorType<Error>
+
+    /**
+ * @summary Update controlled Stage 1 Gmail send limits and window
+ */
+export const useUpdateStageOneGmailSendSettings = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStageOneGmailSendSettings>>, TError,{data: BodyType<StageOneGmailSendSettingsUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateStageOneGmailSendSettings>>,
+        TError,
+        {data: BodyType<StageOneGmailSendSettingsUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateStageOneGmailSendSettingsMutationOptions(options));
+    }
+
+export const getPauseStageOneGmailSendQueueUrl = () => {
+
+
+
+
+  return `/api/stage-one-gmail-send-queue/pause`
+}
+
+/**
+ * @summary Pause the Stage 1 Gmail send queue
+ */
+export const pauseStageOneGmailSendQueue = async (stageOneGmailSendQueueControl: StageOneGmailSendQueueControl, options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailSendSettings> => {
+
+  return customFetch<StageOneGmailSendSettings>(getPauseStageOneGmailSendQueueUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stageOneGmailSendQueueControl)
+  }
+);}
+
+
+
+
+
+export const getPauseStageOneGmailSendQueueMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseStageOneGmailSendQueue>>, TError,{data: BodyType<StageOneGmailSendQueueControl>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseStageOneGmailSendQueue>>, TError,{data: BodyType<StageOneGmailSendQueueControl>}, TContext> => {
+
+const mutationKey = ['pauseStageOneGmailSendQueue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseStageOneGmailSendQueue>>, {data: BodyType<StageOneGmailSendQueueControl>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  pauseStageOneGmailSendQueue(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseStageOneGmailSendQueueMutationResult = NonNullable<Awaited<ReturnType<typeof pauseStageOneGmailSendQueue>>>
+    export type PauseStageOneGmailSendQueueMutationBody = BodyType<StageOneGmailSendQueueControl>
+    export type PauseStageOneGmailSendQueueMutationError = ErrorType<Error>
+
+    /**
+ * @summary Pause the Stage 1 Gmail send queue
+ */
+export const usePauseStageOneGmailSendQueue = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseStageOneGmailSendQueue>>, TError,{data: BodyType<StageOneGmailSendQueueControl>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof pauseStageOneGmailSendQueue>>,
+        TError,
+        {data: BodyType<StageOneGmailSendQueueControl>},
+        TContext
+      > => {
+      return useMutation(getPauseStageOneGmailSendQueueMutationOptions(options));
+    }
+
+export const getResumeStageOneGmailSendQueueUrl = () => {
+
+
+
+
+  return `/api/stage-one-gmail-send-queue/resume`
+}
+
+/**
+ * @summary Resume the controlled Stage 1 Gmail send queue
+ */
+export const resumeStageOneGmailSendQueue = async (stageOneGmailSendQueueControl: StageOneGmailSendQueueControl, options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailSendSettings> => {
+
+  return customFetch<StageOneGmailSendSettings>(getResumeStageOneGmailSendQueueUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stageOneGmailSendQueueControl)
+  }
+);}
+
+
+
+
+
+export const getResumeStageOneGmailSendQueueMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeStageOneGmailSendQueue>>, TError,{data: BodyType<StageOneGmailSendQueueControl>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeStageOneGmailSendQueue>>, TError,{data: BodyType<StageOneGmailSendQueueControl>}, TContext> => {
+
+const mutationKey = ['resumeStageOneGmailSendQueue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeStageOneGmailSendQueue>>, {data: BodyType<StageOneGmailSendQueueControl>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  resumeStageOneGmailSendQueue(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeStageOneGmailSendQueueMutationResult = NonNullable<Awaited<ReturnType<typeof resumeStageOneGmailSendQueue>>>
+    export type ResumeStageOneGmailSendQueueMutationBody = BodyType<StageOneGmailSendQueueControl>
+    export type ResumeStageOneGmailSendQueueMutationError = ErrorType<Error>
+
+    /**
+ * @summary Resume the controlled Stage 1 Gmail send queue
+ */
+export const useResumeStageOneGmailSendQueue = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeStageOneGmailSendQueue>>, TError,{data: BodyType<StageOneGmailSendQueueControl>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resumeStageOneGmailSendQueue>>,
+        TError,
+        {data: BodyType<StageOneGmailSendQueueControl>},
+        TContext
+      > => {
+      return useMutation(getResumeStageOneGmailSendQueueMutationOptions(options));
     }
 
 export const getListDeliveriesUrl = (requestId: string,) => {

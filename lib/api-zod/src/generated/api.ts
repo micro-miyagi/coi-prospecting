@@ -603,53 +603,187 @@ export const ApproveRecordsRequestGmailDraftResponse = zod.object({
 
 
 /**
- * @summary Send one approved Stage 1 Gmail draft immediately
+ * @summary Read the controlled Stage 1 Gmail send queue
  */
-export const SendRecordsRequestGmailDraftParams = zod.object({
-  "id": zod.coerce.string()
+
+
+export const getStageOneGmailSendQueueResponseSettingsWindowStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getStageOneGmailSendQueueResponseSettingsWindowEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getStageOneGmailSendQueueResponseSettingsMinimumSpacingMinutesMin = 0;
+
+
+
+export const GetStageOneGmailSendQueueResponse = zod.object({
+  "settings": zod.object({
+  "paused": zod.boolean(),
+  "dailyLimit": zod.number().min(1),
+  "sendingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).min(1),
+  "windowStart": zod.string().regex(getStageOneGmailSendQueueResponseSettingsWindowStartRegExp),
+  "windowEnd": zod.string().regex(getStageOneGmailSendQueueResponseSettingsWindowEndRegExp),
+  "timeZone": zod.enum(['America/New_York']),
+  "minimumSpacingMinutes": zod.number().min(getStageOneGmailSendQueueResponseSettingsMinimumSpacingMinutesMin),
+  "updatedAt": zod.coerce.date()
+}),
+  "counts": zod.object({
+  "pending": zod.number(),
+  "running": zod.number(),
+  "completed": zod.number(),
+  "failed": zod.number(),
+  "openReviewItems": zod.number(),
+  "confirmedToday": zod.number()
+}),
+  "jobs": zod.array(zod.object({
+  "id": zod.string(),
+  "requestId": zod.string(),
+  "status": zod.enum(['Pending', 'Running', 'Completed', 'Failed']),
+  "attemptCount": zod.number(),
+  "lastError": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}))
 })
 
-export const SendRecordsRequestGmailDraftBody = zod.object({
+
+/**
+ * @summary Validate and preview records requests before queueing
+ */
+
+
+
+
+export const PreviewStageOneGmailSendsBody = zod.object({
+  "requestIds": zod.array(zod.string().min(1)).min(1)
+})
+
+export const PreviewStageOneGmailSendsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "requestId": zod.string(),
+  "publicEntityName": zod.string(),
+  "to": zod.string(),
+  "subject": zod.string(),
+  "body": zod.string()
+}))
+})
+
+
+/**
+ * @summary Add approved Stage 1 Gmail drafts to the paused-controlled queue
+ */
+
+
+
+
+export const QueueStageOneGmailSendsBody = zod.object({
+  "requestIds": zod.array(zod.string().min(1)).min(1)
+}).and(zod.object({
+  "confirmed": zod.boolean()
+}))
+
+export const QueueStageOneGmailSendsResponse = zod.object({
+  "createdCount": zod.number(),
+  "duplicateCount": zod.number(),
+  "jobs": zod.array(zod.object({
+  "id": zod.string(),
+  "requestId": zod.string(),
+  "status": zod.enum(['Pending', 'Running', 'Completed', 'Failed']),
+  "attemptCount": zod.number(),
+  "lastError": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Update controlled Stage 1 Gmail send limits and window
+ */
+
+
+export const updateStageOneGmailSendSettingsBodyWindowStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateStageOneGmailSendSettingsBodyWindowEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateStageOneGmailSendSettingsBodyMinimumSpacingMinutesMin = 0;
+
+
+
+export const UpdateStageOneGmailSendSettingsBody = zod.object({
+  "dailyLimit": zod.number().min(1).optional(),
+  "sendingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).min(1).optional(),
+  "windowStart": zod.string().regex(updateStageOneGmailSendSettingsBodyWindowStartRegExp).optional(),
+  "windowEnd": zod.string().regex(updateStageOneGmailSendSettingsBodyWindowEndRegExp).optional(),
+  "minimumSpacingMinutes": zod.number().min(updateStageOneGmailSendSettingsBodyMinimumSpacingMinutesMin).optional()
+})
+
+
+
+export const updateStageOneGmailSendSettingsResponseWindowStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateStageOneGmailSendSettingsResponseWindowEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateStageOneGmailSendSettingsResponseMinimumSpacingMinutesMin = 0;
+
+
+
+export const UpdateStageOneGmailSendSettingsResponse = zod.object({
+  "paused": zod.boolean(),
+  "dailyLimit": zod.number().min(1),
+  "sendingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).min(1),
+  "windowStart": zod.string().regex(updateStageOneGmailSendSettingsResponseWindowStartRegExp),
+  "windowEnd": zod.string().regex(updateStageOneGmailSendSettingsResponseWindowEndRegExp),
+  "timeZone": zod.enum(['America/New_York']),
+  "minimumSpacingMinutes": zod.number().min(updateStageOneGmailSendSettingsResponseMinimumSpacingMinutesMin),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Pause the Stage 1 Gmail send queue
+ */
+export const PauseStageOneGmailSendQueueBody = zod.object({
   "confirmed": zod.boolean()
 })
 
-export const SendRecordsRequestGmailDraftResponse = zod.object({
-  "action": zod.enum(['sent', 'reconciled']),
-  "sentMessageId": zod.string(),
-  "threadId": zod.string(),
-  "sentAt": zod.coerce.date(),
-  "dateSent": zod.string(),
-  "request": zod.object({
-  "id": zod.string().describe('Permanent records request ID'),
-  "publicEntityId": zod.string(),
-  "publicEntity": zod.object({
-  "id": zod.string(),
-  "officialName": zod.string(),
-  "city": zod.string().nullable(),
-  "state": zod.string()
-}),
-  "state": zod.string(),
-  "shortTitle": zod.string(),
-  "stage": zod.enum(['Stage 1', 'Stage 2']),
-  "status": zod.enum(['Draft', 'Ready to send', 'Sent', 'Acknowledged', 'Action needed', 'Partial return', 'Complete', 'Denied or closed']),
-  "requestText": zod.string(),
-  "recipientEmail": zod.string().nullable(),
-  "portalUrl": zod.string().nullable(),
-  "recordsStartDate": zod.string().nullable(),
-  "recordsEndDate": zod.string().nullable(),
-  "dateSent": zod.string().nullable(),
-  "externalCaseNumber": zod.string().nullable(),
-  "nextAction": zod.string().nullable(),
-  "followUpDate": zod.string().nullable(),
-  "notes": zod.string().nullable(),
-  "gmailDraftId": zod.string().nullable().describe('Gmail draft ID for the current unsent draft'),
-  "gmailThreadId": zod.string().nullable().describe('Gmail thread ID associated with the current draft'),
-  "gmailDraftCreatedAt": zod.coerce.date().nullable().describe('Date and time the current Gmail draft was first created'),
-  "gmailSentMessageId": zod.string().nullable().describe('Unique Gmail message ID for the confirmed sent email'),
-  "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
-  "createdAt": zod.coerce.date(),
+
+
+export const pauseStageOneGmailSendQueueResponseWindowStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const pauseStageOneGmailSendQueueResponseWindowEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const pauseStageOneGmailSendQueueResponseMinimumSpacingMinutesMin = 0;
+
+
+
+export const PauseStageOneGmailSendQueueResponse = zod.object({
+  "paused": zod.boolean(),
+  "dailyLimit": zod.number().min(1),
+  "sendingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).min(1),
+  "windowStart": zod.string().regex(pauseStageOneGmailSendQueueResponseWindowStartRegExp),
+  "windowEnd": zod.string().regex(pauseStageOneGmailSendQueueResponseWindowEndRegExp),
+  "timeZone": zod.enum(['America/New_York']),
+  "minimumSpacingMinutes": zod.number().min(pauseStageOneGmailSendQueueResponseMinimumSpacingMinutesMin),
   "updatedAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary Resume the controlled Stage 1 Gmail send queue
+ */
+export const ResumeStageOneGmailSendQueueBody = zod.object({
+  "confirmed": zod.boolean()
+})
+
+
+
+export const resumeStageOneGmailSendQueueResponseWindowStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const resumeStageOneGmailSendQueueResponseWindowEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const resumeStageOneGmailSendQueueResponseMinimumSpacingMinutesMin = 0;
+
+
+
+export const ResumeStageOneGmailSendQueueResponse = zod.object({
+  "paused": zod.boolean(),
+  "dailyLimit": zod.number().min(1),
+  "sendingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).min(1),
+  "windowStart": zod.string().regex(resumeStageOneGmailSendQueueResponseWindowStartRegExp),
+  "windowEnd": zod.string().regex(resumeStageOneGmailSendQueueResponseWindowEndRegExp),
+  "timeZone": zod.enum(['America/New_York']),
+  "minimumSpacingMinutes": zod.number().min(resumeStageOneGmailSendQueueResponseMinimumSpacingMinutesMin),
+  "updatedAt": zod.coerce.date()
 })
 
 
