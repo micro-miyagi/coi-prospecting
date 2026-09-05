@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   ImportRecordsRequestGmailReplyBody,
@@ -40,7 +40,13 @@ export const gmailReplyRouteDependencies = {
   getMessage: getGmailMessage,
   downloadAttachment: downloadGmailAttachment,
   findPublicRecordsLabel: findPublicRecordsGmailLabel,
+  storeAttachment: (input: { bytes: Buffer; contentType: string }) =>
+    storage.storeImmutableSourceFileBytes(input),
+  deleteAttachment: (objectPath: string) =>
+    storage.deleteObjectEntity(objectPath),
 };
+
+class GmailReplyAlreadyImportedError extends Error {}
 
 async function allRequests(): Promise<GmailReplyRequestMatch[]> {
   return db.select({
@@ -110,12 +116,21 @@ router.post("/records-requests/:id/gmail-replies", async (req, res): Promise<voi
     }[] = [];
     for (const attachment of message.attachments) {
       const bytes = await gmailReplyRouteDependencies.downloadAttachment(message.id, attachment.attachmentId);
-      const stored = await storage.storeImmutableSourceFileBytes({ bytes, contentType: attachment.contentType });
+      const stored = await gmailReplyRouteDependencies.storeAttachment({ bytes, contentType: attachment.contentType });
       writtenPaths.push(stored.objectPath);
       files.push({ attachment, bytes, stored });
     }
     const deliveryId = `DLV-${randomUUID().toUpperCase()}`;
     await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${message.id}, 818202509))`,
+      );
+      const [alreadyImported] = await tx
+        .select({ id: deliveriesTable.id })
+        .from(deliveriesTable)
+        .where(eq(deliveriesTable.gmailMessageId, message.id))
+        .limit(1);
+      if (alreadyImported) throw new GmailReplyAlreadyImportedError();
       await tx.insert(deliveriesTable).values({
         id: deliveryId, recordsRequestId: target.id, dateReceived: message.receivedAt.toISOString().slice(0, 10),
         deliveryType: body.data.deliveryType, deliveryMethod: "Email", senderName: message.senderName,
@@ -149,11 +164,13 @@ router.post("/records-requests/:id/gmail-replies", async (req, res): Promise<voi
     }).from(deliveriesTable).innerJoin(recordsRequestsTable, eq(deliveriesTable.recordsRequestId, recordsRequestsTable.id)).where(eq(deliveriesTable.id, deliveryId));
     res.status(201).json(ImportRecordsRequestGmailReplyResponse.parse(delivery));
   } catch (error) {
-    await Promise.allSettled(writtenPaths.map((path) => storage.deleteObjectEntity(path)));
+    await Promise.allSettled(writtenPaths.map((path) => gmailReplyRouteDependencies.deleteAttachment(path)));
     if (error instanceof GmailReplyError && error.status === 404) {
       res.status(404).json({ error: "Gmail message not found" }); return;
     }
-    if ((error as { code?: string }).code === "23505") { res.status(409).json({ error: "Gmail message was already imported" }); return; }
+    if (error instanceof GmailReplyAlreadyImportedError || (error as { code?: string }).code === "23505") {
+      res.status(409).json({ error: "Gmail message was already imported" }); return;
+    }
     res.status(502).json({ error: "Unable to import Gmail reply" });
   }
 });

@@ -561,6 +561,98 @@ test("manual Gmail import resolves the matching reply review item", async () => 
   }
 });
 
+test("concurrent scan and manual import leave no open review for the imported reply", async () => {
+  const f = await fixture();
+  const gmailMessageId = `MSG-RACE-${randomUUID()}`;
+  const parsed = message(f, gmailMessageId, {
+    attachments: [{
+      attachmentId: "attachment-race",
+      filename: "race-records.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 12,
+    }],
+  });
+  let scannerReachedFinalCheck!: () => void;
+  const scannerReady = new Promise<void>((resolve) => {
+    scannerReachedFinalCheck = resolve;
+  });
+  let releaseScanner!: () => void;
+  const scannerMayContinue = new Promise<void>((resolve) => {
+    releaseScanner = resolve;
+  });
+  let attachmentDownloads = 0;
+  let outboundEmails = 0;
+  try {
+    installFake([parsed], { reads: 0, outbound: outboundEmails });
+    stageOneGmailReplyScanDependencies.beforeCandidateLock = async (
+      candidateMessageId,
+    ) => {
+      if (candidateMessageId !== gmailMessageId) return;
+      scannerReachedFinalCheck();
+      await scannerMayContinue;
+    };
+    Object.assign(gmailReplyRouteDependencies, {
+      getConnectedAddress: async () => "operator@example.com",
+      getMessage: async () => parsed,
+      downloadAttachment: async () => {
+        attachmentDownloads += 1;
+        return Buffer.from("fake records");
+      },
+      findPublicRecordsLabel: async () => null,
+      storeAttachment: async ({ bytes }: { bytes: Buffer }) => ({
+        objectPath: `/objects/source-files/${randomUUID()}`,
+        storageGeneration: "1",
+        sizeBytes: bytes.byteLength,
+      }),
+      deleteAttachment: async () => undefined,
+    });
+    const job = await insertJob(f);
+    const scanPromise = scanStageOneGmailReplies(job!.id);
+    await scannerReady;
+    const importResponse = await api(
+      `/records-requests/${f.requestId}/gmail-replies`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          gmailMessageId,
+          recordsRequestId: f.requestId,
+          deliveryType: "Records produced",
+          shortSummary: "Imported during reply scan",
+          confirmRequestSelection: false,
+        }),
+      },
+    );
+    assert.equal(importResponse.status, 201);
+    const imported = await importResponse.json() as { id: string };
+    f.deliveryIds.add(imported.id);
+    releaseScanner();
+    await scanPromise;
+
+    const [deliveries, sourceFiles, openReviews] = await Promise.all([
+      db.select({ id: deliveriesTable.id }).from(deliveriesTable)
+        .where(eq(deliveriesTable.gmailMessageId, gmailMessageId)),
+      db.select({ id: deliverySourceFilesTable.id }).from(deliverySourceFilesTable)
+        .where(eq(deliverySourceFilesTable.gmailMessageId, gmailMessageId)),
+      db.select({ id: reviewItemsTable.id }).from(reviewItemsTable)
+        .where(and(
+          eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+          eq(reviewItemsTable.idempotencyKey, gmailMessageId),
+          eq(reviewItemsTable.status, "Open"),
+        )),
+    ]);
+    assert.equal(deliveries.length, 1);
+    assert.equal(sourceFiles.length, 1);
+    assert.equal(openReviews.length, 0);
+    assert.equal(attachmentDownloads, 1);
+    assert.equal(outboundEmails, 0);
+  } finally {
+    delete stageOneGmailReplyScanDependencies.beforeCandidateLock;
+    releaseScanner?.();
+    Object.assign(gmailReplyRouteDependencies, originalRouteDependencies);
+    await cleanup(f);
+  }
+});
+
 test("review APIs redact Gmail identifiers and matching internals", async () => {
   const f = await fixture();
   try {

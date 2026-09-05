@@ -59,6 +59,7 @@ export interface GmailReplyScanDependencies {
   getConnectedAddress: typeof getConnectedGmailAddress;
   readStrongCandidates: typeof readStrongGmailReplyCandidates;
   readFallbackCandidates: typeof readFallbackGmailReplyCandidates;
+  beforeCandidateLock?: (messageId: string) => Promise<void>;
 }
 
 export const stageOneGmailReplyScanDependencies: GmailReplyScanDependencies = {
@@ -144,61 +145,62 @@ export async function scanStageOneGmailReplies(
     }
   }
 
-  const messageIds = [...candidates.keys()];
-  if (!messageIds.length) {
+  if (!candidates.size) {
     return { candidatesFound: 0, reviewItemsCreated: 0 };
   }
-  const [deliveries, sourceFiles] = await Promise.all([
-    db
-      .select({ messageId: deliveriesTable.gmailMessageId })
-      .from(deliveriesTable)
-      .where(inArray(deliveriesTable.gmailMessageId, messageIds)),
-    db
-      .select({ messageId: deliverySourceFilesTable.gmailMessageId })
-      .from(deliverySourceFilesTable)
-      .where(inArray(deliverySourceFilesTable.gmailMessageId, messageIds)),
-  ]);
-  const imported = new Set(
-    [...deliveries, ...sourceFiles].flatMap((row) =>
-      row.messageId ? [row.messageId] : [],
-    ),
-  );
 
   let created = 0;
   const custodians = new Map(rows.map((row) => [row.id, row.custodian]));
   for (const [messageId, item] of candidates) {
-    if (imported.has(messageId)) continue;
     const requestId = [...item.candidate.matchedRequestIds].sort()[0] ??
       [...item.fallbackRequestIds].sort()[0];
     if (!requestId) continue;
-    const review = await createReviewItem({
-      reviewType: STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE,
-      idempotencyKey: messageId,
-      processingJobId,
-      relatedRecordType: "records_request",
-      relatedRecordId: requestId,
-      summary: `Gmail reply from ${item.candidate.senderEmail}`,
-      proposedData: {
-        gmailMessageId: messageId,
-        gmailThreadId: item.candidate.threadId,
-        custodian: custodians.get(requestId) ?? "Unknown custodian",
-        requestId,
-        senderName: item.candidate.senderName,
-        senderEmail: item.candidate.senderEmail,
-        subject: item.candidate.subject,
-        receivedAt: item.candidate.receivedAt.toISOString(),
-        preview: item.candidate.snippet,
-        attachmentNames: item.candidate.attachments.map(
-          (attachment) => attachment.filename,
-        ),
-        attachmentCount: item.candidate.attachments.length,
-        matchedRequestIds: item.candidate.matchedRequestIds,
-        matchReasons: item.candidate.reasons,
-        requiresExplicitRequestSelection:
-          item.candidate.requiresExplicitRequestSelection,
-      },
+    await dependencies.beforeCandidateLock?.(messageId);
+    const review = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${messageId}, 818202509))`,
+      );
+      const [delivery] = await tx
+        .select({ id: deliveriesTable.id })
+        .from(deliveriesTable)
+        .where(eq(deliveriesTable.gmailMessageId, messageId))
+        .limit(1);
+      if (delivery) return null;
+      const [sourceFile] = await tx
+        .select({ id: deliverySourceFilesTable.id })
+        .from(deliverySourceFilesTable)
+        .where(eq(deliverySourceFilesTable.gmailMessageId, messageId))
+        .limit(1);
+      if (sourceFile) return null;
+      return createReviewItem({
+        reviewType: STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE,
+        idempotencyKey: messageId,
+        processingJobId,
+        relatedRecordType: "records_request",
+        relatedRecordId: requestId,
+        summary: `Gmail reply from ${item.candidate.senderEmail}`,
+        proposedData: {
+          gmailMessageId: messageId,
+          gmailThreadId: item.candidate.threadId,
+          custodian: custodians.get(requestId) ?? "Unknown custodian",
+          requestId,
+          senderName: item.candidate.senderName,
+          senderEmail: item.candidate.senderEmail,
+          subject: item.candidate.subject,
+          receivedAt: item.candidate.receivedAt.toISOString(),
+          preview: item.candidate.snippet,
+          attachmentNames: item.candidate.attachments.map(
+            (attachment) => attachment.filename,
+          ),
+          attachmentCount: item.candidate.attachments.length,
+          matchedRequestIds: item.candidate.matchedRequestIds,
+          matchReasons: item.candidate.reasons,
+          requiresExplicitRequestSelection:
+            item.candidate.requiresExplicitRequestSelection,
+        },
+      }, tx);
     });
-    if (review.processingJobId === processingJobId) created += 1;
+    if (review?.processingJobId === processingJobId) created += 1;
   }
   return { candidatesFound: candidates.size, reviewItemsCreated: created };
 }
