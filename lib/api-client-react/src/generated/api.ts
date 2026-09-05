@@ -84,6 +84,9 @@ import type {
   Stage1RecordsRequestBatchPreview,
   Stage1RecordsRequestBatchPreviewInput,
   Stage1RecordsRequestBatchResult,
+  StageOneGmailReplyScanInput,
+  StageOneGmailReplyScanResult,
+  StageOneGmailReplyScanStatus,
   StageOneGmailSendPreview,
   StageOneGmailSendQueue,
   StageOneGmailSendQueueControl,
@@ -1470,6 +1473,154 @@ export function useGetStageOneGmailSendQueue<TData = Awaited<ReturnType<typeof g
 
 
 
+
+export const getGetStageOneGmailReplyScanUrl = () => {
+
+
+
+
+  return `/api/stage-one-gmail-reply-scan`
+}
+
+/**
+ * @summary Read Stage 1 Gmail reply scan status
+ */
+export const getStageOneGmailReplyScan = async ( options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailReplyScanStatus> => {
+
+  return customFetch<StageOneGmailReplyScanStatus>(getGetStageOneGmailReplyScanUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStageOneGmailReplyScanQueryKey = () => {
+    return [
+    `/api/stage-one-gmail-reply-scan`
+    ] as const;
+    }
+
+
+export const getGetStageOneGmailReplyScanQueryOptions = <TData = Awaited<ReturnType<typeof getStageOneGmailReplyScan>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStageOneGmailReplyScan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStageOneGmailReplyScanQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStageOneGmailReplyScan>>> = ({ signal }) => getStageOneGmailReplyScan({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStageOneGmailReplyScan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStageOneGmailReplyScanQueryResult = NonNullable<Awaited<ReturnType<typeof getStageOneGmailReplyScan>>>
+export type GetStageOneGmailReplyScanQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read Stage 1 Gmail reply scan status
+ */
+
+export function useGetStageOneGmailReplyScan<TData = Awaited<ReturnType<typeof getStageOneGmailReplyScan>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStageOneGmailReplyScan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStageOneGmailReplyScanQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getQueueStageOneGmailReplyScanUrl = () => {
+
+
+
+
+  return `/api/stage-one-gmail-reply-scan`
+}
+
+/**
+ * @summary Queue one Stage 1 Gmail reply scan
+ */
+export const queueStageOneGmailReplyScan = async (stageOneGmailReplyScanInput: StageOneGmailReplyScanInput, options?: Parameters<typeof customFetch>[1]): Promise<StageOneGmailReplyScanResult> => {
+
+  return customFetch<StageOneGmailReplyScanResult>(getQueueStageOneGmailReplyScanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stageOneGmailReplyScanInput)
+  }
+);}
+
+
+
+
+
+export const getQueueStageOneGmailReplyScanMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof queueStageOneGmailReplyScan>>, TError,{data: BodyType<StageOneGmailReplyScanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof queueStageOneGmailReplyScan>>, TError,{data: BodyType<StageOneGmailReplyScanInput>}, TContext> => {
+
+const mutationKey = ['queueStageOneGmailReplyScan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof queueStageOneGmailReplyScan>>, {data: BodyType<StageOneGmailReplyScanInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  queueStageOneGmailReplyScan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type QueueStageOneGmailReplyScanMutationResult = NonNullable<Awaited<ReturnType<typeof queueStageOneGmailReplyScan>>>
+    export type QueueStageOneGmailReplyScanMutationBody = BodyType<StageOneGmailReplyScanInput>
+    export type QueueStageOneGmailReplyScanMutationError = ErrorType<Error>
+
+    /**
+ * @summary Queue one Stage 1 Gmail reply scan
+ */
+export const useQueueStageOneGmailReplyScan = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof queueStageOneGmailReplyScan>>, TError,{data: BodyType<StageOneGmailReplyScanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof queueStageOneGmailReplyScan>>,
+        TError,
+        {data: BodyType<StageOneGmailReplyScanInput>},
+        TContext
+      > => {
+      return useMutation(getQueueStageOneGmailReplyScanMutationOptions(options));
+    }
 
 export const getPreviewStageOneGmailSendsUrl = () => {
 

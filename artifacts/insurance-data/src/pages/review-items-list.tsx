@@ -7,6 +7,7 @@ import {
   Inbox,
   Search,
   SlidersHorizontal,
+  Paperclip,
 } from 'lucide-react';
 import {
   getListReviewItemsQueryKey,
@@ -59,6 +60,54 @@ function ReviewItemSkeleton() {
         </div>
       ))}
     </div>
+  );
+}
+
+function GmailReplyReviewRow({ item }: { item: ReviewItem }) {
+  const data = (item.proposedData ?? {}) as Record<string, unknown>;
+  const requestId = typeof data.requestId === 'string'
+    ? data.requestId
+    : item.relatedRecordId;
+  const attachmentNames = Array.isArray(data.attachmentNames)
+    ? data.attachmentNames.filter((name): name is string => typeof name === 'string')
+    : [];
+  return (
+    <Link
+      href={requestId ? `/records-requests/${requestId}` : `/review-items/${item.id}`}
+      className="block px-5 py-5 hover:bg-[#F5F5F5]"
+      data-testid={`row-gmail-reply-review-${item.id}`}
+    >
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div>
+          <p className="text-sm font-semibold text-[#111111]">
+            {typeof data.custodian === 'string' ? data.custodian : 'Unknown custodian'}
+          </p>
+          <p className="mt-1 text-xs text-[#666666]">
+            Request {requestId ?? '—'} · {typeof data.senderName === 'string' && data.senderName
+              ? `${data.senderName} <${String(data.senderEmail ?? '')}>`
+              : typeof data.senderEmail === 'string' ? data.senderEmail : 'Unknown sender'}
+          </p>
+        </div>
+        <div className="text-xs text-[#666666]">
+          {dateLabel(typeof data.receivedAt === 'string' ? data.receivedAt : null)}
+        </div>
+      </div>
+      <p className="mt-3 text-sm font-medium text-[#111111]">
+        {typeof data.subject === 'string' && data.subject ? data.subject : '(No subject)'}
+      </p>
+      <p className="mt-1 line-clamp-3 text-xs leading-5 text-[#666666]">
+        {typeof data.preview === 'string' ? data.preview : 'No message preview available.'}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#666666]">
+        <Paperclip size={12} />
+        <span>{attachmentNames.length} {attachmentNames.length === 1 ? 'attachment' : 'attachments'}</span>
+        {attachmentNames.map((name) => (
+          <span key={name} className="rounded border border-[#DDDDDD] px-2 py-0.5">
+            {name}
+          </span>
+        ))}
+      </div>
+    </Link>
   );
 }
 
@@ -317,7 +366,9 @@ export default function ReviewItemsList() {
                 <span />
               </div>
               <div className="divide-y divide-border/75" data-testid="list-review-items">
-                {filteredItems.map((item) => (
+                {filteredItems.map((item) => item.reviewType === 'stage-one-gmail-reply' ? (
+                  <GmailReplyReviewRow key={item.id} item={item} />
+                ) : (
                   <Link
                     href={`/review-items/${item.id}`}
                     key={item.id}

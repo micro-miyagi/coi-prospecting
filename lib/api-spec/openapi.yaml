@@ -531,6 +531,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StageOneGmailSendQueue"
+  /stage-one-gmail-reply-scan:
+    get:
+      summary: Read Stage 1 Gmail reply scan status
+      operationId: getStageOneGmailReplyScan
+      responses:
+        "200":
+          description: Reply scan status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOneGmailReplyScanStatus"
+    post:
+      summary: Queue one Stage 1 Gmail reply scan
+      operationId: queueStageOneGmailReplyScan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageOneGmailReplyScanInput"
+      responses:
+        "200":
+          description: Reply scan queue result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageOneGmailReplyScanResult"
+        "400":
+          description: Confirmation is required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: A reply scan is already pending or running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /stage-one-gmail-send-queue/preview:
     post:
       summary: Validate and preview records requests before queueing
@@ -3625,6 +3664,38 @@ components:
           items:
             $ref: "#/components/schemas/StageOneGmailSendJob"
       required: [createdCount, duplicateCount, jobs]
+    StageOneGmailReplyScanInput:
+      type: object
+      properties:
+        confirmed: { type: boolean }
+      required: [confirmed]
+    StageOneGmailReplyScanJob:
+      type: object
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [Pending, Running, Completed, Failed]
+        createdAt: { type: string, format: date-time }
+      required: [id, status, createdAt]
+    StageOneGmailReplyScanStatus:
+      type: object
+      properties:
+        activeJob:
+          oneOf:
+            - $ref: "#/components/schemas/StageOneGmailReplyScanJob"
+            - type: "null"
+        lastSuccessfulScanAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [activeJob, lastSuccessfulScanAt]
+    StageOneGmailReplyScanResult:
+      allOf:
+        - $ref: "#/components/schemas/StageOneGmailReplyScanStatus"
+        - type: object
+          properties:
+            created: { type: boolean }
+          required: [created]
     GmailReplyMatch:
       type: object
       properties:

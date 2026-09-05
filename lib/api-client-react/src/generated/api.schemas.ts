@@ -555,6 +555,36 @@ export interface StageOneGmailSendQueueResult {
   jobs: StageOneGmailSendJob[];
 }
 
+export interface StageOneGmailReplyScanInput {
+  confirmed: boolean;
+}
+
+export type StageOneGmailReplyScanJobStatus = typeof StageOneGmailReplyScanJobStatus[keyof typeof StageOneGmailReplyScanJobStatus];
+
+
+export const StageOneGmailReplyScanJobStatus = {
+  Pending: 'Pending',
+  Running: 'Running',
+  Completed: 'Completed',
+  Failed: 'Failed',
+} as const;
+
+export interface StageOneGmailReplyScanJob {
+  id: string;
+  status: StageOneGmailReplyScanJobStatus;
+  createdAt: string;
+}
+
+export interface StageOneGmailReplyScanStatus {
+  activeJob: StageOneGmailReplyScanJob | null;
+  /** @nullable */
+  lastSuccessfulScanAt: string | null;
+}
+
+export type StageOneGmailReplyScanResult = StageOneGmailReplyScanStatus & {
+  created: boolean;
+};
+
 export interface GmailReplyMatch {
   recordsRequestId: string;
   reasons: string[];

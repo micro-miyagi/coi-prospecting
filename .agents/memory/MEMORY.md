@@ -10,3 +10,4 @@
 - [TypeScript test execution](typescript-test-execution.md) — run monorepo TypeScript tests through the scripts package; direct Node stripping cannot resolve workspace directory imports.
 - [Approved interface direction](approved-interface-direction.md) — grayscale Play/Inter shell; parent-only group highlighting and Home at `/` are deliberate product choices.
 - [Controlled Gmail send queue](controlled-gmail-send-queue.md) — Stage 1 Gmail sends remain paused-by-default and worker-only, with reconciliation and review safeguards.
+- [Stage 1 Gmail reply review boundary](gmail-reply-scan-review-boundary.md) — reply scans are explicit worker passes that create reviews only; imports and attachment downloads stay manual.

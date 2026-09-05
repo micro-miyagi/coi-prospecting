@@ -13,104 +13,42 @@ import {
   deliveriesTable,
   deliverySourceFilesTable,
   recordsRequestsTable,
+  reviewItemsTable,
 } from "@workspace/db";
 import {
   downloadGmailAttachment,
   GmailReplyError,
   getConnectedGmailAddress,
-  getGmailLabels,
   getGmailMessage,
-  getGmailThreadMessageIds,
   isInboundEligible,
-  listGmailMessages,
-  hasExactCorrelationToken,
   type ParsedGmailMessage,
 } from "../lib/gmailReplies";
+import {
+  findPublicRecordsGmailLabel,
+  messageMatches,
+  readFallbackGmailReplyCandidates,
+  readStrongGmailReplyCandidates,
+  toGmailReplyCandidate,
+  type GmailReplyRequestMatch,
+} from "../lib/gmail-reply-discovery";
 import { ObjectStorageService } from "../lib/objectStorage";
 
 const router: IRouter = Router();
 const storage = new ObjectStorageService();
-
-type RequestMatch = {
-  id: string;
-  externalCaseNumber: string | null;
-  gmailThreadId: string | null;
-  dateSent: string | null;
+export const gmailReplyRouteDependencies = {
+  getConnectedAddress: getConnectedGmailAddress,
+  getMessage: getGmailMessage,
+  downloadAttachment: downloadGmailAttachment,
+  findPublicRecordsLabel: findPublicRecordsGmailLabel,
 };
 
-function messageMatches(message: ParsedGmailMessage, requests: RequestMatch[]) {
-  const content = `${message.subject ?? ""}\n${message.bodyText}`;
-  return requests.flatMap((request) => {
-    const reasons: string[] = [];
-    if (request.gmailThreadId && request.gmailThreadId === message.threadId) reasons.push("Gmail thread");
-    if (hasExactCorrelationToken(content, request.id)) reasons.push("Request ID");
-    if (hasExactCorrelationToken(content, request.externalCaseNumber)) {
-      reasons.push("External case number");
-    }
-    return reasons.length ? [{ recordsRequestId: request.id, reasons }] : [];
-  });
-}
-
-function toCandidate(message: ParsedGmailMessage, matches: ReturnType<typeof messageMatches>, fallback: boolean) {
-  return {
-    messageId: message.id,
-    threadId: message.threadId,
-    receivedAt: message.receivedAt,
-    senderName: message.senderName,
-    senderEmail: message.senderEmail,
-    subject: message.subject,
-    snippet: message.snippet,
-    attachments: message.attachments,
-    reasons: fallback ? ["Public Records label fallback"] : [...new Set(matches.flatMap((match) => match.reasons))],
-    matchedRequestIds: matches.map((match) => match.recordsRequestId),
-    requiresExplicitRequestSelection: fallback || matches.length > 1,
-  };
-}
-
-async function allRequests(): Promise<RequestMatch[]> {
+async function allRequests(): Promise<GmailReplyRequestMatch[]> {
   return db.select({
     id: recordsRequestsTable.id,
     externalCaseNumber: recordsRequestsTable.externalCaseNumber,
     gmailThreadId: recordsRequestsTable.gmailThreadId,
     dateSent: recordsRequestsTable.dateSent,
   }).from(recordsRequestsTable);
-}
-
-async function readStrongCandidates(target: RequestMatch, connectedEmail: string) {
-  const ids = new Set<string>();
-  const queryBase = `-label:SENT -label:DRAFT -label:SPAM -label:TRASH -from:${connectedEmail}`;
-  for (const identifier of [target.id, target.externalCaseNumber].filter(Boolean)) {
-    (await listGmailMessages(`${queryBase} "${identifier}"`)).forEach((id) => ids.add(id));
-  }
-  if (target.gmailThreadId) {
-    (await getGmailThreadMessageIds(target.gmailThreadId)).forEach((id) =>
-      ids.add(id),
-    );
-  }
-  const messages = await Promise.all([...ids].slice(0, 50).map(getGmailMessage));
-  return messages.filter((message): message is ParsedGmailMessage =>
-    Boolean(message && isInboundEligible(message, connectedEmail)),
-  );
-}
-
-async function findPublicRecordsLabel(): Promise<string | null> {
-  const labels = await getGmailLabels();
-  return [...labels.entries()].find(([, name]) => name === "Public Records")?.[0] ?? null;
-}
-
-async function fallbackCandidates(request: RequestMatch, connectedEmail: string, requests: RequestMatch[]) {
-  if (!request.dateSent) return [];
-  const labelId = await findPublicRecordsLabel();
-  if (!labelId) return [];
-  const after = request.dateSent.replaceAll("-", "/");
-  const ids = await listGmailMessages(
-    `after:${after} -label:SENT -label:DRAFT -label:SPAM -label:TRASH -from:${connectedEmail}`,
-    labelId,
-  );
-  const messages = await Promise.all(ids.slice(0, 50).map(getGmailMessage));
-  return messages
-    .filter((message): message is ParsedGmailMessage => Boolean(message && isInboundEligible(message, connectedEmail)))
-    .map((message) => toCandidate(message, messageMatches(message, requests), true));
 }
 
 router.get("/records-requests/:id/gmail-replies", async (req, res): Promise<void> => {
@@ -120,12 +58,12 @@ router.get("/records-requests/:id/gmail-replies", async (req, res): Promise<void
   const target = requests.find((request) => request.id === params.data.id);
   if (!target) { res.status(404).json({ error: "Records request not found" }); return; }
   try {
-    const connectedEmail = await getConnectedGmailAddress();
-    const candidates = (await readStrongCandidates(target, connectedEmail))
+    const connectedEmail = await gmailReplyRouteDependencies.getConnectedAddress();
+    const candidates = (await readStrongGmailReplyCandidates(target, connectedEmail))
       .map((message) => ({ message, matches: messageMatches(message, requests) }))
       .filter(({ matches }) => matches.some((match) => match.recordsRequestId === target.id))
-      .map(({ message, matches }) => toCandidate(message, matches, false));
-    const result = candidates.length ? candidates : await fallbackCandidates(target, connectedEmail, requests);
+      .map(({ message, matches }) => toGmailReplyCandidate(message, matches, false));
+    const result = candidates.length ? candidates : await readFallbackGmailReplyCandidates(target, connectedEmail, requests);
     res.json(SearchRecordsRequestGmailRepliesResponse.parse(result));
   } catch {
     res.status(502).json({ error: "Unable to search Gmail replies" });
@@ -146,14 +84,14 @@ router.post("/records-requests/:id/gmail-replies", async (req, res): Promise<voi
 
   const writtenPaths: string[] = [];
   try {
-    const connectedEmail = await getConnectedGmailAddress();
-    const message = await getGmailMessage(body.data.gmailMessageId);
+    const connectedEmail = await gmailReplyRouteDependencies.getConnectedAddress();
+    const message = await gmailReplyRouteDependencies.getMessage(body.data.gmailMessageId);
     if (!message) { res.status(404).json({ error: "Gmail message not found" }); return; }
     if (!isInboundEligible(message, connectedEmail)) { res.status(400).json({ error: "Gmail message is not eligible for import" }); return; }
     const matches = messageMatches(message, requests);
     const matchedTarget = matches.some((match) => match.recordsRequestId === target.id);
     const ambiguous = matches.length > 1;
-    const labelId = await findPublicRecordsLabel();
+    const labelId = await gmailReplyRouteDependencies.findPublicRecordsLabel();
     const fallbackEligible = Boolean(
       !matches.length && target.dateSent && labelId && message.labelIds.includes(labelId) &&
       message.receivedAt >= new Date(`${target.dateSent}T00:00:00.000Z`),
@@ -171,7 +109,7 @@ router.post("/records-requests/:id/gmail-replies", async (req, res): Promise<voi
       stored: { objectPath: string; storageGeneration: string; sizeBytes: number };
     }[] = [];
     for (const attachment of message.attachments) {
-      const bytes = await downloadGmailAttachment(message.id, attachment.attachmentId);
+      const bytes = await gmailReplyRouteDependencies.downloadAttachment(message.id, attachment.attachmentId);
       const stored = await storage.storeImmutableSourceFileBytes({ bytes, contentType: attachment.contentType });
       writtenPaths.push(stored.objectPath);
       files.push({ attachment, bytes, stored });
@@ -190,6 +128,15 @@ router.post("/records-requests/:id/gmail-replies", async (req, res): Promise<voi
         sha256: createHash("sha256").update(bytes).digest("hex"), storageGeneration: stored.storageGeneration,
         gmailMessageId: message.id, gmailAttachmentId: attachment.attachmentId,
       })));
+      await tx.update(reviewItemsTable).set({
+        status: "Resolved",
+        resolutionNotes: `Imported as delivery ${deliveryId}`,
+        resolvedAt: new Date(),
+      }).where(and(
+        eq(reviewItemsTable.reviewType, "stage-one-gmail-reply"),
+        eq(reviewItemsTable.idempotencyKey, message.id),
+        eq(reviewItemsTable.status, "Open"),
+      ));
     });
     writtenPaths.length = 0;
     const [delivery] = await db.select({

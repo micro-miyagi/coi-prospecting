@@ -18,6 +18,11 @@ import {
   STAGE_ONE_GMAIL_SEND_JOB_TYPE,
   StageOneGmailSendError,
 } from "./lib/stage-one-gmail-send";
+import {
+  scanStageOneGmailReplies,
+  enqueueStageOneGmailReplyScan,
+  STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
+} from "./lib/stage-one-gmail-reply-scan";
 
 export interface WorkerHandlerContext {
   workerId: string;
@@ -208,8 +213,41 @@ export async function runStageOneGmailWorkerOnce(options: Omit<RunOnceOptions, "
   }
 }
 
+/** Executes at most one queued inbound reply scan and does not send email. */
+export async function runStageOneGmailReplyScanWorkerOnce(
+  options: Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> = {},
+) {
+  const client = await pool.connect();
+  try {
+    const lock = await client.query<{ locked: boolean }>(
+      "select pg_try_advisory_lock(818202509) as locked",
+    );
+    if (!lock.rows[0]?.locked) {
+      return { workerId: options.workerId ?? "locked", processed: 0 };
+    }
+    return runWorkerOnce({
+      ...options,
+      jobType: STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
+      maxJobs: 1,
+      handlers: {
+        [STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE]: (job) =>
+          scanStageOneGmailReplies(job.id),
+      },
+    });
+  } finally {
+    await client
+      .query("select pg_advisory_unlock(818202509)")
+      .catch(() => undefined);
+    client.release();
+  }
+}
+
 export async function runWorkerProcess(options: RunOnceOptions = {}) {
   try {
+    if (process.argv.includes("reply-scan")) {
+      await enqueueStageOneGmailReplyScan();
+      return await runStageOneGmailReplyScanWorkerOnce(options);
+    }
     return await runStageOneGmailWorkerOnce(options);
   } finally {
     await pool.end();

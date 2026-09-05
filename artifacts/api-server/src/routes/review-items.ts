@@ -9,6 +9,34 @@ import {
 import { db, reviewItemsTable } from "@workspace/db";
 
 const router: IRouter = Router();
+const hiddenGmailReplyFields = new Set([
+  "gmailMessageId",
+  "gmailThreadId",
+  "matchedRequestIds",
+  "matchReasons",
+  "requiresExplicitRequestSelection",
+]);
+
+function responseReviewItem(
+  reviewItem: typeof reviewItemsTable.$inferSelect,
+) {
+  if (
+    reviewItem.reviewType !== "stage-one-gmail-reply" ||
+    !reviewItem.proposedData
+  ) {
+    return reviewItem;
+  }
+  const proposedData = Object.fromEntries(
+    Object.entries(reviewItem.proposedData).filter(
+      ([key]) => !hiddenGmailReplyFields.has(key),
+    ),
+  );
+  return {
+    ...reviewItem,
+    idempotencyKey: `redacted:${reviewItem.id}`,
+    proposedData,
+  };
+}
 
 router.get("/review-items", async (req, res): Promise<void> => {
   const params = ListReviewItemsQueryParams.safeParse(req.query);
@@ -37,7 +65,7 @@ router.get("/review-items", async (req, res): Promise<void> => {
       desc(reviewItemsTable.createdAt),
     );
 
-  res.json(ListReviewItemsResponse.parse(reviewItems));
+  res.json(ListReviewItemsResponse.parse(reviewItems.map(responseReviewItem)));
 });
 
 router.get("/review-items/:id", async (req, res): Promise<void> => {
@@ -57,7 +85,7 @@ router.get("/review-items/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(GetReviewItemResponse.parse(reviewItem));
+  res.json(GetReviewItemResponse.parse(responseReviewItem(reviewItem)));
 });
 
 export default router;

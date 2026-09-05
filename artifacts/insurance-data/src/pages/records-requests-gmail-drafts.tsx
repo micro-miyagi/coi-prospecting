@@ -10,6 +10,9 @@ import {
   useListRecordsRequests,
   usePreviewStageOneGmailSends,
   useQueueStageOneGmailSends,
+  useGetStageOneGmailReplyScan,
+  useQueueStageOneGmailReplyScan,
+  getGetStageOneGmailReplyScanQueryKey,
 } from '@workspace/api-client-react';
 import type { RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -54,12 +57,20 @@ export default function RecordsRequestsGmailDrafts() {
   const approveMutation = useApproveRecordsRequestGmailDraft();
   const previewMutation = usePreviewStageOneGmailSends();
   const queueMutation = useQueueStageOneGmailSends();
+  const replyScan = useGetStageOneGmailReplyScan({
+    query: {
+      queryKey: getGetStageOneGmailReplyScanQueryKey(),
+      refetchInterval: 10_000,
+    },
+  });
+  const replyScanMutation = useQueueStageOneGmailReplyScan();
   const [queuePreviewData, setQueuePreviewData] = useState<import('@workspace/api-client-react').StageOneGmailSendPreview | null>(null);
 
   const [workflowMode, setWorkflowMode] = useState<WorkflowMode>('create');
   const [query, setQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [showReplyScanConfirmation, setShowReplyScanConfirmation] = useState(false);
 
   const [isProcessing, setIsProcessing] = useState(false);
   const processingGuard = useRef(false);
@@ -313,6 +324,34 @@ export default function RecordsRequestsGmailDrafts() {
           <div className="flex items-center gap-3"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Outgoing email</p></div>
           <h1 className="mt-3 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-gmail-drafts">Stage 1 Gmail drafts</h1>
           <p className="mt-3 max-w-[680px] text-[14px] text-[#666666]">Create unsent drafts or review and approve existing drafts together. Neither workflow sends email.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] p-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              disabled={Boolean(replyScan.data?.activeJob) || replyScanMutation.isPending}
+              onClick={() => setShowReplyScanConfirmation(true)}
+              data-testid="button-check-stage-one-replies"
+            >
+              {replyScan.data?.activeJob || replyScanMutation.isPending
+                ? <LoaderCircle size={15} className="animate-spin" />
+                : <RefreshCw size={15} />}
+              {replyScan.data?.activeJob ? 'Reply scan queued…' : 'Check for replies'}
+            </Button>
+            <p className="text-xs text-[#666666]" data-testid="text-last-successful-reply-scan">
+              Last successful scan: {replyScan.data?.lastSuccessfulScanAt
+                ? new Intl.DateTimeFormat('en-US', {
+                    month: 'short', day: 'numeric', year: 'numeric',
+                    hour: 'numeric', minute: '2-digit',
+                  }).format(new Date(replyScan.data.lastSuccessfulScanAt))
+                : 'Never'}
+            </p>
+            {replyScanMutation.isError && (
+              <p className="w-full text-xs text-destructive" data-testid="error-queue-reply-scan">
+                A reply scan is already active or could not be queued. Refresh and try again.
+              </p>
+            )}
+          </div>
           <div className="mt-6 inline-flex rounded-md border border-[#DDDDDD] bg-muted/25 p-1" aria-label="Gmail draft workflow">
             <Button
               type="button"
@@ -552,6 +591,35 @@ export default function RecordsRequestsGmailDrafts() {
             <AlertDialogCancel disabled={isProcessing} data-testid="button-cancel-gmail-drafts">Cancel</AlertDialogCancel>
             <AlertDialogAction disabled={isProcessing} onClick={startBatch} data-testid="button-confirm-gmail-drafts">
               {workflowMode === 'create' ? 'Create drafts — do not send' : workflowMode === 'approve' ? 'Approve drafts — do not send' : 'Queue drafts'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={showReplyScanConfirmation} onOpenChange={setShowReplyScanConfirmation}>
+        <AlertDialogContent data-testid="dialog-confirm-reply-scan">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Check Gmail for new Stage 1 replies?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This queues one background scan. New candidates will be added to the Review Queue. Nothing will be imported and no email will be sent.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={replyScanMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={replyScanMutation.isPending}
+              onClick={() => {
+                replyScanMutation.mutate({ data: { confirmed: true } }, {
+                  onSuccess: () => {
+                    setShowReplyScanConfirmation(false);
+                    queryClient.invalidateQueries({
+                      queryKey: getGetStageOneGmailReplyScanQueryKey(),
+                    });
+                  },
+                });
+              }}
+              data-testid="button-confirm-reply-scan"
+            >
+              Queue reply scan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

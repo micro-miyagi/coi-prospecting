@@ -645,6 +645,38 @@ export const GetStageOneGmailSendQueueResponse = zod.object({
 
 
 /**
+ * @summary Read Stage 1 Gmail reply scan status
+ */
+export const GetStageOneGmailReplyScanResponse = zod.object({
+  "activeJob": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['Pending', 'Running', 'Completed', 'Failed']),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "lastSuccessfulScanAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Queue one Stage 1 Gmail reply scan
+ */
+export const QueueStageOneGmailReplyScanBody = zod.object({
+  "confirmed": zod.boolean()
+})
+
+export const QueueStageOneGmailReplyScanResponse = zod.object({
+  "activeJob": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['Pending', 'Running', 'Completed', 'Failed']),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "lastSuccessfulScanAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "created": zod.boolean()
+}))
+
+
+/**
  * @summary Validate and preview records requests before queueing
  */
 
