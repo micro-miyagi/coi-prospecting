@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
-import test, { after } from "node:test";
-import { and, eq, inArray } from "drizzle-orm";
+import test, { after, before } from "node:test";
+import { and, eq, inArray, like } from "drizzle-orm";
 import {
   db,
   pool,
@@ -111,6 +111,7 @@ const originalAfterSendBeforePersistence =
 const originalAfterSendTransactionCommit =
   stageOneGmailSendDependencies.afterSendTransactionCommit;
 const entityIds = new Set<string>();
+const requestIds = new Set<string>();
 const jobIds = new Set<string>();
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
@@ -141,6 +142,7 @@ async function createRequest(
   });
 
   const requestId = `TEST-RR-${randomUUID()}`;
+  requestIds.add(requestId);
   const [request] = await db
     .insert(recordsRequestsTable)
     .values({
@@ -232,6 +234,25 @@ async function readRequest(requestId: string) {
   return request;
 }
 
+async function cleanStaleFixtures() {
+  const staleRequests = await db.select({
+    id: recordsRequestsTable.id,
+    publicEntityId: recordsRequestsTable.publicEntityId,
+  }).from(recordsRequestsTable).where(like(recordsRequestsTable.id, "TEST-RR-%"));
+  const staleRequestIds = staleRequests.map((request) => request.id);
+  const staleEntityIds = staleRequests.map((request) => request.publicEntityId);
+  if (staleRequestIds.length > 0) {
+    await db.delete(reviewItemsTable).where(inArray(reviewItemsTable.relatedRecordId, staleRequestIds));
+    await db.delete(processingJobsTable).where(inArray(processingJobsTable.relatedRecordId, staleRequestIds));
+    await db.delete(recordsRequestsTable).where(inArray(recordsRequestsTable.id, staleRequestIds));
+  }
+  if (staleEntityIds.length > 0) {
+    await db.delete(publicEntitiesTable).where(inArray(publicEntitiesTable.id, staleEntityIds));
+  }
+}
+
+before(cleanStaleFixtures);
+
 after(async () => {
   Object.assign(gmailDraftOperations, originalGmailOperations);
   recordsRequestGmailDraftDependencies.read = originalGmailDraftReader;
@@ -239,16 +260,18 @@ after(async () => {
     originalAfterSendBeforePersistence;
   stageOneGmailSendDependencies.afterSendTransactionCommit =
     originalAfterSendTransactionCommit;
-  if (entityIds.size > 0) {
+  if (requestIds.size > 0) {
     await db
       .delete(reviewItemsTable)
-      .where(inArray(reviewItemsTable.relatedRecordId, [...entityIds]));
+      .where(inArray(reviewItemsTable.relatedRecordId, [...requestIds]));
     await db
       .delete(processingJobsTable)
-      .where(inArray(processingJobsTable.relatedRecordId, [...entityIds]));
+      .where(inArray(processingJobsTable.relatedRecordId, [...requestIds]));
     await db
       .delete(recordsRequestsTable)
-      .where(inArray(recordsRequestsTable.publicEntityId, [...entityIds]));
+      .where(inArray(recordsRequestsTable.id, [...requestIds]));
+  }
+  if (entityIds.size > 0) {
     await db
       .delete(publicEntitiesTable)
       .where(inArray(publicEntitiesTable.id, [...entityIds]));
