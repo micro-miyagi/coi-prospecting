@@ -260,6 +260,14 @@ after(async () => {
     originalAfterSendBeforePersistence;
   stageOneGmailSendDependencies.afterSendTransactionCommit =
     originalAfterSendTransactionCommit;
+  if (jobIds.size > 0) {
+    await db
+      .delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.processingJobId, [...jobIds]));
+    await db
+      .delete(processingJobsTable)
+      .where(inArray(processingJobsTable.id, [...jobIds]));
+  }
   if (requestIds.size > 0) {
     await db
       .delete(reviewItemsTable)
