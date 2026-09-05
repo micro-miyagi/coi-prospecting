@@ -20,6 +20,7 @@ import {
 import type { RecordsRequest, DeliveryType } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { formatGmailReplyPreview } from '@/lib/gmail-reply-preview';
 
 const deliveryTypeOptions = [
   'Acknowledgment', 'Records produced', 'Partial production', 
@@ -59,7 +60,10 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
 
   useEffect(() => {
     if (selectedCandidate) {
-      setShortSummary(selectedCandidate.subject || selectedCandidate.snippet.slice(0, 100));
+      setShortSummary(
+        selectedCandidate.subject
+        || formatGmailReplyPreview(selectedCandidate.snippet).slice(0, 100),
+      );
       setExplicitRequestId(null);
     }
   }, [selectedCandidate]);
@@ -177,7 +181,9 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
                     
                     <div>
                       <p className="text-sm font-semibold text-[#111111] line-clamp-1">{candidate.subject || '(No subject)'}</p>
-                      <p className="mt-1 text-xs text-[#666666] line-clamp-2">{candidate.snippet}</p>
+                      <p className="mt-1 text-xs text-[#666666] line-clamp-2">
+                        {formatGmailReplyPreview(candidate.snippet)}
+                      </p>
                     </div>
 
                     {candidate.attachments && candidate.attachments.length > 0 && (

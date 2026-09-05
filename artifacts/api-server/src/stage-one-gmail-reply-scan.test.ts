@@ -476,6 +476,12 @@ test("failed scan preserves last success and successful scan advances it", async
       completedAt: oldDate,
       result: { candidatesFound: 0 },
     });
+    const initialStatus = (await (
+      await api("/stage-one-gmail-reply-scan")
+    ).json()) as { lastSuccessfulScanAt: string };
+    const lastSuccessfulBeforeFailure = new Date(
+      initialStatus.lastSuccessfulScanAt,
+    ).getTime();
     const failing = await insertJob(f, { maxAttempts: 1 });
     Object.assign(stageOneGmailReplyScanDependencies, {
       ...originalScanDependencies,
@@ -489,7 +495,10 @@ test("failed scan preserves last success and successful scan advances it", async
     let status = (await (
       await api("/stage-one-gmail-reply-scan")
     ).json()) as { lastSuccessfulScanAt: string };
-    assert.equal(new Date(status.lastSuccessfulScanAt).getTime(), oldDate.getTime());
+    assert.equal(
+      new Date(status.lastSuccessfulScanAt).getTime(),
+      lastSuccessfulBeforeFailure,
+    );
     const [failed] = await db
       .select()
       .from(processingJobsTable)
@@ -504,7 +513,10 @@ test("failed scan preserves last success and successful scan advances it", async
     status = (await (
       await api("/stage-one-gmail-reply-scan")
     ).json()) as { lastSuccessfulScanAt: string };
-    assert.ok(new Date(status.lastSuccessfulScanAt).getTime() > oldDate.getTime());
+    assert.ok(
+      new Date(status.lastSuccessfulScanAt).getTime()
+        > lastSuccessfulBeforeFailure,
+    );
     const [completed] = await db
       .select()
       .from(processingJobsTable)

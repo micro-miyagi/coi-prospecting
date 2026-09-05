@@ -16,6 +16,7 @@ import {
 import type { ReviewItem } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatGmailReplyPreview } from '@/lib/gmail-reply-preview';
 
 const statusOptions = ['Open', 'Approved', 'Rejected', 'Resolved'] as const;
 type StatusFilter = (typeof statusOptions)[number];
@@ -96,7 +97,9 @@ function GmailReplyReviewRow({ item }: { item: ReviewItem }) {
         {typeof data.subject === 'string' && data.subject ? data.subject : '(No subject)'}
       </p>
       <p className="mt-1 line-clamp-3 text-xs leading-5 text-[#666666]">
-        {typeof data.preview === 'string' ? data.preview : 'No message preview available.'}
+        {formatGmailReplyPreview(
+          typeof data.preview === 'string' ? data.preview : undefined,
+        )}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#666666]">
         <Paperclip size={12} />
