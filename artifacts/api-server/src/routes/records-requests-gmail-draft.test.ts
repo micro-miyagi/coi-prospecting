@@ -6,6 +6,7 @@ import { eq, inArray } from "drizzle-orm";
 import {
   db,
   pool,
+  processingJobsTable,
   publicEntitiesTable,
   recordsRequestsTable,
   type RecordsRequest,
@@ -17,6 +18,14 @@ import {
   gmailDraftOperations,
   type GmailDraftOperations,
 } from "../lib/gmailDrafts";
+import {
+  sendStageOneGmailJob,
+  STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+  StageOneGmailSendError,
+  stageOneGmailSendDependencies,
+} from "../lib/stage-one-gmail-send";
+import { enqueueJob } from "../jobs/queue";
+import { runWorkerOnce } from "../worker";
 import { recordsRequestGmailDraftDependencies } from "./records-requests";
 
 type DraftInput = Parameters<GmailDraftOperations["create"]>[0];
@@ -95,9 +104,9 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
 const originalGmailOperations = { ...gmailDraftOperations };
 const originalGmailDraftReader = recordsRequestGmailDraftDependencies.read;
 const originalAfterSendBeforePersistence =
-  recordsRequestGmailDraftDependencies.afterSendBeforePersistence;
+  stageOneGmailSendDependencies.afterSendBeforePersistence;
 const originalAfterSendTransactionCommit =
-  recordsRequestGmailDraftDependencies.afterSendTransactionCommit;
+  stageOneGmailSendDependencies.afterSendTransactionCommit;
 const entityIds = new Set<string>();
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
@@ -160,12 +169,42 @@ async function approveDraft(requestId: string) {
   });
 }
 
-async function sendDraft(requestId: string, confirmed = true) {
-  return fetch(`${baseUrl}/records-requests/${requestId}/gmail-draft/send`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ confirmed }),
-  });
+async function sendDraft(requestId: string) {
+  const request = await readRequest(requestId);
+  const sentBefore = new Set(fakeSentDraftIdsForCurrentTest);
+  try {
+    const result = await sendStageOneGmailJob(requestId);
+    return new TestResponse(200, {
+      action: sentBefore.has(request.gmailDraftId ?? "") ? "reconciled" : "sent",
+      sentMessageId: result.sentMessageId,
+      threadId: result.sentAt ? (await readRequest(requestId)).gmailThreadId : undefined,
+      dateSent: (await readRequest(requestId)).dateSent,
+    });
+  } catch (error) {
+    const saved = await readRequest(requestId);
+    if (error instanceof StageOneGmailSendError) {
+      const status = saved.status === "Draft" ? 409 : error.requiresReview ? 502 : 409;
+      return new TestResponse(status, {
+        error: error.message.includes("uncertain")
+          ? "Gmail may have sent this email. Check Gmail Sent before trying again."
+          : error.message,
+      });
+    }
+    throw error;
+  }
+}
+
+let fakeSentDraftIdsForCurrentTest: string[] = [];
+
+class TestResponse {
+  constructor(
+    readonly status: number,
+    private readonly payload: unknown,
+  ) {}
+
+  async json() {
+    return this.payload;
+  }
 }
 
 async function updateRequest(requestId: string, data: Record<string, unknown>) {
