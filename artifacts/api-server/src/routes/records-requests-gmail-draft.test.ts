@@ -9,6 +9,8 @@ import {
   processingJobsTable,
   publicEntitiesTable,
   recordsRequestsTable,
+  reviewItemsTable,
+  stageOneGmailSendSettingsTable,
   type RecordsRequest,
 } from "@workspace/db";
 import app from "../app";
@@ -108,6 +110,7 @@ const originalAfterSendBeforePersistence =
 const originalAfterSendTransactionCommit =
   stageOneGmailSendDependencies.afterSendTransactionCommit;
 const entityIds = new Set<string>();
+const jobIds = new Set<string>();
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
 const baseUrl = `http://127.0.0.1:${address.port}/api`;
@@ -236,6 +239,12 @@ after(async () => {
   stageOneGmailSendDependencies.afterSendTransactionCommit =
     originalAfterSendTransactionCommit;
   if (entityIds.size > 0) {
+    await db
+      .delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.relatedRecordId, [...entityIds]));
+    await db
+      .delete(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, [...entityIds]));
     await db
       .delete(recordsRequestsTable)
       .where(inArray(recordsRequestsTable.publicEntityId, [...entityIds]));
