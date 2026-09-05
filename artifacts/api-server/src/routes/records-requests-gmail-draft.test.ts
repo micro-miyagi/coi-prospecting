@@ -171,7 +171,7 @@ async function approveDraft(requestId: string) {
 
 async function sendDraft(requestId: string) {
   const request = await readRequest(requestId);
-  const sentBefore = new Set(fakeSentDraftIdsForCurrentTest);
+  const sentBefore = new Set(request.gmailSentMessageId ? [request.gmailDraftId ?? ""] : []);
   try {
     const result = await sendStageOneGmailJob(requestId);
     return new TestResponse(200, {
@@ -193,8 +193,6 @@ async function sendDraft(requestId: string) {
     throw error;
   }
 }
-
-let fakeSentDraftIdsForCurrentTest: string[] = [];
 
 class TestResponse {
   constructor(
@@ -228,9 +226,9 @@ async function readRequest(requestId: string) {
 after(async () => {
   Object.assign(gmailDraftOperations, originalGmailOperations);
   recordsRequestGmailDraftDependencies.read = originalGmailDraftReader;
-  recordsRequestGmailDraftDependencies.afterSendBeforePersistence =
+  stageOneGmailSendDependencies.afterSendBeforePersistence =
     originalAfterSendBeforePersistence;
-  recordsRequestGmailDraftDependencies.afterSendTransactionCommit =
+  stageOneGmailSendDependencies.afterSendTransactionCommit =
     originalAfterSendTransactionCommit;
   if (entityIds.size > 0) {
     await db
