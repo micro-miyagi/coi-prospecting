@@ -8,3 +8,9 @@ Keep integrity test scenarios isolated when they mutate the same relationship gr
 **Why:** The application intentionally reports the first applicable dependency conflict. A leftover Source Reference can therefore make a later test fail with a different, still-correct HTTP 409 response.
 
 **How to apply:** When extending a route test with new dependency fixtures, clean those fixtures before the next independent scenario and verify the expected error remains specific to that scenario.
+
+Queue-backed tests must track processing jobs and review items separately and delete those child rows before deleting their request fixtures, including in teardown after assertion failures.
+
+**Why:** Removing the parent request first can leave orphaned queue state that makes a paused production queue appear to contain real work.
+
+**How to apply:** Record every test job ID and request ID, delete linked reviews first, then jobs, then requests/entities; verify no test-prefixed queue rows remain after the suite.
