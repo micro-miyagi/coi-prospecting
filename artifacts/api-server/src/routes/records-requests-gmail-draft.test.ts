@@ -23,6 +23,7 @@ import {
 import {
   sendStageOneGmailJob,
   STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+  STAGE_ONE_GMAIL_SEND_DEFAULTS,
   StageOneGmailSendError,
   stageOneGmailSendDependencies,
 } from "../lib/stage-one-gmail-send";
@@ -656,18 +657,39 @@ test("concurrent shared sends result in one confirmed Gmail send", async () => {
     gmailDraftCreatedAt: createdAt,
   });
 
-  const [first, second] = await Promise.all([
-    sendDraft(request.id),
-    sendDraft(request.id),
+  const jobs = await Promise.all([
+    enqueueJob({
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      idempotencyKey: `${request.id}:worker-a`,
+      relatedRecordType: "records_request",
+      relatedRecordId: request.id,
+    }),
+    enqueueJob({
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      idempotencyKey: `${request.id}:worker-b`,
+      relatedRecordType: "records_request",
+      relatedRecordId: request.id,
+    }),
   ]);
-  assert.deepEqual([first.status, second.status], [200, 200]);
+  for (const job of jobs) jobIds.add(job.id);
+  const run = (workerId: string) =>
+    runWorkerOnce({
+      workerId,
+      maxJobs: 1,
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      handlers: {
+        [STAGE_ONE_GMAIL_SEND_JOB_TYPE]: async (job) =>
+          sendStageOneGmailJob(job.relatedRecordId!),
+      },
+    });
+  const [first, second] = await Promise.all([run("worker-a"), run("worker-b")]);
+  assert.deepEqual([first.processed, second.processed], [1, 1]);
   assert.equal(fake.sentDraftIds.length, 1);
-
-  const retry = await sendDraft(request.id);
-  assert.equal(retry.status, 200);
-  const retryResult = await retry.json() as { action: string };
-  assert.equal(retryResult.action, "reconciled");
   assert.equal(fake.sentDraftIds.length, 1);
+  const savedJobs = await db.select().from(processingJobsTable)
+    .where(inArray(processingJobsTable.id, jobs.map((job) => job.id)));
+  assert.equal(savedJobs.filter((job) => job.status === "Completed").length, 1);
+  assert.equal(savedJobs.filter((job) => job.status === "Failed").length, 1);
 
   const saved = await readRequest(request.id);
   assert.equal(saved.status, "Sent");
@@ -679,10 +701,7 @@ test("concurrent shared sends result in one confirmed Gmail send", async () => {
 test("uncertain Gmail results remain unresolved for review", async () => {
   const fake = new FakeGmailDraftAdapter();
   const createdAt = new Date("2026-09-02T17:00:00.000Z");
-  fake.sendErrorAfterSending = new GmailDraftError(
-    "Connection failed after send",
-    503,
-  );
+  fake.sendError = new GmailDraftError("Connection failed before send", 503);
   installFakeGmail(fake);
   const request = await createRequest({
     status: "Ready to send",
@@ -691,17 +710,52 @@ test("uncertain Gmail results remain unresolved for review", async () => {
     gmailDraftCreatedAt: createdAt,
   });
 
-  const response = await sendDraft(request.id);
-  assert.equal(response.status, 200);
-  const result = await response.json() as { action: string };
-  assert.equal(result.action, "reconciled");
+  const [job] = await Promise.all([
+    enqueueJob({
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      idempotencyKey: `${request.id}:uncertain`,
+      relatedRecordType: "records_request",
+      relatedRecordId: request.id,
+    }),
+  ]);
+  jobIds.add(job.id);
+  await db.update(stageOneGmailSendSettingsTable).set({
+    ...STAGE_ONE_GMAIL_SEND_DEFAULTS,
+    paused: false,
+    sendingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    windowStart: "00:00",
+    windowEnd: "23:59",
+    minimumSpacingMinutes: 0,
+  }).where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
+
+  const result = await runStageOneGmailWorkerOnce({ workerId: "uncertain-worker" });
+  assert.equal(result.processed, 1);
   assert.equal(fake.sentDraftIds.length, 1);
 
   const saved = await readRequest(request.id);
-  assert.equal(saved.status, "Sent");
-  assert.equal(saved.gmailSentMessageId, fake.nextSentMessage.messageId);
-  assert.equal(saved.gmailDraftId, null);
-  assert.deepEqual(saved.gmailDraftCreatedAt, createdAt);
+  assert.equal(saved.status, "Ready to send");
+  assert.equal(saved.gmailSentMessageId, null);
+  assert.equal(saved.gmailSentAt, null);
+  assert.equal(saved.dateSent, null);
+  const [savedJob] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.id, job.id));
+  assert.equal(savedJob.status, "Failed");
+  assert.equal(savedJob.attemptCount, 1);
+  const reviews = await db.select().from(reviewItemsTable).where(and(
+    eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_SEND_JOB_TYPE),
+    eq(reviewItemsTable.relatedRecordId, request.id),
+  ));
+  assert.equal(reviews.length, 1);
+  const [pausedSettings] = await db.select().from(stageOneGmailSendSettingsTable)
+    .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
+  assert.equal(pausedSettings.paused, true);
+  const secondRun = await runStageOneGmailWorkerOnce({ workerId: "uncertain-worker-retry" });
+  assert.equal(secondRun.processed, 0);
+  const [afterRetry] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.id, job.id));
+  assert.equal(afterRetry.attemptCount, 1);
+  await db.update(stageOneGmailSendSettingsTable).set(STAGE_ONE_GMAIL_SEND_DEFAULTS)
+    .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
 });
 
 test("send persistence uncertainty reconciles Gmail Sent", async () => {
