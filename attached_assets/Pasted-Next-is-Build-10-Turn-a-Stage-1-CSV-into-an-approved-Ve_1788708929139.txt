@@ -1,0 +1,174 @@
+Next is **Build 10: Turn a Stage 1 CSV into an approved Vendor List**.
+
+One adjustment: the entire Vendor List should create one Review Queue item. Creating one review item for every vendor would overwhelm the queue.
+
+Replit is currently one empty publishing commit ahead of GitHub. The prompt handles that first.
+
+Build 10: Process a Stage 1 CSV vendor list.
+
+Start from the current clean `main` branch. Read the current code before making changes.
+
+## Before starting
+
+Replit is one empty publishing commit ahead of GitHub.
+
+Push the current commit to GitHub and confirm Replit and GitHub are zero commits ahead or behind. Stop if they cannot be synchronized.
+
+## Goal
+
+Allow an operator to turn a preserved Stage 1 CSV into proposed vendor records, review the complete Vendor List, and approve or reject it.
+
+Authoritative Returned Business Records must not be created until the operator approves the Vendor List.
+
+## Reuse the current system
+
+Reuse:
+
+* Source File storage and verification
+* Processing jobs and worker
+* Review Queue
+* Returned Business Records
+* Existing evidence-chain checks
+* Existing OpenAPI and generated-client process
+
+Do not create new database tables or another job system.
+
+## Prepare the Vendor List
+
+On a Delivery Record containing a CSV Source File, add a **Prepare vendor list** action.
+
+When clicked:
+
+1. Show the selected Request, Delivery, and Source File.
+2. Require confirmation.
+3. Create one processing job for that Source File.
+4. Do not create Returned Business Records yet.
+
+Repeated requests must not create duplicate active jobs or duplicate proposals.
+
+## CSV processing
+
+For this build, support CSV files with these exact columns:
+
+* `vendorName`
+* `vendorNumber`
+
+Use ordinary application code. Do not use OpenAI.
+
+The worker should:
+
+1. Verify the Source File before reading it.
+2. Parse the CSV.
+3. Preserve each original value.
+4. Record the CSV row number.
+5. Count valid, blank, and invalid rows.
+6. Create one Review Queue item for the entire Vendor List.
+
+Do not create one Review Queue item per vendor.
+
+A row is valid only when both `vendorName` and `vendorNumber` are present. Blank rows may be ignored but must be counted. Invalid rows must be shown and must prevent approval.
+
+## Review Queue
+
+Add controls only for this new Vendor List proposal type.
+
+Show:
+
+* Custodian
+* Request
+* Delivery
+* Source File
+* Total rows
+* Valid rows
+* Blank rows
+* Invalid rows
+* A table showing row number, original vendor name, and original vendor number
+
+Allow:
+
+* **Approve Vendor List**
+* **Reject Vendor List**
+
+Keep all other Review Queue item types read-only.
+
+## Approval
+
+Approval must happen in one database transaction.
+
+Before approval:
+
+1. Confirm the proposal is still open.
+2. Recheck the Request, Delivery, and Source File relationships.
+3. Confirm there are no invalid rows.
+
+Then:
+
+1. Create one Returned Business Record for each valid CSV row.
+2. Preserve the original vendor name and vendor number.
+3. Link every record to its Custodian, Request, Delivery, and Source File.
+4. Save the CSV row number as the source location.
+5. Mark the Review Queue item resolved.
+6. Save the created Returned Business Record IDs with the review result.
+
+Repeated or concurrent approval must not create duplicate records.
+
+Rejecting the proposal must create no Returned Business Records.
+
+## Test file
+
+Use fake CSV fixtures for automated tests.
+
+Do not process the live test Source File during development:
+
+* Request: `OH-PRR-000149`
+* Source File: `SRC-14BB1449-0DD3-4E70-9836-D5D763797273`
+
+We will test that file through the app after publishing.
+
+## Do not build
+
+* Excel, PDF, ZIP, or OCR processing
+* OpenAI extraction
+* Column mapping
+* Proposal editing
+* Individual row approval
+* Company matching
+* Vendor-name normalization
+* Stage 2
+* COI processing
+* New database tables
+* New schedules
+* Vendor Lists page redesign
+* Gmail changes
+* Dashboard changes
+
+## Tests
+
+Test:
+
+* Valid CSV parsing
+* Required headers
+* Blank and invalid row counts
+* One proposal per Source File
+* No Returned Business Records before approval
+* Approval creates the correct records and evidence links
+* Rejection creates no records
+* Repeated and concurrent processing creates no duplicates
+* Repeated and concurrent approval creates no duplicates
+* The original Source File remains unchanged
+
+Run:
+
+* Focused Build 10 tests
+* All tracked tests
+* `pnpm run typecheck`
+* Production build
+* `/api/healthz`
+
+Confirm the send queue remains paused and no email was sent.
+
+Commit and push the work. Confirm Replit and GitHub are synchronized with zero commits ahead or behind.
+
+Do not publish.
+
+Report the files changed, tests passed, final commit SHA, and sync status.
