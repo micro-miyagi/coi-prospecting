@@ -411,8 +411,7 @@ export default function ReviewItemsList() {
                 className="border-t border-[#DDDDDD] bg-muted/20 px-5 py-3 text-[11px] text-[#666666]"
                 data-testid="text-review-item-result-count"
               >
-                Showing {filteredItems.length} of {itemList.length} {itemList.length === 1 ? 'review' : 'reviews'}
-                {itemList.length === 1 ? 'review queue' : 'review queue'}
+                {filteredItems.length} of {itemList.length}
               </div>
             </div>
           )}
