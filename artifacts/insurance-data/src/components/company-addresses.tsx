@@ -22,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 type AddressValues = {
   addressType: '' | 'Insured' | 'Business' | 'Mailing' | 'Other';
@@ -197,9 +198,12 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
   return (
     <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7" data-testid="card-company-addresses">
       <div>
-        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Company locations</p>
-        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Addresses</h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">Keep each set of address details together as its own Company record. ZIP Code formatting, including leading zeros, is preserved.</p>
+        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Vendor locations</p>
+        <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Addresses</h2>
+<HelpTooltip ariaLabel="More info about addresses">Keep each set of address details together as its own Vendor record. ZIP Code formatting, including leading zeros, is preserved.</HelpTooltip>
+</div>
+
       </div>
       <form onSubmit={add} className="mt-6 grid gap-3 rounded-md border border-[#DDDDDD] bg-muted/15 p-4 md:grid-cols-2 md:items-end" data-testid="form-add-company-address">
         <AddressFields values={newValues} onChange={setNewValues} prefix="input-company-address" />
@@ -214,7 +218,7 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
           <div className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-5 py-9 text-center" data-testid="empty-company-addresses">
             <MapPin size={20} className="mx-auto text-[#666666]" />
             <p className="mt-3 text-sm font-semibold">No addresses recorded</p>
-            <p className="mt-1 text-xs text-[#666666]">Add the first Company address above.</p>
+            <p className="mt-1 text-xs text-[#666666]">Add the first Vendor address above.</p>
           </div>
         ) : (
           <div className="divide-y divide-border/75" data-testid="list-company-addresses">
@@ -256,7 +260,7 @@ export function CompanyAddresses({ company, onUpdated }: { company: Company; onU
       </div>
       <AlertDialog open={Boolean(pendingDelete)} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Delete this address?</AlertDialogTitle><AlertDialogDescription>This removes only this Address Record. The Company and its other records will remain.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Delete this address?</AlertDialogTitle><AlertDialogDescription>This removes only this Address Record. The Vendor and its other records will remain.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={deleteAddress.isPending} onClick={() => pendingDelete && deleteAddress.mutate({ id: company.id, addressId: pendingDelete.id }, { onSuccess: (updated) => { onUpdated(updated); setPendingDelete(null); } })}>{deleteAddress.isPending ? 'Deleting…' : 'Delete address'}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

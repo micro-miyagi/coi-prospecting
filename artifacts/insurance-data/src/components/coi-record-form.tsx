@@ -14,9 +14,10 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 const coiSchema = z.object({
-  returnedBusinessRecordId: z.string().min(1, 'Choose a returned business record.'),
+  returnedBusinessRecordId: z.string().min(1, 'Choose a Vendor List entry record.'),
   sourceFileId: z.string().min(1, 'Choose a source file.'),
   insuredName: z.string().refine((value) => value.trim().length > 0, 'An insured name is required.'),
   certificateHolder: z.string(),
@@ -126,27 +127,32 @@ export function CoiRecordForm({
           <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
             <div>
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Source relationship</p>
-              <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Which evidence does this certificate belong to?</h2>
-              <p className="mt-1 max-w-[640px] text-xs leading-5 text-[#666666]">Connect one certificate record to one returned business and an existing source file. The source file can be reused for other returned businesses.</p>
+              <div className="mt-1 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Which evidence does this certificate belong to?</h2>
+<HelpTooltip ariaLabel="More info about which evidence does this certificate belong to?">Connect one certificate record to one Vendor List entry and an existing source file. The source file can be reused for other Vendor List entries.</HelpTooltip>
+</div>
+
             </div>
             <span className="rounded-[6px] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111]">Required connection</span>
           </div>
           <FormField control={form.control} name="returnedBusinessRecordId" render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-xs font-semibold text-[#111111]">Returned business record <span className="text-destructive">*</span></FormLabel>
+              <FormLabel className="text-xs font-semibold text-[#111111]">Vendor List entry <span className="text-destructive">*</span></FormLabel>
               {recordsLoading ? <div className="h-11 animate-pulse rounded-md bg-muted" data-testid="loading-coi-record-returned-business-records" /> : recordsError ? (
                 <div className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-3 text-xs text-destructive" data-testid="error-coi-record-returned-business-records">
-                  Returned business records could not be loaded. <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => refetchRecords()}>Try again</Button>
+
+                                                    Vendor Lists could not be loaded. <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => refetchRecords()}>Try again</Button>
                 </div>
               ) : (returnedRecords ?? []).length === 0 ? (
                 <div className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-4 py-4 text-xs text-[#666666]" data-testid="empty-coi-record-returned-business-records">
-                  Add a returned business record before recording COI evidence.
-                  <Link href="/returned-business-records/new" className="ml-1 font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-create-returned-business-record-from-coi">Create a returned record</Link>
+
+                                                        Add a vendor list entry before recording COI evidence.
+                                                        <Link href="/returned-business-records/new" className="ml-1 font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-create-returned-business-record-from-coi">Create a returned record</Link>
                 </div>
               ) : (
                 <FormControl>
                   <select {...field} className={selectClass} data-testid="select-coi-returned-business-record">
-                    <option value="">Select a returned business record</option>
+                    <option value="">Select a vendor list entry</option>
                     {(returnedRecords ?? []).map((item) => <option value={item.id} key={item.id}>{item.businessName} · {item.id}</option>)}
                   </select>
                 </FormControl>
@@ -158,7 +164,7 @@ export function CoiRecordForm({
           <div className="mt-5 grid gap-5 border-t border-[#DDDDDD] pt-5 sm:grid-cols-2">
             <div>
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Selected record</p>
-              <p className="mt-2 text-sm" data-testid="text-coi-selected-returned-business-record">{selectedReturnedBusinessRecord?.businessName ?? 'Select a returned business record above.'}</p>
+              <p className="mt-2 text-sm" data-testid="text-coi-selected-returned-business-record">{selectedReturnedBusinessRecord?.businessName ?? 'Select a vendor list entry above.'}</p>
               {selectedReturnedBusinessRecord && <p className="mt-1 break-all font-sans text-[10px] text-[#666666]">{selectedReturnedBusinessRecord.id}</p>}
             </div>
             <FormField control={form.control} name="sourceFileId" render={({ field }) => (
@@ -172,7 +178,7 @@ export function CoiRecordForm({
                 </FormControl>
                 {!selectedDeliveryId && selectedReturnedBusinessRecord && <FormDescription className="text-[11px] text-destructive">This returned record has no delivery or source file in its source chain.</FormDescription>}
                 {sourceFilesError && <FormMessage>Source files could not be loaded. Try again after refreshing the page.</FormMessage>}
-                <FormDescription className="text-[11px]">The same source file may be used by multiple COI records.</FormDescription>
+                <FormDescription className="text-[11px]">The same source file may be used by multiple COIs.</FormDescription>
                 <FormMessage />
               </FormItem>
             )} />
@@ -204,7 +210,7 @@ export function CoiRecordForm({
           <Button type="button" variant="ghost" onClick={onCancel} className="min-h-10 text-[#666666] hover:text-[#111111]" data-testid="button-cancel-coi-record">Cancel</Button>
           <Button type="submit" disabled={isSaving || recordsLoading || recordsError || (returnedRecords ?? []).length === 0} className="min-h-11 gap-2 rounded-md px-5" data-testid="button-save-coi-record">
             {isSaving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
-            {isSaving ? 'Saving COI record…' : record ? 'Save changes' : 'Add COI record'}
+            {isSaving ? 'Saving COI…' : record ? 'Save changes' : 'Add COI'}
           </Button>
         </div>
         <p className="flex items-center gap-2 text-[11px] text-[#666666]"><FileText size={13} className="text-[#111111]/65" /> Fields marked with <span className="text-destructive">*</span> are required. Source bytes remain unchanged.</p>

@@ -80,13 +80,13 @@ export function DeliveryForm({ request, delivery, isSaving, onSubmit, onCancel }
             <div>
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Connected record</p>
               <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Which request received this?</h2>
-              <p className="mt-1 text-xs leading-5 text-[#666666]">Every delivery stays permanently connected to its records request.</p>
+              <p className="mt-1 text-xs leading-5 text-[#666666]">Every delivery stays permanently connected to its request.</p>
             </div>
             <span className="rounded-[6px] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111]">Read-only link</span>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Records request</p>
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Request</p>
               <p className="mt-2 text-sm font-semibold">{request.shortTitle}</p>
             </div>
             <div>

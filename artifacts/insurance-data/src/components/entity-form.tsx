@@ -185,7 +185,7 @@ export function EntityForm({ entity, isSaving, onSubmit }: EntityFormProps) {
           </Link>
           <Button type="submit" disabled={isSaving} className="min-h-11 rounded-md px-5" data-testid="button-save-entity">
             {isSaving ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}
-            {isSaving ? 'Saving record…' : entity ? 'Save changes' : 'Add public entity'}
+            {isSaving ? 'Saving record…' : entity ? 'Save changes' : 'Add custodian'}
           </Button>
         </div>
       </form>

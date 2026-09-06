@@ -11,6 +11,7 @@ import { GmailReplyImportSection } from '@/components/gmail-reply-import-section
 import { ReturnedBusinessRecordsSection } from '@/components/returned-business-records-section';
 import { serverErrorMessage } from '@/lib/server-error-message';
 import { formatPublicEntityLocation } from './stage-one-records-request-helpers';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function dateLabel(value: string | null) {
   if (!value) return 'Not recorded';
@@ -50,7 +51,7 @@ function DetailView({ request, deliveries, deliveriesLoading, deliveriesError, o
           <Button variant="outline" className="gap-2 self-start" onClick={onEdit} data-testid="button-edit-records-request"><PencilLine size={15} /> Edit details</Button>
         </div>
         <div className="mt-7 grid gap-5 border-t border-[#DDDDDD] pt-5 sm:grid-cols-3">
-          <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Public entity</p><Link href={`/public-entities/${request.publicEntity.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-related-public-entity"><MapPin size={15} className="mt-0.5 shrink-0 text-[#666666]" /><span>{request.publicEntity.officialName}<span className="block text-xs font-normal text-[#666666]">{formatPublicEntityLocation(request.publicEntity)}</span></span></Link></div>
+          <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Custodian</p><Link href={`/public-entities/${request.publicEntity.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-related-public-entity"><MapPin size={15} className="mt-0.5 shrink-0 text-[#666666]" /><span>{request.publicEntity.officialName}<span className="block text-xs font-normal text-[#666666]">{formatPublicEntityLocation(request.publicEntity)}</span></span></Link></div>
           <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Record state</p><p className="mt-2 text-sm" data-testid="text-records-request-state">{request.state}</p></div>
           <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Created</p><p className="mt-2 flex items-center gap-2 text-sm" data-testid="text-records-request-created"><CalendarDays size={14} className="text-[#666666]" />{dateTimeLabel(request.createdAt)}</p></div>
         </div>
@@ -149,10 +150,13 @@ export default function RecordsRequestDetail() {
       <div >
         <div className="flex items-center justify-between gap-3"><Link href="/records-requests" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-records-request-detail"><ArrowLeft size={14} /> Back to requests</Link>{request && !editing && <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-records-request-top"><Edit3 size={14} /> Edit</Button>}</div>
         {isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !request ? (
-          <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-records-request-detail"><h1 className="font-sans text-[24px] font-semibold text-[#111111]">Request unavailable</h1><p className="mt-2 text-sm text-[#666666]">This records request could not be found or loaded.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-records-request">Try again</Button></div>
+          <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-records-request-detail"><h1 className="font-sans text-[24px] font-semibold text-[#111111]">Request unavailable</h1><p className="mt-2 text-sm text-[#666666]">This request could not be found or loaded.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-records-request">Try again</Button></div>
         ) : (
           <>
-            <div className="mt-8 animate-rise-in"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Records request record</p><h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-records-request-detail">{editing ? 'Edit records request' : request.shortTitle}</h1><p className="mt-3 max-w-[720px] text-[14px] text-[#666666]">{editing ? 'Update the request details used by your records operations team.' : `Permanent request record · ${request.id}`}</p></div>
+            <div className="mt-8 animate-rise-in"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Request record</p><div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-records-request-detail">{editing ? 'Edit request' : request.shortTitle}</h1>
+<HelpTooltip ariaLabel="Help for Request details">{editing ? 'Update the request details used by your records operations team.' : `Permanent request record · ${request.id}`}</HelpTooltip>
+</div></div>
              <div className="mt-8">{editing ? <div className="max-w-[920px]"><RecordsRequestForm request={request} isSaving={updateRequest.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateRequest.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-records-request">{serverErrorMessage(updateRequest.error) ?? 'We couldn’t save these changes. Please try again.'}</p>}</div> : <DetailView request={request} deliveries={deliveries ?? []} deliveriesLoading={deliveriesLoading} deliveriesError={deliveriesError} onEdit={() => setEditing(true)} />}</div>
           </>
         )}

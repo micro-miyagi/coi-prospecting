@@ -17,6 +17,7 @@ import type { ReviewItem } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatGmailReplyPreview } from '@/lib/gmail-reply-preview';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 const statusOptions = ['Open', 'Approved', 'Rejected', 'Resolved'] as const;
 type StatusFilter = (typeof statusOptions)[number];
@@ -190,8 +191,9 @@ export default function ReviewItemsList() {
                   className="font-sans text-[24px] font-semibold text-[#111111]"
                   data-testid="heading-review-items"
                 >
-                  Review items
-                </h1>
+
+                                                    Review Queue
+                                                  </h1>
                 <span className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF]/70 px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
                    Vendor List actions
                 </span>
@@ -315,8 +317,9 @@ export default function ReviewItemsList() {
 
               <h2 className="mt-3 font-sans text-xl font-semibold text-[#111111]">Queue unavailable</h2>
               <p className="mt-1 text-sm text-[#666666]">
-                We couldn’t load the shared review items.
-              </p>
+
+                                                  We couldn’t load the shared review queue.
+                                                </p>
               <Button
                 variant="outline"
                 className="mt-5"
@@ -334,16 +337,17 @@ export default function ReviewItemsList() {
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[6px] bg-[#FFFFFF] text-[#111111]">
 
               </span>
-              <h2 className="mt-5 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                {itemList.length === 0
-                  ? 'No review items yet'
-                  : 'No items match these filters'}
-              </h2>
-              <p className="mx-auto mt-2 max-w-[430px] text-[14px] text-[#666666]">
-                {itemList.length === 0
-                  ? 'Proposed changes will appear here when a processing job sends them for review.'
-                  : 'Try a different search term, status, or review type.'}
-              </p>
+              <div className="mt-5 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
+                                                  {itemList.length === 0
+                                                    ? 'No reviews yet'
+                                                    : 'No items match these filters'}
+                                                </h2>
+<HelpTooltip ariaLabel="Help for Review Queue empty state">{itemList.length === 0
+                                                    ? 'Proposed changes will appear here when a processing job sends them for review.'
+                                                    : 'Try a different search term, status, or review type.'}</HelpTooltip>
+</div>
+
               {hasFilters && (
                 <Button
                   variant="outline"
@@ -362,7 +366,7 @@ export default function ReviewItemsList() {
           ) : (
             <div className="overflow-hidden rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
               <div className="hidden grid-cols-[1.4fr_1fr_130px_120px_24px] gap-4 border-b border-[#DDDDDD] bg-muted/35 px-5 py-3 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666] md:grid">
-                <span>Review item</span>
+                <span>Review Queue</span>
                 <span>Related record</span>
                     <span>Created</span>
                 <span>Status</span>
@@ -442,8 +446,8 @@ export default function ReviewItemsList() {
                 className="border-t border-[#DDDDDD] bg-muted/20 px-5 py-3 text-[11px] text-[#666666]"
                 data-testid="text-review-item-result-count"
               >
-                Showing {filteredItems.length} of {itemList.length}{' '}
-                {itemList.length === 1 ? 'review item' : 'review items'}
+                Showing {filteredItems.length} of {itemList.length} {itemList.length === 1 ? 'review' : 'reviews'}
+                {itemList.length === 1 ? 'review queue' : 'review queue'}
               </div>
             </div>
           )}

@@ -26,6 +26,7 @@ import type {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 const requiredColumns = ['officialName', 'entityType', 'state'];
 const maxFileBytes = 2 * 1024 * 1024;
@@ -222,12 +223,15 @@ function ImportSuccess({ result, onBack }: { result: PublicEntityImportResult; o
     <div className="mx-auto mt-10 max-w-[620px] animate-rise-in rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-7 text-center shadow-none sm:p-10" data-testid="success-public-entity-import">
 
       <p className="mt-6 font-sans text-[10px] uppercase tracking-[0.17em] text-chart-3">Directory updated</p>
-      <h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]">Import complete</h1>
-      <p className="mx-auto mt-3 max-w-[460px] text-[14px] text-[#666666]">New entities were added. Existing entities were skipped, and invalid rows would have blocked the import. Only portal-only entities were sent to the Review Queue.</p>
+      <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]">Import complete</h1>
+<HelpTooltip ariaLabel="More info about import complete">New entities were added. Existing entities were skipped, and invalid rows would have blocked the import. Only portal-only entities were sent to the Review Queue.</HelpTooltip>
+</div>
+
       <div className="mt-8 grid grid-cols-3 divide-x divide-border rounded-[6px] border border-[#DDDDDD] bg-muted/20 py-4">
         <div><strong className="block font-sans text-[24px] font-semibold text-[#111111] text-chart-3" data-testid="text-created-count">{result.createdCount}</strong><span className="mt-1 block font-sans text-[9px] uppercase tracking-wider text-[#666666]">Created</span></div>
         <div><strong className="block font-sans text-[24px] font-semibold text-[#111111]" data-testid="text-skipped-count">{result.skippedCount}</strong><span className="mt-1 block font-sans text-[9px] uppercase tracking-wider text-[#666666]">Skipped</span></div>
-        <div><strong className="block font-sans text-[24px] font-semibold text-[#111111] text-[#111111]" data-testid="text-review-count">{result.reviewItemCount}</strong><span className="mt-1 block font-sans text-[9px] uppercase tracking-wider text-[#666666]">Review items</span></div>
+        <div><strong className="block font-sans text-[24px] font-semibold text-[#111111] text-[#111111]" data-testid="text-review-count">{result.reviewItemCount}</strong><span className="mt-1 block font-sans text-[9px] uppercase tracking-wider text-[#666666]">Review Queue</span></div>
       </div>
       <Button type="button" onClick={onBack} className="mt-8 gap-2" data-testid="button-back-to-directory-after-import"><ArrowLeft size={15} /> Back to directory</Button>
     </div>
@@ -328,8 +332,11 @@ export default function PublicEntitiesImport() {
           <div className="flex items-start justify-between gap-6">
             <div>
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Directory intake</p>
-              <h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-import-public-entities">Import public entities</h1>
-              <p className="mt-3 max-w-[650px] text-[14px] text-[#666666]">Preview a source file before it touches the directory. Every row is classified so import risk is visible before confirmation.</p>
+              <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-import-public-entities">Import custodians</h1>
+<HelpTooltip ariaLabel="More info about import custodians">Preview a source file before it touches the directory. Every row is classified so import risk is visible before confirmation.</HelpTooltip>
+</div>
+
             </div>
             <span className="hidden rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-3 py-1.5 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111] sm:inline-flex">No changes during preview</span>
           </div>
@@ -367,7 +374,7 @@ export default function PublicEntitiesImport() {
               {['city', 'website', 'publicRecordsContactName'].map((column) => <div key={column} className="flex items-center gap-2 rounded-md border border-[#DDDDDD] bg-muted/20 px-3 py-2.5 text-xs"><span className="h-1.5 w-1.5 rounded-[6px] bg-muted-foreground/45" /><code className="truncate text-[#666666]">{column}</code><span className="ml-auto font-sans text-[9px] uppercase text-[#666666]/75">Optional</span></div>)}
               {['publicRecordsEmail', 'publicRecordsPortalUrl'].map((column) => <div key={column} className="flex items-center gap-2 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-3 py-2.5 text-xs"><Check size={13} className="text-chart-3" /><code className="truncate text-[#111111]">{column}</code><span className="ml-auto font-sans text-[9px] uppercase text-[#111111]/65">One required</span></div>)}
             </div>
-            <p className="mt-5 flex items-start gap-2 border-t border-[#DDDDDD] pt-4 text-[11px] leading-5 text-[#666666]"><Info size={14} className="mt-0.5 shrink-0 text-[#111111]/65" />Extra columns are ignored, never written to a public entity record.</p>
+            <p className="mt-5 flex items-start gap-2 border-t border-[#DDDDDD] pt-4 text-[11px] leading-5 text-[#666666]"><Info size={14} className="mt-0.5 shrink-0 text-[#111111]/65" />Extra columns are ignored, never written to a custodian record.</p>
           </div>
         </section>
 
@@ -399,7 +406,7 @@ export default function PublicEntitiesImport() {
             )}
             <div className="mt-4 overflow-hidden rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] shadow-none">
               <div className="hidden grid-cols-[48px_minmax(220px,1.45fr)_minmax(150px,0.8fr)_minmax(150px,0.9fr)_minmax(170px,1fr)_auto] gap-3 border-b border-[#DDDDDD] bg-muted/35 px-5 py-3 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666] md:grid">
-                <span>Row</span><span>Entity</span><span>Location</span><span>Records channel</span><span>Status</span><span />
+                <span>Row</span><span>Custodian</span><span>Location</span><span>Records channel</span><span>Status</span><span />
               </div>
               <div className="quiet-scrollbar max-h-[620px] overflow-y-auto" data-testid="list-import-preview-rows">
                 {report.rows.length === 0 ? <div className="px-5 py-12 text-center text-sm text-[#666666]">No data rows were found in this CSV.</div> : report.rows.map((row) => <RowDetails key={row.rowNumber} row={row} />)}

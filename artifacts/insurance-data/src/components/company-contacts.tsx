@@ -36,6 +36,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { HelpTooltip } from "@/components/help-tooltip";
 
 type ContactValues = {
   companyRepresentative: string;
@@ -200,15 +201,18 @@ export function CompanyContacts({
     >
       <div>
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-          Company representatives
-        </p>
-        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-          Contacts
-        </h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
-          Keep each representative and their Phone and Email values together in
-          one Contact Record.
-        </p>
+
+                            Vendor representatives
+                          </p>
+        <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
+                        Contacts
+                      </h2>
+<HelpTooltip ariaLabel="More info about contacts">Keep each representative and their Phone and Email values together in
+                        one Contact Record.
+                      </HelpTooltip>
+</div>
+
       </div>
       <form
         onSubmit={handleCreate}
@@ -220,8 +224,9 @@ export function CompanyContacts({
             className="text-xs font-semibold"
             htmlFor="input-company-contact-representative"
           >
-            Company Representative
-          </label>
+
+                                  Vendor Representative
+                                </label>
           <Input
             id="input-company-contact-representative"
             value={newValues.companyRepresentative}
@@ -338,8 +343,9 @@ export function CompanyContacts({
             <UserRound size={20} className="mx-auto text-[#666666]" />
             <p className="mt-3 text-sm font-semibold">No contacts recorded</p>
             <p className="mt-1 text-xs text-[#666666]">
-              Add the first Company Contact Record above.
-            </p>
+
+                                        Add the first Vendor Contact Record above.
+                                      </p>
           </div>
         ) : (
           <div className="space-y-4" data-testid="list-company-contacts">
@@ -359,7 +365,7 @@ export function CompanyContacts({
                       onChange={(event) =>
                         setEditingRepresentative(event.target.value)
                       }
-                      placeholder="Company Representative"
+                      placeholder="Vendor Representative"
                       autoFocus
                       data-testid={`input-edit-company-contact-representative-${contact.id}`}
                     />
@@ -617,9 +623,10 @@ export function CompanyContacts({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this Contact Record?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the representative and all Phone and Email values
-              stored under this Contact Record. The Company remains.
-            </AlertDialogDescription>
+
+                                        This removes the representative and all Phone and Email values
+                                        stored under this Contact Record. The Vendor remains.
+                                      </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

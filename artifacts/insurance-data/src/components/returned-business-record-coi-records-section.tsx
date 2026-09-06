@@ -22,7 +22,7 @@ export function ReturnedBusinessRecordCoiRecordsSection({ returnedBusinessRecord
   return (
     <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7" data-testid="card-returned-business-record-coi-records">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Certificate evidence</p><h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">COI records</h2><p className="mt-1 max-w-[640px] text-xs leading-5 text-[#666666]">Certificates connected to this returned business record, with the original source file available for review.</p></div>
+        <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Certificate evidence</p><h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">COI records</h2><p className="mt-1 max-w-[640px] text-xs leading-5 text-[#666666]">Certificates connected to this vendor list entry, with the original source file available for review.</p></div>
         <Link href={`/coi-records/new?returnedBusinessRecordId=${encodeURIComponent(returnedBusinessRecordId)}`} className="inline-flex min-h-8 shrink-0 items-center justify-center gap-2 rounded-md border border-[color:var(--button-outline)] px-3 text-xs font-medium shadow-none hover-elevate" data-testid="link-add-coi-record-from-returned-business-record"><Plus size={14} /> Add COI record</Link>
       </div>
       <div className="mt-6 border-t border-[#DDDDDD] pt-5">

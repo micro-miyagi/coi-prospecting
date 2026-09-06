@@ -1,18 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { 
-  Search, 
-  Mail, 
-  Paperclip, 
-  AlertCircle, 
-  Inbox, 
+import {
+  Search,
+  Mail,
+  Paperclip,
+  AlertCircle,
+  Inbox,
   LoaderCircle,
   Clock,
   User
 } from 'lucide-react';
-import { 
-  useSearchRecordsRequestGmailReplies, 
+import {
+  useSearchRecordsRequestGmailReplies,
   useImportRecordsRequestGmailReply,
   getListDeliveriesQueryKey,
   getSearchRecordsRequestGmailRepliesQueryKey
@@ -21,10 +21,11 @@ import type { RecordsRequest, DeliveryType } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { formatGmailReplyPreview } from '@/lib/gmail-reply-preview';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 const deliveryTypeOptions = [
-  'Acknowledgment', 'Records produced', 'Partial production', 
-  'No responsive records', 'Clarification requested', 'Fee notice', 
+  'Acknowledgment', 'Records produced', 'Partial production',
+  'No responsive records', 'Clarification requested', 'Fee notice',
   'Extension', 'Denial', 'Portal notice', 'Other'
 ] as const;
 
@@ -75,7 +76,7 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
   const handleImport = () => {
     if (!selectedCandidate) return;
     if (!shortSummary.trim()) return;
-    
+
     if (selectedCandidate.requiresExplicitRequestSelection && explicitRequestId !== request.id) {
       return;
     }
@@ -113,10 +114,12 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
         <div>
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Inbound mail</p>
-          <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Gmail replies</h2>
-          <p className="mt-1 max-w-[650px] text-xs leading-5 text-[#666666]">
-            Search for incoming messages related to this request.
-          </p>
+          <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Gmail replies</h2>
+<HelpTooltip ariaLabel="More info about gmail replies">Search for incoming messages related to this request.
+                            </HelpTooltip>
+</div>
+
         </div>
         <Button
           type="button"
@@ -150,16 +153,16 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
           <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-[#666666]">Select a message to import</p>
           <div className="grid gap-4">
             {candidates.map((candidate) => (
-              <label 
-                key={candidate.messageId} 
+              <label
+                key={candidate.messageId}
                 className={`relative block cursor-pointer rounded-[6px] border p-4 transition-colors ${selectedMessageId === candidate.messageId ? 'border-primary bg-primary/5 shadow-none' : 'border-[#DDDDDD] bg-[#FFFFFF] hover:bg-[#FFFFFF]'}`}
                 data-testid={`candidate-card-${candidate.messageId}`}
               >
                 <div className="flex items-start gap-4">
                   <div className="pt-1 shrink-0">
-                    <input 
-                      type="radio" 
-                      name="gmail-candidate" 
+                    <input
+                      type="radio"
+                      name="gmail-candidate"
                       value={candidate.messageId}
                       checked={selectedMessageId === candidate.messageId}
                       onChange={() => setSelectedMessageId(candidate.messageId)}
@@ -178,7 +181,7 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
                         {formatDateTime(candidate.receivedAt)}
                       </div>
                     </div>
-                    
+
                     <div>
                       <p className="text-sm font-semibold text-[#111111] line-clamp-1">{candidate.subject || '(No subject)'}</p>
                       <p className="mt-1 text-xs text-[#666666] line-clamp-2">
@@ -220,7 +223,7 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
               <div className="grid gap-5">
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-[#111111]">Delivery type <span className="text-destructive">*</span></label>
-                  <select 
+                  <select
                     value={deliveryType}
                     onChange={(e) => setDeliveryType(e.target.value)}
                     className="h-10 w-full rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent/30"
@@ -234,7 +237,7 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
 
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-[#111111]">Short summary <span className="text-destructive">*</span></label>
-                  <Textarea 
+                  <Textarea
                     value={shortSummary}
                     onChange={(e) => setShortSummary(e.target.value)}
                     className="min-h-[80px] resize-y border-[#DDDDDD] bg-[#FFFFFF] shadow-none focus-visible:ring-0 focus-visible:border-[#111111] focus-visible:ring-transparent"
@@ -260,18 +263,18 @@ export function GmailReplyImportSection({ request }: { request: RecordsRequest }
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="mt-3 space-y-2 pl-6">
                       {Array.from(new Set([...selectedCandidate.matchedRequestIds, request.id])).map((id) => (
                         <label key={id} className="flex items-center gap-2 text-sm text-[#111111] cursor-pointer">
-                          <input 
-                            type="radio" 
+                          <input
+                            type="radio"
                             name="explicit-request"
                             value={id}
                             checked={explicitRequestId === id}
                             onChange={() => setExplicitRequestId(id)}
                             className="h-4 w-4 border-primary text-[#111111] focus:ring-primary"
-                            data-testid={`radio-explicit-request-${id}`}
+                        data-testid={`radio-explicit-request-${id}`}
                           />
                           <span className={id === request.id ? "font-semibold" : ""}>
                             Request {id} {id === request.id ? "(Current)" : ""}

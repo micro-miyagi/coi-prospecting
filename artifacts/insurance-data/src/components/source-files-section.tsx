@@ -31,6 +31,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 const MAX_SOURCE_FILE_BYTES = 100 * 1024 * 1024;
 const ACCEPTED_EXTENSIONS = ['pdf', 'csv', 'tsv', 'xls', 'xlsx', 'zip'];
@@ -254,10 +255,12 @@ export function SourceFilesSection({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Original records</p>
-          <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Source files</h2>
-          <p className="mt-1 max-w-[620px] text-xs leading-5 text-[#666666]">
-            Store unchanged PDF, spreadsheet, and ZIP files received with this delivery.
-          </p>
+          <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Source files</h2>
+<HelpTooltip ariaLabel="More info about source files">Store unchanged PDF, spreadsheet, and ZIP files received with this delivery.
+                            </HelpTooltip>
+</div>
+
         </div>
         <Button
           type="button"
@@ -430,8 +433,9 @@ export function SourceFilesSection({
           <AlertDialogHeader>
             <AlertDialogTitle>Map and prepare this Vendor List</AlertDialogTitle>
             <AlertDialogDescription>
-              The worker will verify and parse this preserved CSV into one Review Queue item. No Returned Business Records will be created yet.
-            </AlertDialogDescription>
+
+                                        The worker will verify and parse this preserved CSV into one Review Queue item. No Vendor Lists will be created yet.
+                                      </AlertDialogDescription>
           </AlertDialogHeader>
           {vendorListSource && (
             <div className="space-y-4">

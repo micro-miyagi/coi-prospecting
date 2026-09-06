@@ -4,6 +4,7 @@ import { useLocation, useParams, Link } from 'wouter';
 import { getGetRecordsRequestQueryKey, useCreateDelivery, useGetRecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { DeliveryForm, type DeliveryFormValues } from '@/components/delivery-form';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function nullable(value?: string) {
   const trimmed = value?.trim() ?? '';
@@ -48,15 +49,18 @@ export default function DeliveryNew() {
         ) : requestError || !request ? (
           <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-delivery-request">
             <h1 className="font-sans text-[24px] font-semibold text-[#111111]">Request unavailable</h1>
-            <p className="mt-2 text-sm text-[#666666]">This delivery cannot be added because its records request could not be loaded.</p>
+            <p className="mt-2 text-sm text-[#666666]">This delivery cannot be added because its request could not be loaded.</p>
             <Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-delivery-request">Try again</Button>
           </div>
         ) : (
           <>
             <div className="mt-8 animate-rise-in">
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">New delivery record</p>
-              <h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-add-delivery">Add delivery</h1>
-              <p className="mt-3 max-w-[620px] text-[14px] text-[#666666]">Capture one meaningful inbound response connected to this records request.</p>
+              <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-add-delivery">Add delivery</h1>
+<HelpTooltip ariaLabel="More info about add delivery">Capture one meaningful inbound response connected to this request.</HelpTooltip>
+</div>
+
             </div>
             <div className="mt-8">
               <DeliveryForm request={request} isSaving={createDelivery.isPending} onSubmit={handleSubmit} onCancel={() => setLocation(`/records-requests/${requestId}`)} />

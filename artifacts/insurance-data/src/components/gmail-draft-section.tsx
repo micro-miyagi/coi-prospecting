@@ -28,6 +28,7 @@ import {
   gmailDraftSuccessMessages,
   queuedGmailDraftFeedback,
 } from './gmail-draft-section-helpers';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function dateTimeLabel(value: string) {
   const date = new Date(value);
@@ -49,7 +50,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const [confirmation, setConfirmation] = useState<GmailDraftResultAction | null>(null);
   const [approved, setApproved] = useState(false);
   const [queued, setQueued] = useState(false);
-  
+
   const hasEmail = isValidRecipientEmail(request.recipientEmail);
   const draftEligible = request.stage === 'Stage 1'
     && ['Draft', 'Ready to send'].includes(request.status)
@@ -69,12 +70,12 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
   const sent = request.status === 'Sent'
     && Boolean(request.gmailSentMessageId)
     && Boolean(request.gmailSentAt);
-  
+
   const successMessages = gmailDraftSuccessMessages(
     { canSend: canQueue, sent },
     { confirmation, approved, queued },
   );
-  
+
   const subject = `${request.id} — ${request.shortTitle}`;
 
   const cacheRequest = (updated: RecordsRequest) => {
@@ -126,7 +127,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetRecordsRequestQueryKey(request.id) });
           queryClient.invalidateQueries({ queryKey: getListRecordsRequestsQueryKey() });
-          
+
           const feedback = queuedGmailDraftFeedback();
           setConfirmation(feedback.confirmation);
           setApproved(feedback.approved);
@@ -146,10 +147,12 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
         <div>
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Outgoing email</p>
-          <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Gmail draft</h2>
-          <p className="mt-1 max-w-[650px] text-xs leading-5 text-[#666666]">
-            Review the complete email, approve the saved Gmail draft, and send one Stage 1 request at a time.
-          </p>
+          <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Gmail draft</h2>
+<HelpTooltip ariaLabel="More info about gmail draft">Review the complete email, approve the saved Gmail draft, and send one Stage 1 request at a time.
+                            </HelpTooltip>
+</div>
+
         </div>
         {!sent && (
           <div className="flex flex-wrap gap-2">
@@ -200,7 +203,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
                   </AlertDialogHeader>
                   <div className="space-y-4 rounded-md border border-[#DDDDDD] bg-muted/20 p-4 text-sm">
                     <div>
-                      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Public entity</p>
+                      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Custodian</p>
                       <p className="mt-1 font-semibold" data-testid="text-queue-confirmation-entity">{request.publicEntity.officialName}</p>
                     </div>
                     <div>

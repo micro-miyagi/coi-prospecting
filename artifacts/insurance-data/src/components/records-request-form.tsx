@@ -121,24 +121,24 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
           <div className="grid gap-5 md:grid-cols-2">
             {request ? (
               <FormItem className="md:col-span-2">
-                <FormLabel className="text-xs font-semibold text-[#111111]">Public entity <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">(read-only)</span></FormLabel>
+                <FormLabel className="text-xs font-semibold text-[#111111]">Custodian <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">(read-only)</span></FormLabel>
                 <div className="flex min-h-11 items-center gap-2 rounded-md border border-input bg-muted/35 px-3.5 text-sm text-[#111111]" data-testid="text-records-request-entity-readonly">
                   <MapPin size={15} className="shrink-0 text-[#666666]" />
                   <span>{formatPublicEntityLabel(request.publicEntity)}</span>
                 </div>
-                <FormDescription className="text-[11px]">The receiving public entity is permanent once this request is created.</FormDescription>
+                <FormDescription className="text-[11px]">The receiving custodian is permanent once this request is created.</FormDescription>
               </FormItem>
             ) : (
               <FormField control={form.control} name="publicEntityId" render={({ field }) => (
                 <FormItem className="md:col-span-2">
-                  <FormLabel className="text-xs font-semibold text-[#111111]">Public entity <span className="text-destructive">*</span></FormLabel>
+                  <FormLabel className="text-xs font-semibold text-[#111111]">Custodian <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <select {...field} disabled={entitiesLoading} className={selectClass} data-testid="select-records-request-entity">
-                      <option value="">{entitiesLoading ? 'Loading public entities…' : 'Select a public entity'}</option>
+                      <option value="">{entitiesLoading ? 'Loading custodians…' : 'Select a custodian'}</option>
                       {entityList.map((entity: PublicEntity) => <option value={entity.id} key={entity.id}>{formatPublicEntityLabel(entity)}</option>)}
                     </select>
                   </FormControl>
-                  {entitiesError && <FormDescription className="text-destructive">The public entity directory could not be loaded.</FormDescription>}
+                  {entitiesError && <FormDescription className="text-destructive">The custodian directory could not be loaded.</FormDescription>}
                   {!entitiesError && <FormDescription className="text-[11px]">Requests stay connected to the organization that will receive them.</FormDescription>}
                   <FormMessage />
                 </FormItem>
@@ -179,7 +179,7 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
           <FormField control={form.control} name="requestText" render={({ field }) => (
             <FormItem>
               <FormLabel className="text-xs font-semibold text-[#111111]">Request text <span className="text-destructive">*</span></FormLabel>
-              <FormControl><Textarea {...field} disabled={hasGmailSentEvidence} className={textareaClass} placeholder="Paste or write the records request..." data-testid="textarea-records-request-text" /></FormControl>
+              <FormControl><Textarea {...field} disabled={hasGmailSentEvidence} className={textareaClass} placeholder="Paste or write the request..." data-testid="textarea-records-request-text" /></FormControl>
               <FormMessage />
             </FormItem>
           )} />
@@ -249,7 +249,7 @@ export function RecordsRequestForm({ request, isSaving, onSubmit, onCancel }: Re
           <Button type="button" variant="ghost" onClick={onCancel} className="min-h-10 text-[#666666] hover:text-[#111111]" data-testid="button-cancel-records-request">Cancel</Button>
           <Button type="submit" disabled={isSaving} className="min-h-11 gap-2 rounded-md px-5" data-testid="button-save-records-request">
             {isSaving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
-            {isSaving ? 'Saving request…' : request ? 'Save changes' : 'Add records request'}
+            {isSaving ? 'Saving request…' : request ? 'Save changes' : 'Add request'}
           </Button>
         </div>
         <p className="flex items-center gap-2 text-[11px] text-[#666666]"><FileText size={13} className="text-[#111111]/65" /> Fields marked with <span className="text-destructive">*</span> are required.</p>

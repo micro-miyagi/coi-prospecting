@@ -8,6 +8,7 @@ import type {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 export const PROFILE_STATUSES = ['Draft', 'Current', 'Stale', 'Archived'] as const;
 export type ProfileStatus = (typeof PROFILE_STATUSES)[number];
@@ -78,10 +79,12 @@ export function CommercialRiskProfileForm({
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Profile identity</p>
-            <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Risk profile details</h2>
-            <p className="mt-1 max-w-[620px] text-xs leading-5 text-[#666666]">
-              A profile is an operator-maintained view over a normalized company and its source evidence.
-            </p>
+            <div className="mt-1 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Risk profile details</h2>
+<HelpTooltip ariaLabel="More info about risk profile details">A profile is an operator-maintained view over a normalized vendor and its source evidence.
+                                                            </HelpTooltip>
+</div>
+
           </div>
           <span className="rounded-[6px] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111]">
             {profile ? 'Editable' : 'New record'}
@@ -97,7 +100,7 @@ export function CommercialRiskProfileForm({
 
         <div className="grid gap-5 md:grid-cols-3">
           <label className="space-y-2 md:col-span-3">
-            <span className="text-xs font-semibold text-[#111111]">Company <span className="text-destructive">*</span></span>
+            <span className="text-xs font-semibold text-[#111111]">Vendor <span className="text-destructive">*</span></span>
             {profile ? (
               <div className={`${inputClass} flex items-center border text-sm text-[#111111]/80`}>
                 {profile.company.legalName}
@@ -111,13 +114,13 @@ export function CommercialRiskProfileForm({
                 required
                 data-testid="select-commercial-risk-profile-company"
               >
-                <option value="">Select an existing company</option>
+                <option value="">Select an existing vendor</option>
                 {companies.map((company) => (
                   <option key={company.id} value={company.id}>{company.legalName} · {company.id}</option>
                 ))}
               </select>
             )}
-            <p className="text-[11px] leading-5 text-[#666666]">Only normalized companies can own a commercial risk profile.</p>
+            <p className="text-[11px] leading-5 text-[#666666]">Only normalized vendors can own a risk profile.</p>
           </label>
 
           <label className="space-y-2">

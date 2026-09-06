@@ -97,7 +97,7 @@ export function VendorListReview({ item }: { item: ReviewItem }) {
         title: decision === 'approve' ? 'Vendor List approved' : 'Vendor List rejected',
         description: decision === 'approve'
           ? `${proposal.validRows} Returned Business ${proposal.validRows === 1 ? 'Record was' : 'Records were'} created.`
-          : 'No Returned Business Records were created.',
+          : 'No Vendor Lists were created.',
       });
       setDecision(null);
       setNotes('');
@@ -180,7 +180,7 @@ export function VendorListReview({ item }: { item: ReviewItem }) {
                 ? 'Correct the source data and prepare a new immutable Source File before approval.'
                 : proposal.validRows === 0
                   ? 'At least one valid vendor row is required before approval.'
-                : 'Approval creates all Returned Business Records in one transaction.'}
+                : 'Approval creates all Vendor Lists in one transaction.'}
             </p>
           </div>
           <div className="flex gap-2">
@@ -197,7 +197,7 @@ export function VendorListReview({ item }: { item: ReviewItem }) {
             <AlertDialogDescription>
               {decision === 'approve'
                 ? `This will create ${proposal.validRows} authoritative Returned Business ${proposal.validRows === 1 ? 'Record' : 'Records'}.`
-                : 'No Returned Business Records will be created.'}
+                : 'No Vendor Lists will be created.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional decision notes" maxLength={2000} />

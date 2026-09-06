@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { EntityForm, type EntityFormValues } from '@/components/entity-form';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function nullable(value?: string) {
   const trimmed = value?.trim() ?? '';
@@ -44,8 +45,11 @@ export default function PublicEntityNew() {
         <Link href="/" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-directory"><ArrowLeft size={14} /> Back to directory</Link>
         <div className="mt-8 animate-rise-in">
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">New directory record</p>
-          <h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-add-entity">Add public entity</h1>
-          <p className="mt-3 max-w-[530px] text-[14px] text-[#666666]">Create a permanent record for a government organization that produces source records.</p>
+          <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-add-entity">Add custodian</h1>
+<HelpTooltip ariaLabel="More info about add custodian">Create a permanent record for a government organization that produces source records.</HelpTooltip>
+</div>
+
         </div>
         <div className="mt-8">
           <EntityForm isSaving={createEntity.isPending} onSubmit={handleSubmit} />

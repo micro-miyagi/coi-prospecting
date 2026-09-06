@@ -30,6 +30,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function validUrl(value: string) {
   const trimmed = value.trim();
@@ -123,12 +124,14 @@ export function CompanyWebsites({
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Online presence
         </p>
-        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-          Websites
-        </h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
-          Keep each valid Website URL as a separate Company value.
-        </p>
+        <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
+                        Websites
+                      </h2>
+<HelpTooltip ariaLabel="More info about websites">Keep each valid Website URL as a separate Vendor value.
+                                        </HelpTooltip>
+</div>
+
       </div>
 
       <form
@@ -280,9 +283,9 @@ export function CompanyWebsites({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Website?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes {pendingDelete?.url} from this Company. The Company
-              and its other Websites will remain.
-            </AlertDialogDescription>
+              This removes {pendingDelete?.url}  from this Vendor. The Vendor
+                                        and its other Websites will remain.
+                                      </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

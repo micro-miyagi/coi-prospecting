@@ -190,7 +190,7 @@ export default function Home() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[16px]">
-        
+
         {/* Activity Column */}
         <div className="flex flex-col rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-[16px]">
           <div className="flex items-center justify-between mb-4">
@@ -266,7 +266,7 @@ export default function Home() {
             ) : openReviewQuery.isError ? (
               <div className="text-[14px] text-[#999999]">Review Queue is unavailable.</div>
             ) : newestOpenReviewItems.length === 0 ? (
-              <div className="text-[14px] text-[#999999]">No open review items.</div>
+              <div className="text-[14px] text-[#999999]">No open review queue.</div>
             ) : (
               newestOpenReviewItems.map(item => (
                 <div key={item.id} className="flex flex-col gap-1 rounded-[6px] border border-[#EEEEEE] p-[12px]">

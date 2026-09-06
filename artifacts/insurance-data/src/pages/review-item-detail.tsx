@@ -7,6 +7,7 @@ import {
 import type { ReviewItem } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { VendorListReview } from '@/components/vendor-list-review';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return 'Not recorded';
@@ -104,12 +105,14 @@ export default function ReviewItemDetail() {
             data-testid="missing-review-item-detail"
           >
             <ClipboardCheck size={25} className="mx-auto text-[#666666]" />
-            <h1 className="mt-4 font-sans text-[24px] font-semibold text-[#111111]">
-              Review item not specified
-            </h1>
-            <p className="mx-auto mt-2 max-w-[390px] text-[14px] text-[#666666]">
-              Return to the queue to choose a review item to inspect.
-            </p>
+            <div className="mt-4 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]">
+                                                                          Review not specified
+                                                                        </h1>
+<HelpTooltip ariaLabel="Help for Review not specified">Return to the queue to choose a review to inspect.
+                                                                    </HelpTooltip>
+</div>
+
             <Button asChild className="mt-6">
               <Link href="/review-items" data-testid="link-missing-review-items">
                 Return to queue
@@ -122,13 +125,15 @@ export default function ReviewItemDetail() {
             data-testid="error-review-item-detail"
           >
 
-            <h1 className="mt-4 font-sans text-[24px] font-semibold text-[#111111]">
-              Review item unavailable
-            </h1>
-            <p className="mx-auto mt-2 max-w-[410px] text-[14px] text-[#666666]">
-              This review item could not be loaded. It may have been removed or
-              the service may be unavailable.
-            </p>
+            <div className="mt-4 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]">
+                                                                                  Review unavailable
+                                                                                </h1>
+<HelpTooltip ariaLabel="Help for Review unavailable">This review could not be loaded. It may have been removed or
+                                                                              the service may be unavailable.
+                                                                            </HelpTooltip>
+</div>
+
             <div className="mt-6 flex justify-center gap-2">
               <Button
                 variant="outline"
@@ -153,8 +158,9 @@ export default function ReviewItemDetail() {
                     <ClipboardCheck size={19} strokeWidth={1.8} />
                   </span>
                   <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                    Review item detail
-                  </span>
+
+                                                                      Review Queue detail
+                                                                    </span>
                 </div>
                 <h1
                   className="mt-4 max-w-[780px] break-words font-sans text-[24px] font-semibold text-[#111111]"

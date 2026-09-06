@@ -17,6 +17,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 const recordSchema = z.object({
   businessName: z.string().refine((value) => value.trim().length > 0, 'A business name is required.'),
@@ -71,7 +72,7 @@ function valuesFromRecord(record: ReturnedBusinessRecord): ReturnedBusinessRecor
 
 export function returnedBusinessRecordPayload(values: ReturnedBusinessRecordFormValues) {
   return {
-    // Do not trim this field: the returned business name is source evidence.
+    // Do not trim this field: the Vendor List entry name is source evidence.
     businessName: values.businessName,
     vendorNumber: nullable(values.vendorNumber),
     contractOrOrderNumber: nullable(values.contractOrOrderNumber),
@@ -179,22 +180,24 @@ export function ReturnedBusinessRecordForm({
           <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
             <div>
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Source relationship</p>
-              <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Where did this return come from?</h2>
-              <p className="mt-1 max-w-[600px] text-xs leading-5 text-[#666666]">A returned business record must stay attached to one records request. The public entity follows that request and cannot be changed here.</p>
+              <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Where did this return come from?</h2>
+              <p className="mt-1 max-w-[600px] text-xs leading-5 text-[#666666]">Each Vendor List entry belongs to one Request. The Custodian follows that Request and cannot be changed here.</p>
+
             </div>
             <span className="rounded-[6px] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#111111]">Required connection</span>
           </div>
           <FormField control={form.control} name="recordsRequestId" render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-xs font-semibold text-[#111111]">Records request <span className="text-destructive">*</span></FormLabel>
+              <FormLabel className="text-xs font-semibold text-[#111111]">Request <span className="text-destructive">*</span></FormLabel>
               {requestsLoading ? <div className="h-11 animate-pulse rounded-md bg-muted" data-testid="loading-returned-record-requests" /> : requestsError ? (
                 <div className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-3 text-xs text-destructive" data-testid="error-returned-record-requests">
                   Requests could not be loaded. <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => refetchRequests()}>Try again</Button>
                 </div>
               ) : (requests ?? []).length === 0 ? (
                 <div className="rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-4 py-4 text-xs text-[#666666]" data-testid="empty-returned-record-requests">
-                  Add a records request before recording returned business evidence.
-                  <Link href="/records-requests/new" className="ml-1 font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-create-request-from-returned-record">Create a request</Link>
+
+                                                        Add a request before recording Vendor List evidence.
+                                                        <Link href="/records-requests/new" className="ml-1 font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-create-request-from-returned-record">Create a request</Link>
                 </div>
               ) : (
                 <FormControl>
@@ -210,10 +213,10 @@ export function ReturnedBusinessRecordForm({
           )} />
           <div className="mt-5 grid gap-5 border-t border-[#DDDDDD] pt-5 sm:grid-cols-2">
             <div>
-              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Public entity</p>
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Custodian</p>
               {selectedEntity ? <Link href={`/public-entities/${selectedEntity.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-returned-record-public-entity">
                 <span>{selectedEntity.officialName}<span className="block text-xs font-normal text-[#666666]">{selectedEntity.city}, {selectedEntity.state} · {selectedEntity.id}</span></span><ArrowUpRight size={13} className="mt-0.5" />
-              </Link> : <p className="mt-2 text-sm italic text-[#666666]" data-testid="text-returned-record-entity-placeholder">{entitiesLoading || !selectedRequestValue ? 'Select a request to show its public entity.' : entitiesError ? 'Public entity details unavailable.' : 'Public entity not available.'}</p>}
+              </Link> : <p className="mt-2 text-sm italic text-[#666666]" data-testid="text-returned-record-entity-placeholder">{entitiesLoading || !selectedRequestValue ? 'Select a request to show its custodian.' : entitiesError ? 'Custodian details unavailable.' : 'Custodian not available.'}</p>}
             </div>
             <div>
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Permanent request ID</p>
@@ -262,7 +265,7 @@ export function ReturnedBusinessRecordForm({
           <Button type="button" variant="ghost" onClick={onCancel} className="min-h-10 text-[#666666] hover:text-[#111111]" data-testid="button-cancel-returned-record">Cancel</Button>
           <Button type="submit" disabled={isSaving || requestsLoading || requestsError || (requests ?? []).length === 0} className="min-h-11 gap-2 rounded-md px-5" data-testid="button-save-returned-record">
             {isSaving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
-            {isSaving ? 'Saving record…' : record ? 'Save changes' : 'Add returned record'}
+            {isSaving ? 'Saving record…' : record ? 'Save changes' : 'Add Vendor List entry'}
           </Button>
         </div>
         <p className="flex items-center gap-2 text-[11px] text-[#666666]"><FileText size={13} className="text-[#111111]/65" /> Fields marked with <span className="text-destructive">*</span> are required.</p>

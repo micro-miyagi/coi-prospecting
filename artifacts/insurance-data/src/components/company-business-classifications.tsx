@@ -22,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 type ClassificationValues = {
   classificationCode: string;
@@ -163,13 +164,15 @@ export function CompanyBusinessClassifications({
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
           Industry reference
         </p>
-        <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-          Business Classifications
-        </h2>
-        <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
-          Add each NAICS code and description as one classification record.
-          Leading zeros and entered wording are preserved.
-        </p>
+        <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
+                        Business Classifications
+                      </h2>
+<HelpTooltip ariaLabel="More info about business classifications">Add each NAICS code and description as one classification record.
+                        Leading zeros and entered wording are preserved.
+                      </HelpTooltip>
+</div>
+
       </div>
 
       <form
@@ -429,9 +432,10 @@ export function CompanyBusinessClassifications({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete business classification?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes only this NAICS record. The Company and its other
-              classifications will remain.
-            </AlertDialogDescription>
+
+                                        This removes only this NAICS record. The Vendor and its other
+                                        classifications will remain.
+                                      </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteClassification.isPending}>

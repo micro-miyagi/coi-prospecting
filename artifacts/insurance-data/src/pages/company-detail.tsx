@@ -142,8 +142,8 @@ function CompanyOverview({
             </p>
             <p className="mt-2 text-sm text-[#666666]">
               {company.returnedBusinessRecordCount === 1
-                ? "Returned Business Record"
-                : "Returned Business Records"}{" "}
+                ? "Vendor List entry"
+                : "Vendor Lists"}{" "}
               manually connected to this identity.
             </p>
             <p className="mt-5 text-xs leading-5 text-[#666666]">
@@ -164,7 +164,7 @@ function CompanyOverview({
               Reference
             </p>
             <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-              Company details
+              Vendor details
             </h2>
           </div>
           <Button
@@ -270,7 +270,7 @@ function AlternateNames({
   };
 
   const handleDelete = (alternateName: CompanyAlternateName) => {
-    if (!window.confirm(`Delete “${alternateName.name}” from this company?`))
+    if (!window.confirm(`Delete “${alternateName.name}” from this vendor?`))
       return;
     deleteAlternateName.mutate(
       { id: company.id, alternateNameId: alternateName.id },
@@ -341,7 +341,7 @@ function AlternateNames({
               No alternate names recorded
             </p>
             <p className="mt-1 text-xs text-[#666666]">
-              This Company currently has only its Company Name.
+              This Vendor currently has only its Vendor Name.
             </p>
           </div>
         ) : (
@@ -475,7 +475,7 @@ function ConnectedRecords({
   const handleDisconnect = (recordId: string, businessName: string) => {
     if (
       !window.confirm(
-        `Disconnect ${businessName} from this company? The returned record and all source evidence will remain.`,
+        `Disconnect ${businessName} from this vendor? The returned record and all source evidence will remain.`,
       )
     )
       return;
@@ -507,11 +507,11 @@ function ConnectedRecords({
             Manual connections
           </p>
           <h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-            Returned Business Records
+            Vendor Lists
           </h2>
           <p className="mt-1 max-w-[680px] text-xs leading-5 text-[#666666]">
             Choose source records one at a time. A returned record can belong to
-            no more than one Company.
+            no more than one Vendor.
           </p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
@@ -525,7 +525,7 @@ function ConnectedRecords({
               connect.isPending
             }
             className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2.5 text-xs shadow-none focus:outline-none focus:ring-2 focus:ring-ring sm:w-[280px]"
-            aria-label="Returned Business Record to connect"
+            aria-label="Vendor List entry to connect"
             data-testid="select-company-record-to-connect"
           >
             <option value="">
@@ -567,7 +567,7 @@ function ConnectedRecords({
         >
           <AlertCircle size={16} />{" "}
           {connect.isError
-            ? "This returned record may already be connected to another company."
+            ? "This returned record may already be connected to another vendor."
             : "The connection could not be changed."}{" "}
           <Button
             variant="link"
@@ -590,7 +590,7 @@ function ConnectedRecords({
               No returned records connected
             </p>
             <p className="mt-1 text-xs text-[#666666]">
-              Use the selector above when an operator has confirmed a company
+              Use the selector above when an operator has confirmed a vendor
               identity.
             </p>
           </div>
@@ -759,7 +759,7 @@ export default function CompanyDetail() {
             className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]"
             data-testid="link-back-companies-detail"
           >
-            <ArrowLeft size={14} /> Back to companies
+            <ArrowLeft size={14} /> Back to vendors
           </Link>
           {company && !editing && (
             <Button
@@ -782,9 +782,9 @@ export default function CompanyDetail() {
             className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center"
             data-testid="error-company-detail"
           >
-            <h1 className="font-sans text-[24px] font-semibold text-[#111111]">Company unavailable</h1>
+            <h1 className="font-sans text-[24px] font-semibold text-[#111111]">Vendor unavailable</h1>
             <p className="mt-2 text-sm text-[#666666]">
-              This company could not be found or loaded.
+              This vendor could not be found or loaded.
             </p>
             <Button
               variant="outline"
@@ -799,13 +799,13 @@ export default function CompanyDetail() {
           <>
             <div className="mt-8 animate-rise-in">
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                Company record
+                Vendor record
               </p>
               <h1
                 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]"
                 data-testid="heading-company-detail"
               >
-                {editing ? "Edit company" : company.legalName}
+                {editing ? "Edit vendor" : company.legalName}
               </h1>
               <p className="mt-3 max-w-[720px] text-[14px] text-[#666666]">
                 {editing

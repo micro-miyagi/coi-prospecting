@@ -28,7 +28,7 @@ export function StageOneGmailSendQueueStatus() {
   const pauseMutation = usePauseStageOneGmailSendQueue();
   const resumeMutation = useResumeStageOneGmailSendQueue();
   const updateSettingsMutation = useUpdateStageOneGmailSendSettings();
-  
+
   const [editingSettings, setEditingSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState({
     dailyLimit: 0,
@@ -178,7 +178,7 @@ export function StageOneGmailSendQueueStatus() {
             <p className="mt-1 text-lg font-semibold text-destructive" data-testid="queue-count-failed">{counts.failed}</p>
           </div>
           <div className="rounded-md border border-[#DDDDDD] bg-muted/20 p-3">
-            <p className="font-sans text-[10px] uppercase text-[#666666]">Review Items</p>
+            <p className="font-sans text-[10px] uppercase text-[#666666]">Review Queue</p>
             <p className="mt-1 text-lg font-semibold" data-testid="queue-count-review">{counts.openReviewItems}</p>
           </div>
           <div className="rounded-md border border-[#DDDDDD] bg-muted/20 p-3">

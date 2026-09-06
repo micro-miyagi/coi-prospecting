@@ -7,6 +7,7 @@ import type { Delivery } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { DeliveryForm, type DeliveryFormValues } from '@/components/delivery-form';
 import { SourceFilesSection } from '@/components/source-files-section';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function dateLabel(value: string) {
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
@@ -58,7 +59,7 @@ function DetailView({ delivery, onEdit }: { delivery: Delivery; onEdit: () => vo
         </div>
         <div className="mt-7 grid gap-5 border-t border-[#DDDDDD] pt-5 sm:grid-cols-3">
           <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Date received</p><p className="mt-2 flex items-center gap-2 text-sm" data-testid="text-delivery-date-received"><CalendarDays size={14} className="text-[#666666]" />{dateLabel(delivery.dateReceived)}</p></div>
-          <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Records request</p><Link href={`/records-requests/${delivery.recordsRequest.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-delivery-records-request"><span>{delivery.recordsRequest.shortTitle}<span className="block font-sans text-[10px] font-normal text-[#666666]">{delivery.recordsRequest.id}</span></span></Link></div>
+          <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Request</p><Link href={`/records-requests/${delivery.recordsRequest.id}`} className="mt-2 inline-flex items-start gap-2 text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-delivery-records-request"><span>{delivery.recordsRequest.shortTitle}<span className="block font-sans text-[10px] font-normal text-[#666666]">{delivery.recordsRequest.id}</span></span></Link></div>
           <div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Added</p><p className="mt-2 text-sm" data-testid="text-delivery-created">{dateTimeLabel(delivery.createdAt)}</p></div>
         </div>
       </section>
@@ -120,7 +121,10 @@ export default function DeliveryDetail() {
           <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-delivery-detail"><h1 className="font-sans text-[24px] font-semibold text-[#111111]">Delivery unavailable</h1><p className="mt-2 text-sm text-[#666666]">This delivery could not be found or loaded.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-delivery">Try again</Button></div>
         ) : (
           <>
-            <div className="mt-8 animate-rise-in"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Delivery history record</p><h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-delivery-detail">{editing ? 'Edit delivery' : 'Inbound response'}</h1><p className="mt-3 max-w-[720px] text-[14px] text-[#666666]">{editing ? 'Update the response details while keeping its request connection and permanent ID.' : `Permanent delivery record · ${delivery.id}`}</p></div>
+            <div className="mt-8 animate-rise-in"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Delivery history record</p><div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-delivery-detail">{editing ? 'Edit delivery' : 'Inbound response'}</h1>
+<HelpTooltip ariaLabel="Help for delivery details">{editing ? 'Update the response details while keeping its request connection and permanent ID.' : `Permanent delivery record · ${delivery.id}`}</HelpTooltip>
+</div></div>
             <div className="mt-8">{editing ? <div className="max-w-[920px]"><DeliveryForm request={delivery.recordsRequest} delivery={delivery} isSaving={updateDelivery.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateDelivery.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-delivery">We couldn’t save these changes. Please try again.</p>}</div> : <DetailView delivery={delivery} onEdit={() => setEditing(true)} />}</div>
           </>
         )}

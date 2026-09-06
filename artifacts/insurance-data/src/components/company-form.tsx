@@ -66,8 +66,9 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
                 Normalized identity
               </p>
               <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                Company details
-              </h2>
+
+                                              Vendor details
+                                            </h2>
               <p className="mt-1 text-xs text-[#666666]">
                 Capture the identity your team has decided represents this
                 business.
@@ -84,7 +85,8 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
               render={({ field }) => (
                 <FormItem className="md:col-span-2">
                   <FormLabel className="text-xs font-semibold text-[#111111]">
-                    Company Name <span className="text-destructive">*</span>
+
+                                              Vendor Name <span className="text-destructive">*</span>
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -159,7 +161,7 @@ export function CompanyForm({ company, isSaving, onSubmit }: CompanyFormProps) {
               ? "Saving record…"
               : company
                 ? "Save changes"
-                : "Add company"}
+                : 'Add vendor'}
           </Button>
         </div>
       </form>

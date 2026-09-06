@@ -11,6 +11,7 @@ import {
 import type { PublicEntity } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { EntityForm, type EntityFormValues } from '@/components/entity-form';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function dateLabel(value: string) {
   const date = new Date(value);
@@ -131,15 +132,18 @@ export default function PublicEntityDetail() {
         {isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !entity ? (
           <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-entity-detail">
             <h1 className="font-sans text-[24px] font-semibold text-[#111111]">Record unavailable</h1>
-            <p className="mt-2 text-sm text-[#666666]">This public entity could not be found or loaded.</p>
+            <p className="mt-2 text-sm text-[#666666]">This custodian could not be found or loaded.</p>
             <Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-entity">Try again</Button>
           </div>
         ) : (
           <>
             <div className="mt-8 animate-rise-in">
-              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Public entity record</p>
-              <h1 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-entity-detail">{editing ? 'Edit public entity' : entity.officialName}</h1>
-              <p className="mt-3 max-w-[680px] text-[14px] text-[#666666]">{editing ? 'Update the organization details used by your records operations team.' : `Permanent record · ${entity.id}`}</p>
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Custodian record</p>
+              <div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-entity-detail">{editing ? 'Edit custodian' : entity.officialName}</h1>
+<HelpTooltip ariaLabel="Help for Custodian details">{editing ? 'Update the organization details used by your records operations team.' : `Permanent record · ${entity.id}`}</HelpTooltip>
+</div>
+
             </div>
             <div className="mt-8">
               {editing ? (

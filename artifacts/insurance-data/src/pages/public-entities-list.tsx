@@ -6,6 +6,7 @@ import type { PublicEntity } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatContact, hasRecordsContact } from './public-entities-list-helpers';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function formatLocation(entity: PublicEntity) {
   return [entity.city, entity.state].filter(Boolean).join(', ');
@@ -41,23 +42,22 @@ export default function PublicEntitiesList() {
       <div >
         <div className="animate-rise-in">
           <div className="flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]" data-testid="text-breadcrumb">
-            <span>Directory</span><span className="text-accent-foreground/45">/</span><span className="text-[#111111]">Public entities</span>
+            <span>Directory</span><span className="text-accent-foreground/45">/</span><span className="text-[#111111]">Custodians</span>
           </div>
           <div className="mt-7 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <div className="flex items-center gap-3">
+              <div className="mt-3 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-public-entities">Custodians</h1>
+<HelpTooltip ariaLabel="More info about custodians">The government organizations that receive requests and produce source records.</HelpTooltip>
+</div>
 
-                <p className="font-sans text-[11px] uppercase tracking-[0.17em] text-[#666666]">Source directory</p>
-              </div>
-              <h1 className="mt-3 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-public-entities">Public entities</h1>
-              <p className="mt-3 max-w-[550px] text-[14px] text-[#666666]">The government organizations that receive records requests and produce source records.</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Link href="/public-entities/import" data-testid="link-import-public-entities">
                 <Button variant="outline" className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><FileUp size={16} /> Import CSV</Button>
               </Link>
               <Link href="/public-entities/new" data-testid="link-add-public-entity">
-                <Button className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><Plus size={16} /> Add public entity</Button>
+                <Button className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><Plus size={16} />  Add custodian</Button>
               </Link>
             </div>
           </div>
@@ -100,14 +100,17 @@ export default function PublicEntitiesList() {
             <div className="rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-12 text-center" data-testid="error-entities">
 
               <h2 className="mt-3 font-sans text-xl font-semibold text-[#111111]">Directory unavailable</h2>
-              <p className="mt-1 text-sm text-[#666666]">We couldn’t load the public entity directory.</p>
+              <p className="mt-1 text-sm text-[#666666]">We couldn’t load the custodian directory.</p>
               <Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-entities">Try again</Button>
             </div>
           ) : filteredEntities.length === 0 ? (
             <div className="rounded-[6px] border border-dashed border-[#DDDDDD] bg-[#FFFFFF]/65 px-6 py-16 text-center" data-testid="empty-entities">
 
-              <h2 className="mt-5 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">{entityList.length === 0 ? 'Your directory starts here' : 'No entities match that search'}</h2>
-              <p className="mx-auto mt-2 max-w-[390px] text-[14px] text-[#666666]">{entityList.length === 0 ? 'Add the first government organization your team requests records from.' : 'Try a different name, city, contact, or entity type.'}</p>
+              <div className="mt-5 flex items-center gap-2 flex-wrap min-w-0">
+<h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">{entityList.length === 0 ? 'Your directory starts here' : 'No entities match that search'}</h2>
+<HelpTooltip ariaLabel="Help for Custodian empty state">{entityList.length === 0 ? 'Add the first government organization your team requests records from.' : 'Try a different name, city, contact, or entity type.'}</HelpTooltip>
+</div>
+
               {entityList.length === 0 && <Link href="/public-entities/new" data-testid="link-empty-add"><Button className="mt-6"><Plus size={16} /> Add first entity</Button></Link>}
             </div>
           ) : (

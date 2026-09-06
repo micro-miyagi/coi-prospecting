@@ -199,7 +199,7 @@ function EvidenceList({ profile }: { profile: CommercialRiskProfile }) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Supporting evidence</p>
-          <h3 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Linked COI records</h3>
+          <h3 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Linked COIs</h3>
         </div>
         <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] p-2 text-[#111111]">
           <FileCheck2 size={17} />
@@ -212,7 +212,7 @@ function EvidenceList({ profile }: { profile: CommercialRiskProfile }) {
         <div className="mt-5 rounded-md border border-dashed border-[#DDDDDD] bg-muted/15 px-4 py-7 text-center" data-testid="empty-insurance-supporting-evidence">
           <ShieldCheck size={19} className="mx-auto text-[#666666]" />
           <p className="mt-3 text-sm font-semibold">No linked COIs</p>
-          <p className="mt-1 text-xs leading-5 text-[#666666]">Connect a COI record to make its file available as profile evidence.</p>
+          <p className="mt-1 text-xs leading-5 text-[#666666]">Connect a COI to make its file available as profile evidence.</p>
         </div>
       ) : (
         <div className="mt-5 divide-y divide-border/75" data-testid="list-insurance-supporting-evidence">

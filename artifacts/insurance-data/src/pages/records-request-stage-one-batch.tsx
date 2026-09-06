@@ -29,6 +29,7 @@ import {
   isEligibleOhioBatchEntity,
   publicEntityBatchChannel,
 } from './stage-one-records-request-helpers';
+import { HelpTooltip } from "@/components/help-tooltip";
 
 function localDateError(startDate: string, endDate: string) {
   if (!startDate || !endDate) return 'Choose both records dates.';
@@ -54,7 +55,7 @@ function ResultView({ result }: { result: Stage1RecordsRequestBatchResult }) {
           <Button>Continue to Gmail drafts</Button>
         </Link>
         <Link href="/records-requests" data-testid="link-stage-one-result-requests">
-          <Button variant="outline">View records requests</Button>
+          <Button variant="outline">View requests</Button>
         </Link>
       </div>
     </section>
@@ -177,7 +178,7 @@ export default function RecordsRequestStageOneBatch() {
       return;
     }
     if (selectedIds.size === 0) {
-      setFormError('Select at least one eligible Ohio public entity.');
+      setFormError('Select at least one eligible Ohio Custodian.');
       return;
     }
     setFormError(null);
@@ -238,8 +239,11 @@ export default function RecordsRequestStageOneBatch() {
         <Link href="/records-requests" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-stage-one-batch"><ArrowLeft size={14} /> Back to requests</Link>
         <div className="mt-8">
           <div className="flex items-center gap-3"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Stage 1 batch</p></div>
-          <h1 className="mt-3 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-stage-one-batch">Create Stage 1 requests</h1>
-          <p className="mt-3 max-w-[680px] text-[14px] text-[#666666]">Choose one records date range and the Ohio public entities that should receive the fixed vendor/payee request.</p>
+          <div className="mt-3 flex items-center gap-2 flex-wrap min-w-0">
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-stage-one-batch">Create Stage 1 requests</h1>
+<HelpTooltip ariaLabel="More info about create stage 1 requests">Choose one records date range and the Ohio custodians that should receive the fixed vendor/payee request.</HelpTooltip>
+</div>
+
         </div>
 
         <section className="mt-8 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
@@ -252,15 +256,15 @@ export default function RecordsRequestStageOneBatch() {
 
         <section className="mt-5 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="relative w-full sm:max-w-[390px]"><Search size={15} className="pointer-events-none absolute left-3.5 top-3.5 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Ohio public entities" className="h-11 pl-10" data-testid="input-search-stage-one-entities" /></div>
+            <div className="relative w-full sm:max-w-[390px]"><Search size={15} className="pointer-events-none absolute left-3.5 top-3.5 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Ohio custodians" className="h-11 pl-10" data-testid="input-search-stage-one-entities" /></div>
             <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={selectAllShown} disabled={shownEligibleIds.length === 0} data-testid="button-select-all-stage-one">Select all shown</Button><Button type="button" variant="ghost" onClick={clearSelection} disabled={selectedIds.size === 0} data-testid="button-clear-stage-one">Clear selection</Button></div>
           </div>
           <p className="mt-4 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"><span data-testid="text-stage-one-selection-count">{selectedIds.size}</span> selected</p>
 
           <div className="mt-4 overflow-hidden rounded-md border border-[#DDDDDD]">
-            {isLoading ? <p className="p-6 text-sm text-[#666666]">Loading Ohio public entities…</p> : isError ? (
-              <div className="p-6"><p className="text-sm text-destructive">The Public Entity directory could not be loaded.</p><Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Try again</Button></div>
-            ) : filteredEntities.length === 0 ? <p className="p-6 text-sm text-[#666666]">No Ohio public entities match this search.</p> : (
+            {isLoading ? <p className="p-6 text-sm text-[#666666]">Loading Ohio custodians…</p> : isError ? (
+              <div className="p-6"><p className="text-sm text-destructive">The Custodian directory could not be loaded.</p><Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Try again</Button></div>
+            ) : filteredEntities.length === 0 ? <p className="p-6 text-sm text-[#666666]">No Ohio custodians match this search.</p> : (
               <div className="divide-y divide-border">
                 {filteredEntities.map((entity) => {
                   const eligible = isEligibleOhioBatchEntity(entity);

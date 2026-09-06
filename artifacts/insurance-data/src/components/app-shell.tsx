@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {accountsOpen && (
           <div id={`accounts-navigation-${idSuffix}`} className="ml-[12px] mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5] pl-[12px]">
              <Link href="/public-entities" onClick={() => setActivePrimarySection("accounts")} className={navChildClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
-             <Link href="/companies" onClick={() => setActivePrimarySection("accounts")} className={navChildClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-companies" : "link-companies-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
+             <Link href="/companies" onClick={() => setActivePrimarySection("accounts")} className={navChildClass(isVendors)} data-testid={idSuffix === "desktop" ? 'link-vendors' : 'link-vendors-mobile'} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
           </div>
         )}
       </div>
