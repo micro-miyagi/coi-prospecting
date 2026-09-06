@@ -52,8 +52,7 @@ export default function RecordsRequestsList() {
     <div >
       <div >
         <div className="animate-rise-in">
-          <div className="flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]" data-testid="text-records-breadcrumb"><span>Workspace</span><span className="text-accent-foreground/45">/</span><span className="text-[#111111]">Records requests</span></div>
-          <div className="mt-7 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
               <div className="flex items-center gap-3"><p className="font-sans text-[11px] uppercase tracking-[0.17em] text-[#666666]">Request desk</p></div>
               <h1 className="mt-3 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-records-requests">Records requests</h1>

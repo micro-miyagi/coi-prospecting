@@ -28,8 +28,7 @@ export default function ReturnedBusinessRecordsList() {
     <div >
       <div >
         <div className="animate-rise-in">
-          <div className="flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"><span>Workspace</span><span className="text-accent-foreground/45">/</span><span className="text-[#111111]">Vendor Lists</span></div>
-          <div className="mt-7 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div><div className="flex items-center gap-3"><p className="font-sans text-[11px] uppercase tracking-[0.17em] text-[#666666]">Source evidence</p></div><div className="mt-3 flex items-center gap-2 flex-wrap min-w-0">
 <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-returned-business-records">Vendor Lists</h1>
 <HelpTooltip ariaLabel="More info about vendor lists">Preserve the businesses and sole proprietors named in public-records returns, exactly as recorded.</HelpTooltip>
