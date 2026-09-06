@@ -1,0 +1,97 @@
+Build 11: Add simple CSV column mapping.
+
+Start from the current clean `main` branch. Confirm Replit and GitHub are synchronized before making changes.
+
+## Goal
+
+Allow an operator to process a vendor-list CSV even when its column names are different from `vendorName` and `vendorNumber`.
+
+Keep the current Build 10 workflow. Do not replace it.
+
+## Operator flow
+
+On the Delivery page:
+
+1. Click **Prepare Vendor List** for a CSV Source File.
+2. Read and display the column names from the CSV header row.
+3. Show two required dropdowns:
+
+   * Vendor name column
+   * Vendor number column
+4. Do not allow the same column to be selected twice.
+5. Show a confirmation before queueing.
+6. Use the existing Vendor List processing job and Review Queue workflow.
+
+If the file already contains `vendorName` and `vendorNumber`, preselect those columns.
+
+## Processing rules
+
+Use the selected columns when processing the CSV.
+
+Preserve:
+
+* The original vendor name
+* The original vendor number
+* The CSV row number
+* The Custodian
+* The Request
+* The Delivery
+* The Source File
+
+Ignore columns that were not selected. Do not modify the original Source File.
+
+Keep the current valid, blank, and invalid row counts. Both vendor name and vendor number remain required.
+
+## Duplicate protection
+
+* Repeating the same preparation must not create another active job or review item.
+* Do not allow an approved Source File to be processed again.
+* If a Vendor List review was rejected, allow the operator to select different columns and try again.
+* Never allow more than one open Vendor List review for the same Source File.
+
+## Reuse the current system
+
+Reuse:
+
+* Existing Source Files
+* Existing processing jobs and worker
+* Existing Vendor List review
+* Existing approval and rejection process
+* Existing Returned Business Records
+* Existing evidence checks
+* Existing OpenAPI and generated client process
+
+Do not add a database table, job type, worker, or dependency unless the current code truly requires it.
+
+## Tests
+
+Use fixture files only. Do not process a live Source File during development.
+
+Test:
+
+* CSV headers are displayed
+* Different column names can be mapped
+* The same column cannot be used twice
+* Extra columns are ignored
+* Original values and row numbers are preserved
+* Existing exact-header CSV files still work
+* Repeated preparation does not create duplicates
+* A rejected review can be prepared again
+* An approved Source File cannot be processed again
+* Source File integrity remains unchanged
+
+Run:
+
+* Focused Build 11 tests
+* All tracked tests
+* Typecheck
+* Production build
+* Health check
+
+Keep the Gmail send queue paused. Do not send email.
+
+Commit and push the work. Confirm Replit and GitHub are 0 commits ahead and 0 behind.
+
+Do not publish.
+
+Report the files changed, tests passed, final commit SHA, sync status, and confirmation that no live Source File or email was processed.
