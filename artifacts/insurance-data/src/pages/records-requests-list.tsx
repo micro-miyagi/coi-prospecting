@@ -54,9 +54,7 @@ export default function RecordsRequestsList() {
         <div className="animate-rise-in">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <div className="flex items-center gap-3"><p className="font-sans text-[11px] uppercase tracking-[0.17em] text-[#666666]">Request desk</p></div>
-              <h1 className="mt-3 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-records-requests">Records requests</h1>
-              <p className="mt-3 max-w-[570px] text-[14px] text-[#666666]">Track every public-records ask from first draft through an approved source return.</p>
+              <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-records-requests">Records requests</h1>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Link href="/records-requests/gmail-drafts" data-testid="link-create-gmail-drafts"><Button variant="outline" className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><MailPlus size={16} /> Create Gmail drafts</Button></Link>
@@ -82,7 +80,7 @@ export default function RecordsRequestsList() {
 
         <div className="mt-4 animate-rise-in delay-3">
           {isLoading ? <RequestSkeleton /> : isError ? (
-            <div className="rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-12 text-center" data-testid="error-records-requests"><h2 className="mt-3 font-sans text-xl font-semibold text-[#111111]">Request desk unavailable</h2><p className="mt-1 text-sm text-[#666666]">We couldn’t load the requests.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-records-requests">Try again</Button></div>
+            <div className="rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-12 text-center" data-testid="error-records-requests"><h2 className="mt-3 font-sans text-xl font-semibold text-[#111111]">Requests unavailable</h2><p className="mt-1 text-sm text-[#666666]">We couldn’t load the requests.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-records-requests">Try again</Button></div>
           ) : filteredRequests.length === 0 ? (
             <div className="rounded-[6px] border border-dashed border-[#DDDDDD] bg-[#FFFFFF]/65 px-6 py-16 text-center" data-testid="empty-records-requests"><h2 className="mt-5 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">{requestList.length === 0 ? 'No requests yet' : 'No requests match that search'}</h2><p className="mx-auto mt-2 max-w-[410px] text-[14px] text-[#666666]">{requestList.length === 0 ? 'Create the first request and connect it to a Custodian.' : 'Try a different title, Custodian, case number, status, or stage.'}</p>{requestList.length === 0 && <Link href="/records-requests/new" data-testid="link-empty-add-records-request"><Button className="mt-6"><Plus size={16} /> Add first request</Button></Link>}</div>
           ) : (
@@ -103,7 +101,6 @@ export default function RecordsRequestsList() {
             </div>
           )}
         </div>
-        <p className="mt-6 flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]/65"><span className="h-1.5 w-1.5 rounded-[6px] bg-chart-3" /> Request desk · Internal source of truth</p>
       </div>
     </div>
   );
