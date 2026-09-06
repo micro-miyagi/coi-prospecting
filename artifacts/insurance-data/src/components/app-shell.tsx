@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,7 +24,7 @@ export function useDashboardPeriod() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const [location, navigate] = useLocation();
+  const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("Today");
   const [selectedPeriod, setSelectedPeriod] = useState<DashboardPeriod>("Today");
@@ -50,112 +50,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isHome = location === '/';
   const isCustodians = location.startsWith('/public-entities');
   const isVendors = location.startsWith('/companies');
-  const isAccounts = isCustodians || isVendors;
-
   const isRequests = location.startsWith("/records-requests") || location.startsWith("/deliveries");
   const isVendorLists = location.startsWith('/returned-business-records');
   const isCOIs = location.startsWith('/coi-records');
-  const isRecords = isRequests || isVendorLists || isCOIs;
-
   const isReview = location.startsWith('/review-items');
   const isRisk = location.startsWith('/commercial-risk-profiles');
-  const routePrimarySection = isAccounts
-    ? "accounts"
-    : isRecords
-      ? "records"
-      : isReview
-        ? "review"
-        : isRisk
-          ? "risk"
-          : "home";
-
-  const [accountsOpen, setAccountsOpen] = useState(isAccounts);
-  const [recordsOpen, setRecordsOpen] = useState(isRecords);
-  const [activePrimarySection, setActivePrimarySection] = useState(routePrimarySection);
-
-  useEffect(() => {
-    setAccountsOpen(isAccounts);
-    setRecordsOpen(isRecords);
-  }, [isAccounts, isRecords]);
 
   useEffect(() => {
     setMobileOpen(false);
-    setActivePrimarySection(routePrimarySection);
-  }, [location, routePrimarySection]);
+  }, [location]);
 
   const navItemClass = (isActive: boolean) =>
-    `w-full flex items-center px-[12px] py-[8px] text-[12px] font-display font-bold uppercase tracking-[0.14em] transition-colors rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#111111] hover:bg-[#F5F5F5]"}`;
-
-  const navChildClass = (isActive: boolean) =>
-    `block rounded-[6px] px-[12px] py-[6px] font-sans text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] font-medium text-[#111111]" : "text-[#444444] hover:bg-[#F5F5F5] hover:text-[#111111]"}`;
+    `w-full flex items-center px-[12px] py-[8px] text-[12px] font-display font-bold tracking-[0.14em] transition-colors rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#111111] hover:bg-[#F5F5F5]"}`;
 
   const NavContent = ({ idSuffix }: { idSuffix: string }) => (
     <nav className="flex flex-col space-y-[20px]" aria-label="Primary navigation">
-      <div className="flex flex-col">
-        <Link href="/" onClick={() => setActivePrimarySection("home")} className={navItemClass(activePrimarySection === "home")} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>HOME</Link>
-      </div>
-
-      <div className="flex flex-col">
-        <button
-          onClick={() => {
-            setActivePrimarySection("accounts");
-            if (accountsOpen) {
-              setAccountsOpen(false);
-            } else {
-              setAccountsOpen(true);
-              setRecordsOpen(false);
-              navigate("/public-entities");
-            }
-          }}
-          className={navItemClass(activePrimarySection === "accounts") + " justify-between group"}
-          aria-expanded={accountsOpen}
-          aria-controls={`accounts-navigation-${idSuffix}`}
-          data-testid={`button-toggle-accounts-${idSuffix}`}
-        >
-          <span>ACCOUNTS</span>
-          <ChevronRight size={14} className={`text-[#999999] transition-transform duration-200 ${accountsOpen ? 'rotate-90' : ''}`} />
-        </button>
-        {accountsOpen && (
-          <div id={`accounts-navigation-${idSuffix}`} className="ml-[12px] mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5] pl-[12px]">
-             <Link href="/public-entities" onClick={() => setActivePrimarySection("accounts")} className={navChildClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
-             <Link href="/companies" onClick={() => setActivePrimarySection("accounts")} className={navChildClass(isVendors)} data-testid={idSuffix === "desktop" ? 'link-vendors' : 'link-vendors-mobile'} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col">
-        <button
-          onClick={() => {
-            setActivePrimarySection("records");
-            if (recordsOpen) {
-              setRecordsOpen(false);
-            } else {
-              setRecordsOpen(true);
-              setAccountsOpen(false);
-              navigate("/records-requests");
-            }
-          }}
-          className={navItemClass(activePrimarySection === "records") + " justify-between group"}
-          aria-expanded={recordsOpen}
-          aria-controls={`records-navigation-${idSuffix}`}
-          data-testid={`button-toggle-records-${idSuffix}`}
-        >
-          <span>RECORDS</span>
-          <ChevronRight size={14} className={`text-[#999999] transition-transform duration-200 ${recordsOpen ? 'rotate-90' : ''}`} />
-        </button>
-        {recordsOpen && (
-          <div id={`records-navigation-${idSuffix}`} className="ml-[12px] mt-1 flex flex-col space-y-1 border-l border-[#E5E5E5] pl-[12px]">
-             <Link href="/records-requests" onClick={() => setActivePrimarySection("records")} className={navChildClass(isRequests)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
-             <Link href="/returned-business-records" onClick={() => setActivePrimarySection("records")} className={navChildClass(isVendorLists)} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
-             <Link href="/coi-records" onClick={() => setActivePrimarySection("records")} className={navChildClass(isCOIs)} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col space-y-[20px]">
-        <Link href="/review-items" onClick={() => setActivePrimarySection("review")} className={navItemClass(activePrimarySection === "review")} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"}>REVIEW QUEUE</Link>
-        <Link href="/commercial-risk-profiles" onClick={() => setActivePrimarySection("risk")} className={navItemClass(activePrimarySection === "risk")} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"}>RISK PROFILES</Link>
-      </div>
+      <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>Home</Link>
+      <Link href="/public-entities" className={navItemClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
+      <Link href="/companies" className={navItemClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-vendors" : "link-vendors-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
+      <Link href="/returned-business-records" className={navItemClass(isVendorLists)} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
+      <Link href="/coi-records" className={navItemClass(isCOIs)} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
+      <Link href="/records-requests" className={navItemClass(isRequests)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
+      <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"} aria-current={isReview ? "page" : undefined}>Review Queue</Link>
+      <Link href="/commercial-risk-profiles" className={navItemClass(isRisk)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"} aria-current={isRisk ? "page" : undefined}>Risk Profiles</Link>
     </nav>
   );
 
