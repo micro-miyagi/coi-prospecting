@@ -1,0 +1,60 @@
+**Fix Gmail worker test isolation first.** Once that’s verified, clean up the Stage 1 Gmail page as a separate task.
+
+Fix Gmail worker test isolation in Insurance Data Admin. This is the entire task. Do not start UI cleanup or Build 12.
+
+Read the current handoff and relevant code before making changes.
+
+Before editing, confirm the Replit workspace is on main, fetch the github remote, and compare the working files with GitHub main. Preserve any unrelated changes.
+
+What to fix
+
+The Gmail worker tests can currently claim operational jobs and change shared sending settings.
+
+Make the tests:
+
+* Use fake Gmail responses and test data only.
+* Process only jobs created by the current test.
+* Use isolated sending settings.
+* Leave unrelated jobs and operational settings untouched.
+* Clean up only their own records.
+* Fail before making a real Gmail call or modifying operational data.
+
+Isolation must cover both claiming pending jobs and recovering expired jobs.
+
+Reuse the existing queue, worker, and test helpers. Make a small internal worker change only if needed for safe testing. Keep normal production behavior unchanged. Do not create another queue, testing framework, or general configuration system.
+
+Verification
+
+1. Run the focused Gmail worker tests.
+2. Add regression coverage proving that unrelated jobs and settings remain unchanged. Use test records to represent unrelated work.
+3. Run all tracked tests only after confirming that every database-backed test is isolated from operational data. Run test files in separate processes. If that cannot be established within this task, report the blocker instead of running the full suite against operational data.
+4. Run `pnpm run typecheck`.
+5. Run `PORT=4173 BASE_PATH=/ NODE_ENV=production pnpm run build`.
+6. Check `/api/healthz` in the development environment.
+
+Identify the environment used for verification. Do not describe development results as production results.
+
+Check operational queue settings read-only where accessible. Do not resume the queue or change its settings. If the deployed app’s database or queue pause state cannot be verified, report that clearly. Do not change database connections to complete verification.
+
+Do not change
+
+* UI pages
+* Database schema or API contracts
+* Production Gmail sending rules, limits, or settings
+* Review requirements or source relationships
+* Stage 2 or Scheduled Deployments
+* Deployment privacy
+
+Do not send live email or publish.
+
+Commit and push the completed changes to GitHub main. Confirm Replit and GitHub synchronization by comparing tracked file trees. Do not create an empty commit to make commit counts match.
+
+Report briefly:
+
+* What changed and which files changed
+* Tests, typecheck, and build results
+* Any verification that was blocked
+* Final commit SHA and file-tree sync
+* Queue pause state and the environment checked
+* Whether any live Gmail calls occurred
+* Deployment privacy, stating anything unverified
