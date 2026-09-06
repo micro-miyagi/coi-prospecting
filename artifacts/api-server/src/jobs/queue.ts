@@ -5,6 +5,7 @@ import {
   eq,
   gte,
   gt,
+  inArray,
   lt,
   lte,
   sql,
@@ -36,6 +37,7 @@ export interface ClaimJobOptions {
   claimLengthMs?: number;
   now?: Date;
   jobType?: string;
+  jobIds?: readonly string[];
 }
 
 export interface ClaimedJobUpdate {
@@ -126,9 +128,15 @@ async function recoverExpiredJobsInTransaction(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   now: Date,
   jobType?: string,
+  jobIds?: readonly string[],
 ) {
   const jobTypeCondition = jobType
     ? eq(processingJobsTable.jobType, jobType)
+    : undefined;
+  const jobIdsCondition = jobIds
+    ? jobIds.length > 0
+      ? inArray(processingJobsTable.id, [...jobIds])
+      : sql`false`
     : undefined;
   const failedExpired = await tx
     .update(processingJobsTable)
@@ -147,6 +155,7 @@ async function recoverExpiredJobsInTransaction(
         lte(processingJobsTable.claimExpiresAt, now),
         gte(processingJobsTable.attemptCount, processingJobsTable.maxAttempts),
         jobTypeCondition,
+        jobIdsCondition,
       ),
     )
     .returning({ id: processingJobsTable.id });
@@ -166,6 +175,7 @@ async function recoverExpiredJobsInTransaction(
         lte(processingJobsTable.claimExpiresAt, now),
         lt(processingJobsTable.attemptCount, processingJobsTable.maxAttempts),
         jobTypeCondition,
+        jobIdsCondition,
       ),
     )
     .returning({ id: processingJobsTable.id });
@@ -178,13 +188,13 @@ async function recoverExpiredJobsInTransaction(
 
 export async function recoverExpiredJobs(
   now = new Date(),
-  options: Pick<ClaimJobOptions, "jobType"> = {},
+  options: Pick<ClaimJobOptions, "jobType" | "jobIds"> = {},
 ) {
   if (options.jobType !== undefined && !options.jobType.trim()) {
     throw new Error("jobType must not be blank.");
   }
   return db.transaction((tx) =>
-    recoverExpiredJobsInTransaction(tx, now, options.jobType),
+    recoverExpiredJobsInTransaction(tx, now, options.jobType, options.jobIds),
   );
 }
 
@@ -202,7 +212,12 @@ export async function claimNextJob(
   const now = options.now ?? new Date();
 
   return db.transaction(async (tx) => {
-    await recoverExpiredJobsInTransaction(tx, now, options.jobType);
+    await recoverExpiredJobsInTransaction(
+      tx,
+      now,
+      options.jobType,
+      options.jobIds,
+    );
 
     const [candidate] = await tx
       .select()
@@ -214,6 +229,11 @@ export async function claimNextJob(
           lt(processingJobsTable.attemptCount, processingJobsTable.maxAttempts),
           options.jobType
             ? eq(processingJobsTable.jobType, options.jobType)
+            : undefined,
+          options.jobIds
+            ? options.jobIds.length > 0
+              ? inArray(processingJobsTable.id, [...options.jobIds])
+              : sql`false`
             : undefined,
         ),
       )

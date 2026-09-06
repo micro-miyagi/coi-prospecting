@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
-import test, { after, before } from "node:test";
-import { and, eq, inArray, like } from "drizzle-orm";
+import test, { after } from "node:test";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   db,
   pool,
@@ -27,7 +27,7 @@ import {
   StageOneGmailSendError,
   stageOneGmailSendDependencies,
 } from "../lib/stage-one-gmail-send";
-import { enqueueJob } from "../jobs/queue";
+import { claimNextJob, enqueueJob } from "../jobs/queue";
 import { runStageOneGmailWorkerOnce, runWorkerOnce } from "../worker";
 import { recordsRequestGmailDraftDependencies } from "./records-requests";
 
@@ -233,25 +233,6 @@ async function readRequest(requestId: string) {
   assert.ok(request);
   return request;
 }
-
-async function cleanStaleFixtures() {
-  const staleRequests = await db.select({
-    id: recordsRequestsTable.id,
-    publicEntityId: recordsRequestsTable.publicEntityId,
-  }).from(recordsRequestsTable).where(like(recordsRequestsTable.id, "TEST-RR-%"));
-  const staleRequestIds = staleRequests.map((request) => request.id);
-  const staleEntityIds = staleRequests.map((request) => request.publicEntityId);
-  if (staleRequestIds.length > 0) {
-    await db.delete(reviewItemsTable).where(inArray(reviewItemsTable.relatedRecordId, staleRequestIds));
-    await db.delete(processingJobsTable).where(inArray(processingJobsTable.relatedRecordId, staleRequestIds));
-    await db.delete(recordsRequestsTable).where(inArray(recordsRequestsTable.id, staleRequestIds));
-  }
-  if (staleEntityIds.length > 0) {
-    await db.delete(publicEntitiesTable).where(inArray(publicEntitiesTable.id, staleEntityIds));
-  }
-}
-
-before(cleanStaleFixtures);
 
 after(async () => {
   Object.assign(gmailDraftOperations, originalGmailOperations);
@@ -708,6 +689,7 @@ test("concurrent shared sends result in one confirmed Gmail send", async () => {
       workerId,
       maxJobs: 1,
       jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      jobIds: jobs.map((job) => job.id),
       handlers: {
         [STAGE_ONE_GMAIL_SEND_JOB_TYPE]: async (job) =>
           sendStageOneGmailJob(job.relatedRecordId!),
@@ -750,18 +732,29 @@ test("uncertain Gmail results remain unresolved for review", async () => {
     }),
   ]);
   jobIds.add(job.id);
-  await db.update(stageOneGmailSendSettingsTable).set({
+  const [settingsBefore] = await db.select().from(stageOneGmailSendSettingsTable)
+    .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
+  const isolatedSettings = {
     ...STAGE_ONE_GMAIL_SEND_DEFAULTS,
     paused: false,
     sendingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
     windowStart: "00:00",
     windowEnd: "23:59",
     minimumSpacingMinutes: 0,
-  }).where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
+  };
+  let pauseCalls = 0;
 
-  const result = await runStageOneGmailWorkerOnce({ workerId: "uncertain-worker" });
+  const result = await runStageOneGmailWorkerOnce({
+    workerId: "uncertain-worker",
+    jobIds: [job.id],
+    settingsOverride: isolatedSettings,
+    pauseQueue: async () => {
+      pauseCalls += 1;
+    },
+  });
   assert.equal(result.processed, 1);
   assert.equal(fake.sentDraftIds.length, 1);
+  assert.equal(pauseCalls, 1);
 
   const saved = await readRequest(request.id);
   assert.equal(saved.status, "Ready to send");
@@ -779,14 +772,115 @@ test("uncertain Gmail results remain unresolved for review", async () => {
   assert.equal(reviews.length, 1);
   const [pausedSettings] = await db.select().from(stageOneGmailSendSettingsTable)
     .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
-  assert.equal(pausedSettings.paused, true);
-  const secondRun = await runStageOneGmailWorkerOnce({ workerId: "uncertain-worker-retry" });
+  assert.deepEqual(pausedSettings, settingsBefore);
+  const secondRun = await runStageOneGmailWorkerOnce({
+    workerId: "uncertain-worker-retry",
+    jobIds: [job.id],
+    settingsOverride: { ...isolatedSettings, paused: true },
+    pauseQueue: async () => {
+      pauseCalls += 1;
+    },
+  });
   assert.equal(secondRun.processed, 0);
   const [afterRetry] = await db.select().from(processingJobsTable)
     .where(eq(processingJobsTable.id, job.id));
   assert.equal(afterRetry.attemptCount, 1);
-  await db.update(stageOneGmailSendSettingsTable).set(STAGE_ONE_GMAIL_SEND_DEFAULTS)
+});
+
+test("Gmail worker scope leaves unrelated pending and expired jobs unchanged", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.nextSentMessage = {
+    messageId: `scoped-send-${randomUUID()}`,
+    threadId: "scoped-send-thread",
+    sentAt: new Date("2026-09-04T14:30:00.000Z"),
+  };
+  installFakeGmail(fake);
+  const targetRequest = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "scoped-target-draft",
+    gmailThreadId: "scoped-target-thread",
+  });
+  const pendingRequest = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "unrelated-pending-draft",
+    gmailThreadId: "unrelated-pending-thread",
+  });
+  const expiredRequest = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "unrelated-expired-draft",
+    gmailThreadId: "unrelated-expired-thread",
+  });
+  const runAt = new Date("2026-09-01T00:00:00.000Z");
+  const [targetJob, pendingJob, expiredJob] = await Promise.all([
+    enqueueJob({
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      idempotencyKey: `${targetRequest.id}:scoped-target`,
+      relatedRecordType: "records_request",
+      relatedRecordId: targetRequest.id,
+      runAt,
+    }),
+    enqueueJob({
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      idempotencyKey: `${pendingRequest.id}:unrelated-pending`,
+      relatedRecordType: "records_request",
+      relatedRecordId: pendingRequest.id,
+      runAt,
+    }),
+    enqueueJob({
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      idempotencyKey: `${expiredRequest.id}:unrelated-expired`,
+      relatedRecordType: "records_request",
+      relatedRecordId: expiredRequest.id,
+      runAt,
+    }),
+  ]);
+  for (const queuedJob of [targetJob, pendingJob, expiredJob]) {
+    jobIds.add(queuedJob.id);
+  }
+  const claimedExpired = await claimNextJob("unrelated-expired-owner", {
+    jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+    jobIds: [expiredJob.id],
+    now: runAt,
+    claimLengthMs: 1_000,
+  });
+  assert.equal(claimedExpired?.id, expiredJob.id);
+
+  const [settingsBefore] = await db.select().from(stageOneGmailSendSettingsTable)
     .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
+  const result = await runStageOneGmailWorkerOnce({
+    workerId: "scoped-gmail-worker",
+    jobIds: [targetJob.id],
+    settingsOverride: {
+      ...STAGE_ONE_GMAIL_SEND_DEFAULTS,
+      paused: false,
+      sendingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      windowStart: "00:00",
+      windowEnd: "23:59",
+      minimumSpacingMinutes: 0,
+    },
+    pauseQueue: async () => {
+      throw new Error("A successful scoped send must not pause the queue.");
+    },
+  });
+  assert.equal(result.processed, 1);
+  assert.deepEqual(fake.sentDraftIds, ["scoped-target-draft"]);
+
+  const savedJobs = await db.select().from(processingJobsTable)
+    .where(inArray(processingJobsTable.id, [targetJob.id, pendingJob.id, expiredJob.id]));
+  assert.equal(savedJobs.find((saved) => saved.id === targetJob.id)?.status, "Completed");
+  const savedPending = savedJobs.find((saved) => saved.id === pendingJob.id);
+  assert.equal(savedPending?.status, "Pending");
+  assert.equal(savedPending?.attemptCount, 0);
+  const savedExpired = savedJobs.find((saved) => saved.id === expiredJob.id);
+  assert.equal(savedExpired?.status, "Running");
+  assert.equal(savedExpired?.claimedBy, "unrelated-expired-owner");
+  assert.equal(savedExpired?.attemptCount, 1);
+
+  const [settingsAfter] = await db.select().from(stageOneGmailSendSettingsTable)
+    .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
+  assert.deepEqual(settingsAfter, settingsBefore);
+  assert.equal((await readRequest(pendingRequest.id)).status, "Ready to send");
+  assert.equal((await readRequest(expiredRequest.id)).status, "Ready to send");
 });
 
 test("send persistence uncertainty reconciles Gmail Sent", async () => {

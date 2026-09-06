@@ -44,6 +44,7 @@ export type WorkerHandlerRegistry = Readonly<Record<string, WorkerHandler>>;
 export interface RunOnceOptions {
   handlers?: WorkerHandlerRegistry;
   jobType?: string;
+  jobIds?: readonly string[];
   maxJobs?: number;
   claimLengthMs?: number;
   retryDelayMs?: number;
@@ -110,6 +111,7 @@ export async function runWorkerOnce(
     const job = await claimNextJob(workerId, {
       claimLengthMs,
       jobType: options.jobType,
+      jobIds: options.jobIds,
     });
     if (!job) break;
 
@@ -170,13 +172,39 @@ function newYorkParts(now: Date) {
   return { weekday: get("weekday"), time: `${get("hour")}:${get("minute")}` };
 }
 
+interface StageOneGmailWorkerSettings {
+  paused: boolean;
+  dailyLimit: number;
+  sendingDays: string[];
+  windowStart: string;
+  windowEnd: string;
+  minimumSpacingMinutes: number;
+}
+
+interface StageOneGmailWorkerOptions
+  extends Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> {
+  settingsOverride?: StageOneGmailWorkerSettings;
+  pauseQueue?: () => Promise<void>;
+}
+
 /** Executes at most one controlled Gmail job, guarded across worker processes. */
-export async function runStageOneGmailWorkerOnce(options: Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> = {}) {
+export async function runStageOneGmailWorkerOnce(
+  options: StageOneGmailWorkerOptions = {},
+) {
+  const {
+    settingsOverride,
+    pauseQueue = async () => {
+      await db.update(stageOneGmailSendSettingsTable)
+        .set({ paused: true })
+        .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+    },
+    ...runOnceOptions
+  } = options;
   const client = await pool.connect();
   try {
     const lock = await client.query<{ locked: boolean }>("select pg_try_advisory_lock(818202501) as locked");
     if (!lock.rows[0]?.locked) return { workerId: options.workerId ?? "locked", processed: 0 };
-    const settings = await getStageOneGmailSendSettings();
+    const settings = settingsOverride ?? await getStageOneGmailSendSettings();
     const now = new Date();
     const local = newYorkParts(now);
     if (settings.paused || !settings.sendingDays.includes(local.weekday) ||
@@ -192,7 +220,7 @@ export async function runStageOneGmailWorkerOnce(options: Omit<RunOnceOptions, "
       return { workerId: options.workerId ?? "deferred", processed: 0 };
     }
     return runWorkerOnce({
-      ...options, jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE, maxJobs: 1,
+      ...runOnceOptions, jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE, maxJobs: 1,
       handlers: {
         [STAGE_ONE_GMAIL_SEND_JOB_TYPE]: async (job) => {
           const requestId = job.relatedRecordId;
@@ -207,8 +235,7 @@ export async function runStageOneGmailWorkerOnce(options: Omit<RunOnceOptions, "
                 processingJobId: job.id, relatedRecordType: "records_request", relatedRecordId: requestId,
                 summary: error.message, proposedData: { requestId, jobId: job.id },
               });
-              await db.update(stageOneGmailSendSettingsTable)
-                .set({ paused: true }).where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+              await pauseQueue();
             }
             throw error;
           }
