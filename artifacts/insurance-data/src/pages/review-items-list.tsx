@@ -3,7 +3,6 @@ import { Link } from 'wouter';
 import {
   AlertCircle,
   ArrowUpRight,
-  ClipboardCheck,
   Inbox,
   Search,
   SlidersHorizontal,
@@ -170,15 +169,7 @@ export default function ReviewItemsList() {
         <div className="animate-rise-in">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] text-[#111111]">
-                  <ClipboardCheck size={19} strokeWidth={1.8} />
-                </span>
-                <p className="font-sans text-[11px] uppercase tracking-[0.17em] text-[#666666]">
-                  Shared review queue
-                </p>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <h1
                   className="font-sans text-[24px] font-semibold text-[#111111]"
                   data-testid="heading-review-items"
@@ -186,14 +177,7 @@ export default function ReviewItemsList() {
 
                                                     Review Queue
                                                   </h1>
-                <span className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF]/70 px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
-                   Vendor List actions
-                </span>
               </div>
-              <p className="mt-3 max-w-[610px] text-[14px] text-[#666666]">
-                Inspect proposed data changes from processing jobs before any
-                downstream decision is made.
-              </p>
             </div>
             <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 lg:min-w-[220px]">
               <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
