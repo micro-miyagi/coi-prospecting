@@ -30,9 +30,8 @@ export default function CompaniesList() {
     <div >
       <div >
         <div className="animate-rise-in">
-          <div className="flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"><span>Workspace</span><span className="text-accent-foreground/45">/</span><span className="text-[#111111]">Vendors</span></div>
-          <div className="mt-7 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div><div className="mt-3 flex items-center gap-2 flex-wrap min-w-0">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div><div className="flex items-center gap-2 flex-wrap min-w-0">
 <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-companies">Vendors</h1>
 <HelpTooltip ariaLabel="More info about vendors">The operator-maintained business directory. Connect source records here only after deciding they represent the same vendor.</HelpTooltip>
 </div></div>
