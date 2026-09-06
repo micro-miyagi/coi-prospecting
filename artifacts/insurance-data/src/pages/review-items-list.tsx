@@ -167,7 +167,7 @@ export default function ReviewItemsList() {
     <div >
       <div >
         <div className="animate-rise-in">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div>
             <div>
               <div className="flex flex-wrap items-center gap-3">
                 <h1
@@ -178,17 +178,6 @@ export default function ReviewItemsList() {
                                                     Review Queue
                                                   </h1>
               </div>
-            </div>
-            <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 lg:min-w-[220px]">
-              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                Queue posture
-              </p>
-              <p className="mt-1 text-sm font-semibold text-[#111111]">
-                {isLoading ? 'Reading queue…' : `${openCount} open for review`}
-              </p>
-              <p className="mt-1 text-[11px] text-[#666666]">
-                 Vendor Lists can be approved from their detail page
-              </p>
             </div>
           </div>
         </div>
