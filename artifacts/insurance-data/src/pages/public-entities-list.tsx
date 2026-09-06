@@ -141,7 +141,6 @@ export default function PublicEntitiesList() {
             </div>
           )}
         </div>
-        <p className="mt-6 flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]/65"><span className="h-1.5 w-1.5 rounded-[6px] bg-chart-3" /> Records directory · Source of truth</p>
       </div>
     </div>
   );
