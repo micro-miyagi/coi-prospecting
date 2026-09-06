@@ -54,7 +54,7 @@ export default function RecordsRequestsList() {
         <div className="animate-rise-in">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-records-requests">Records requests</h1>
+              <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-records-requests">Requests</h1>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Link href="/records-requests/gmail-drafts" data-testid="link-create-gmail-drafts"><Button variant="outline" className="h-11 w-full gap-2 rounded-md px-4 sm:w-auto"><MailPlus size={16} /> Create Gmail drafts</Button></Link>
@@ -97,7 +97,7 @@ export default function RecordsRequestsList() {
                   </Link>
                 ))}
               </div>
-              <div className="border-t border-[#DDDDDD] bg-muted/20 px-5 py-3 text-[11px] text-[#666666]" data-testid="text-records-request-result-count">Showing {filteredRequests.length} of {requestList.length} {requestList.length === 1 ? 'request' : 'requests'}</div>
+              <div className="border-t border-[#DDDDDD] bg-muted/20 px-5 py-3 text-[11px] text-[#666666]" data-testid="text-records-request-result-count">{filteredRequests.length} of {requestList.length}</div>
             </div>
           )}
         </div>
