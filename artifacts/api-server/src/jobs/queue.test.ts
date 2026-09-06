@@ -90,13 +90,21 @@ async function claimTestJob(
   options: Omit<ClaimJobOptions, "jobType"> = {},
 ) {
   return claimNextJob(workerId, {
+    jobIds: [...createdJobs.entries()]
+      .filter(([, jobType]) => jobType === testJobType)
+      .map(([id]) => id),
     ...options,
     jobType: testJobType,
   });
 }
 
 async function recoverTestJobs(now: Date) {
-  return recoverExpiredJobs(now, { jobType: testJobType });
+  return recoverExpiredJobs(now, {
+    jobType: testJobType,
+    jobIds: [...createdJobs.entries()]
+      .filter(([, jobType]) => jobType === testJobType)
+      .map(([id]) => id),
+  });
 }
 
 afterEach(async () => {
@@ -270,6 +278,7 @@ test("a test-scoped claim does not recover an expired job of another type", asyn
     now,
     claimLengthMs: 1_000,
     jobType: unrelatedJobType,
+    jobIds: [unrelatedJob.id],
   });
   assert.equal(unrelatedClaim?.id, unrelatedJob.id);
 
@@ -309,9 +318,13 @@ test("rejects a zero-length claim duration", async () => {
 });
 
 test("the run-once worker exits successfully when no jobs are available", async () => {
+  const futureJob = await enqueueTestJob({
+    runAt: new Date("2999-01-01T00:00:00.000Z"),
+  });
   const result = await runWorkerOnce({
     workerId: "worker-empty-pass",
     jobType: testJobType,
+    jobIds: [futureJob.id],
     maxJobs: 2,
     handlers: {},
   });

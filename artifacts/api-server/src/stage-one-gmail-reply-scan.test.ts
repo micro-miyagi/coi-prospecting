@@ -14,7 +14,7 @@ import {
   reviewItemsTable,
 } from "@workspace/db";
 import app from "./app";
-import { enqueueJob } from "./jobs/queue";
+import { claimNextJob, enqueueJob } from "./jobs/queue";
 import type { ParsedGmailMessage } from "./lib/gmailReplies";
 import {
   scanStageOneGmailReplies,
@@ -29,7 +29,10 @@ import {
   toGmailReplyCandidate,
   type GmailReplyRequestMatch,
 } from "./lib/gmail-reply-discovery";
-import { runStageOneGmailReplyScanWorkerOnce } from "./worker";
+import {
+  runStageOneGmailReplyScanWorkerOnce,
+  type WorkerTestIsolation,
+} from "./worker";
 import { gmailReplyRouteDependencies } from "./routes/gmail-replies";
 
 const server = app.listen(0);
@@ -189,6 +192,23 @@ function installFake(
   return counters;
 }
 
+function verifyFakeGmailReplyScanInstalled() {
+  if (
+    stageOneGmailReplyScanDependencies.getConnectedAddress
+      === originalScanDependencies.getConnectedAddress ||
+    stageOneGmailReplyScanDependencies.readStrongCandidates
+      === originalScanDependencies.readStrongCandidates ||
+    stageOneGmailReplyScanDependencies.readFallbackCandidates
+      === originalScanDependencies.readFallbackCandidates
+  ) {
+    throw new Error("Gmail reply tests require complete fake Gmail dependencies.");
+  }
+}
+
+const workerTestIsolation: WorkerTestIsolation = {
+  verifyExternalServicesIsolated: verifyFakeGmailReplyScanInstalled,
+};
+
 async function api(path: string, init?: RequestInit) {
   return fetch(`${baseUrl}${path}`, {
     ...init,
@@ -290,6 +310,8 @@ test("worker uses thread, request ID, and external case matching rules", async (
     const job = await insertJob(f);
     const result = await runStageOneGmailReplyScanWorkerOnce({
       workerId: `TEST-WRK-${randomUUID()}`,
+      jobIds: [job!.id],
+      testIsolation: workerTestIsolation,
     });
     assert.equal(result.processed, 1);
     const reviews = await db
@@ -301,6 +323,85 @@ test("worker uses thread, request ID, and external case matching rules", async (
       reviews.every((review) => review.processingJobId === job!.id),
       true,
     );
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("reply worker test guard fails before claims or expired-job recovery", async () => {
+  const f = await fixture();
+  try {
+    const runAt = new Date("2026-01-01T00:00:00.000Z");
+    const target = await insertJob(f, { runAt });
+    const expired = await insertJob(f, { runAt });
+    const claimed = await claimNextJob(`TEST-WRK-${randomUUID()}`, {
+      jobType: STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
+      jobIds: [expired!.id],
+      now: runAt,
+      claimLengthMs: 1_000,
+    });
+    assert.equal(claimed?.id, expired!.id);
+    const before = await db.select().from(processingJobsTable)
+      .where(inArray(processingJobsTable.id, [target!.id, expired!.id]));
+
+    Object.assign(stageOneGmailReplyScanDependencies, originalScanDependencies);
+    await assert.rejects(
+      () => runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-WRK-${randomUUID()}`,
+        jobIds: [target!.id],
+        testIsolation: workerTestIsolation,
+      }),
+      /complete fake Gmail dependencies/,
+    );
+    installFake([]);
+    await assert.rejects(
+      () => runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-WRK-${randomUUID()}`,
+        testIsolation: workerTestIsolation,
+      }),
+      /requires explicit job IDs/,
+    );
+
+    const after = await db.select().from(processingJobsTable)
+      .where(inArray(processingJobsTable.id, [target!.id, expired!.id]));
+    assert.deepEqual(after, before);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("reply worker scope leaves unrelated pending and expired jobs unchanged", async () => {
+  const f = await fixture();
+  try {
+    const runAt = new Date("2026-01-01T00:00:00.000Z");
+    const target = await insertJob(f, { runAt });
+    const pending = await insertJob(f, { runAt });
+    const expired = await insertJob(f, { runAt });
+    const claimed = await claimNextJob(`TEST-WRK-${randomUUID()}`, {
+      jobType: STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
+      jobIds: [expired!.id],
+      now: runAt,
+      claimLengthMs: 1_000,
+    });
+    assert.equal(claimed?.id, expired!.id);
+    const before = await db.select().from(processingJobsTable)
+      .where(inArray(processingJobsTable.id, [pending!.id, expired!.id]));
+    const counters = installFake([]);
+
+    const result = await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-WRK-${randomUUID()}`,
+      jobIds: [target!.id],
+      testIsolation: workerTestIsolation,
+    });
+    assert.equal(result.processed, 1);
+    assert.ok(counters.reads > 0);
+
+    const [completed] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, target!.id));
+    assert.equal(completed!.status, "Completed");
+    const after = await db.select().from(processingJobsTable)
+      .where(inArray(processingJobsTable.id, [pending!.id, expired!.id]));
+    assert.deepEqual(after, before);
   } finally {
     await cleanup(f);
   }
@@ -483,14 +584,16 @@ test("failed scan preserves last success and successful scan advances it", async
       initialStatus.lastSuccessfulScanAt,
     ).getTime();
     const failing = await insertJob(f, { maxAttempts: 1 });
+    installFake([]);
     Object.assign(stageOneGmailReplyScanDependencies, {
-      ...originalScanDependencies,
       getConnectedAddress: async () => {
         throw new Error("Fake Gmail failure");
       },
     });
     await runStageOneGmailReplyScanWorkerOnce({
       workerId: `TEST-WRK-${randomUUID()}`,
+      jobIds: [failing!.id],
+      testIsolation: workerTestIsolation,
     });
     let status = (await (
       await api("/stage-one-gmail-reply-scan")
@@ -509,6 +612,8 @@ test("failed scan preserves last success and successful scan advances it", async
     const successful = await insertJob(f);
     await runStageOneGmailReplyScanWorkerOnce({
       workerId: `TEST-WRK-${randomUUID()}`,
+      jobIds: [successful!.id],
+      testIsolation: workerTestIsolation,
     });
     status = (await (
       await api("/stage-one-gmail-reply-scan")

@@ -41,10 +41,15 @@ export type WorkerHandler = (
 
 export type WorkerHandlerRegistry = Readonly<Record<string, WorkerHandler>>;
 
+export interface WorkerTestIsolation {
+  verifyExternalServicesIsolated: () => void;
+}
+
 export interface RunOnceOptions {
   handlers?: WorkerHandlerRegistry;
   jobType?: string;
   jobIds?: readonly string[];
+  testIsolation?: WorkerTestIsolation;
   maxJobs?: number;
   claimLengthMs?: number;
   retryDelayMs?: number;
@@ -86,6 +91,12 @@ function errorMessage(error: unknown) {
 export async function runWorkerOnce(
   options: RunOnceOptions = {},
 ): Promise<RunOnceResult> {
+  if (options.testIsolation) {
+    if (!options.jobIds?.length) {
+      throw new Error("Test worker isolation requires explicit job IDs.");
+    }
+    options.testIsolation.verifyExternalServicesIsolated();
+  }
   const workerId = options.workerId ?? `WRK-${randomUUID().toUpperCase()}`;
   const maxJobs =
     options.maxJobs ??
@@ -200,6 +211,17 @@ export async function runStageOneGmailWorkerOnce(
     },
     ...runOnceOptions
   } = options;
+  if (runOnceOptions.testIsolation) {
+    if (!runOnceOptions.jobIds?.length) {
+      throw new Error("Test Gmail worker isolation requires explicit job IDs.");
+    }
+    if (!settingsOverride || options.pauseQueue === undefined) {
+      throw new Error(
+        "Test Gmail worker isolation requires settings and pause overrides.",
+      );
+    }
+    runOnceOptions.testIsolation.verifyExternalServicesIsolated();
+  }
   const client = await pool.connect();
   try {
     const lock = await client.query<{ locked: boolean }>("select pg_try_advisory_lock(818202501) as locked");
@@ -252,6 +274,14 @@ export async function runStageOneGmailWorkerOnce(
 export async function runStageOneGmailReplyScanWorkerOnce(
   options: Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> = {},
 ) {
+  if (options.testIsolation) {
+    if (!options.jobIds?.length) {
+      throw new Error(
+        "Test Gmail reply worker isolation requires explicit job IDs.",
+      );
+    }
+    options.testIsolation.verifyExternalServicesIsolated();
+  }
   const client = await pool.connect();
   try {
     const lock = await client.query<{ locked: boolean }>(
