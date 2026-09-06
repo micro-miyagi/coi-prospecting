@@ -7,4 +7,4 @@ Tests that exercise a production Gmail send or reply-scan job type must restrict
 
 **Why:** Replacing Gmail methods with fakes prevents expected external calls, but it does not stop an unscoped worker from mutating operational jobs, requests, reviews, or settings before the fake handler runs. Partial fake setup can also fall through to live connector methods.
 
-**How to apply:** Every Gmail worker invocation in a database-backed test must use a fail-fast isolation guard before database access, pass explicit fixture job IDs, and verify complete fake Gmail dependencies. Keep production calls unscoped and clean up only current-test IDs.
+**How to apply:** Gmail worker test files must enable process-local fail-closed isolation before any worker call. Every call must then pass fixture job IDs and complete fake Gmail dependencies; sending calls also inject settings and pause behavior. Keep production calls unscoped and clean up only current-test IDs.

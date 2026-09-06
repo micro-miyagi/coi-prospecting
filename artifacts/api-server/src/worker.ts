@@ -63,6 +63,18 @@ export interface RunOnceResult {
 }
 
 const DEFAULT_MAX_JOBS = 10;
+let requireTestIsolation = false;
+
+/** Enables fail-closed worker isolation for the current test process only. */
+export function requireWorkerTestIsolation() {
+  requireTestIsolation = true;
+}
+
+function enforceRequiredTestIsolation(options: RunOnceOptions) {
+  if (requireTestIsolation && !options.testIsolation) {
+    throw new Error("Gmail worker test isolation setup is required.");
+  }
+}
 
 function positiveIntegerEnv(name: string, fallback: number) {
   const value = process.env[name];
@@ -91,6 +103,7 @@ function errorMessage(error: unknown) {
 export async function runWorkerOnce(
   options: RunOnceOptions = {},
 ): Promise<RunOnceResult> {
+  enforceRequiredTestIsolation(options);
   if (options.testIsolation) {
     if (!options.jobIds?.length) {
       throw new Error("Test worker isolation requires explicit job IDs.");
@@ -202,6 +215,7 @@ interface StageOneGmailWorkerOptions
 export async function runStageOneGmailWorkerOnce(
   options: StageOneGmailWorkerOptions = {},
 ) {
+  enforceRequiredTestIsolation(options);
   const {
     settingsOverride,
     pauseQueue = async () => {
@@ -274,6 +288,7 @@ export async function runStageOneGmailWorkerOnce(
 export async function runStageOneGmailReplyScanWorkerOnce(
   options: Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> = {},
 ) {
+  enforceRequiredTestIsolation(options);
   if (options.testIsolation) {
     if (!options.jobIds?.length) {
       throw new Error(

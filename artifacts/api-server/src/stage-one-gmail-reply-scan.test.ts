@@ -30,6 +30,7 @@ import {
   type GmailReplyRequestMatch,
 } from "./lib/gmail-reply-discovery";
 import {
+  requireWorkerTestIsolation,
   runStageOneGmailReplyScanWorkerOnce,
   type WorkerTestIsolation,
 } from "./worker";
@@ -42,6 +43,8 @@ let sequence = 1_800_000_000;
 
 const originalScanDependencies = { ...stageOneGmailReplyScanDependencies };
 const originalRouteDependencies = { ...gmailReplyRouteDependencies };
+
+requireWorkerTestIsolation();
 
 type Fixture = {
   entityId: string;
@@ -344,6 +347,12 @@ test("reply worker test guard fails before claims or expired-job recovery", asyn
     const before = await db.select().from(processingJobsTable)
       .where(inArray(processingJobsTable.id, [target!.id, expired!.id]));
 
+    await assert.rejects(
+      () => runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-WRK-${randomUUID()}`,
+      }),
+      /isolation setup is required/,
+    );
     Object.assign(stageOneGmailReplyScanDependencies, originalScanDependencies);
     await assert.rejects(
       () => runStageOneGmailReplyScanWorkerOnce({
