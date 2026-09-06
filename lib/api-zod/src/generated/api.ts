@@ -10961,6 +10961,37 @@ export const DownloadSourceFileResponse = zod.unknown()
 
 
 /**
+ * Verifies the preserved Source File and returns its ordered CSV header columns without queueing processing.
+ * @summary Inspect CSV columns for Vendor List mapping
+ */
+export const GetVendorListHeadersParams = zod.object({
+  "deliveryId": zod.coerce.string().describe('Permanent delivery ID'),
+  "id": zod.coerce.string().describe('Permanent CSV Source File ID')
+})
+
+export const getVendorListHeadersResponseHeadersItemIndexMin = 0;
+
+export const getVendorListHeadersResponseHeadersMin = 2;
+
+export const getVendorListHeadersResponsePreselectedVendorNameColumnMin = 0;
+
+export const getVendorListHeadersResponsePreselectedVendorNumberColumnMin = 0;
+
+
+
+export const GetVendorListHeadersResponse = zod.object({
+  "sourceFileId": zod.string(),
+  "sourceFileName": zod.string(),
+  "headers": zod.array(zod.object({
+  "index": zod.number().min(getVendorListHeadersResponseHeadersItemIndexMin),
+  "name": zod.string()
+})).min(getVendorListHeadersResponseHeadersMin),
+  "preselectedVendorNameColumn": zod.number().min(getVendorListHeadersResponsePreselectedVendorNameColumnMin).nullable(),
+  "preselectedVendorNumberColumn": zod.number().min(getVendorListHeadersResponsePreselectedVendorNumberColumnMin).nullable()
+})
+
+
+/**
  * Enqueues idempotent processing of one preserved CSV Source File. No Returned Business Records are created.
  * @summary Prepare a CSV Vendor List for review
  */
@@ -10969,8 +11000,16 @@ export const PrepareVendorListParams = zod.object({
   "id": zod.coerce.string().describe('Permanent CSV Source File ID')
 })
 
+export const prepareVendorListBodyVendorNameColumnMin = 0;
+
+export const prepareVendorListBodyVendorNumberColumnMin = 0;
+
+
+
 export const PrepareVendorListBody = zod.object({
-  "confirmed": zod.boolean()
+  "confirmed": zod.boolean(),
+  "vendorNameColumn": zod.number().min(prepareVendorListBodyVendorNameColumnMin).optional(),
+  "vendorNumberColumn": zod.number().min(prepareVendorListBodyVendorNumberColumnMin).optional()
 })
 
 export const PrepareVendorListResponse = zod.object({

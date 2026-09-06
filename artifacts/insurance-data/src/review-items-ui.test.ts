@@ -46,6 +46,14 @@ test("Vendor List proposals have narrowly scoped preparation and decision contro
 
   assert.match(sourceFiles, /Prepare vendor list/);
   assert.match(sourceFiles, /dialog-prepare-vendor-list/);
+  assert.match(sourceFiles, /useGetVendorListHeaders/);
+  assert.match(sourceFiles, /vendor-list-headers/);
+  assert.match(sourceFiles, /select-vendor-name-column/);
+  assert.match(sourceFiles, /select-vendor-number-column/);
+  assert.match(sourceFiles, /header\.index === vendorNumberColumn/);
+  assert.match(sourceFiles, /header\.index === vendorNameColumn/);
+  assert.match(sourceFiles, /vendorNameColumn,/);
+  assert.match(sourceFiles, /vendorNumberColumn,/);
   assert.match(sourceFiles, /request\.shortTitle/);
   assert.match(detail, /stage-one-vendor-list/);
   assert.match(vendorReview, /Approve Vendor List/);
@@ -53,4 +61,6 @@ test("Vendor List proposals have narrowly scoped preparation and decision contro
   assert.match(vendorReview, /Invalid rows prevent approval/);
   assert.match(vendorReview, /useApproveVendorList/);
   assert.match(vendorReview, /useRejectVendorList/);
+  assert.match(vendorReview, /Selected name column/);
+  assert.match(vendorReview, /Selected number column/);
 });

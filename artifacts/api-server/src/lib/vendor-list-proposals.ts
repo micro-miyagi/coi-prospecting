@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   db,
   deliveriesTable,
   deliverySourceFilesTable,
   publicEntitiesTable,
+  processingJobsTable,
   recordsRequestsTable,
   returnedBusinessRecordsTable,
   reviewItemsTable,
@@ -37,7 +38,7 @@ export interface VendorListRow {
 }
 
 export interface VendorListProposal {
-  version: 1;
+  version: 1 | 2;
   custodian: string;
   publicEntityId: string;
   recordsRequestId: string;
@@ -51,7 +52,19 @@ export interface VendorListProposal {
   validRows: number;
   blankRows: number;
   invalidRows: number;
+  vendorNameColumn?: VendorListHeader;
+  vendorNumberColumn?: VendorListHeader;
   rows: VendorListRow[];
+}
+
+export interface VendorListHeader {
+  index: number;
+  name: string;
+}
+
+export interface VendorListColumnSelection {
+  vendorNameColumn: number;
+  vendorNumberColumn: number;
 }
 
 type SelectExecutor = Pick<typeof db, "select">;
@@ -107,52 +120,191 @@ function assertCsv(filename: string) {
 export async function enqueueVendorListPreparation(
   deliveryId: string,
   sourceFileId: string,
+  selection?: VendorListColumnSelection,
+  readSourceFile = readVerifiedSourceFile,
 ): Promise<ProcessingJob> {
-  const context = await sourceContext(sourceFileId, deliveryId);
-  if (!context) throw new VendorListError("Source file not found", 404);
-  assertCsv(context.originalFilename);
-  return enqueueJob({
-    jobType: VENDOR_LIST_JOB_TYPE,
-    idempotencyKey: `${sourceFileId}:${context.storageGeneration}:${context.sha256}`,
-    relatedRecordType: "source_file",
-    relatedRecordId: sourceFileId,
-    payload: {
-      sourceFileId,
-      deliveryId,
-      expectedGeneration: context.storageGeneration,
-      expectedSha256: context.sha256,
+  const verified = await readSourceFile(sourceFileId);
+  if (!verified || verified.sourceFile.deliveryId !== deliveryId) {
+    throw new VendorListError("Source file not found", 404);
+  }
+  assertCsv(verified.sourceFile.originalFilename);
+  const csv = verified.bytes.toString("utf8");
+  const inspection = inspectVendorListCsv(csv);
+  if (!selection) parseVendorListCsv(csv);
+  const selected = validateColumnSelection(
+    inspection.headers,
+    selection ?? {
+      vendorNameColumn: inspection.preselectedVendorNameColumn,
+      vendorNumberColumn: inspection.preselectedVendorNumberColumn,
     },
+  );
+
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select id from ${deliverySourceFilesTable} where ${deliverySourceFilesTable.id} = ${sourceFileId} for update`,
+    );
+    const context = await sourceContext(sourceFileId, deliveryId, tx);
+    if (!context) throw new VendorListError("Source file not found", 404);
+    if (
+      context.sha256 !== verified.sourceFile.sha256 ||
+      context.storageGeneration !== verified.sourceFile.storageGeneration
+    ) {
+      throw new VendorListError("Source File changed before queueing.", 409);
+    }
+    const idempotencyKey = proposalIdempotencyKey(
+      sourceFileId,
+      context.storageGeneration,
+      context.sha256,
+      selected,
+    );
+    const mappingMatches = (item: Awaited<ReturnType<typeof vendorListHistory>>[number]) => {
+      if (item.idempotencyKey === idempotencyKey) return true;
+      const payloadNameColumn = item.job.payload.vendorNameColumn;
+      const payloadNumberColumn = item.job.payload.vendorNumberColumn;
+      return (
+        payloadNameColumn === undefined &&
+        payloadNumberColumn === undefined &&
+        selected.vendorNameColumn.index ===
+          inspection.preselectedVendorNameColumn &&
+        selected.vendorNumberColumn.index ===
+          inspection.preselectedVendorNumberColumn
+      );
+    };
+    const existing = await vendorListHistory(sourceFileId, tx);
+    if (existing.some((item) => item.reviewStatus === "Resolved")) {
+      throw new VendorListError(
+        "This Source File already has an approved Vendor List.",
+        409,
+      );
+    }
+    const open = existing.find((item) => item.reviewStatus === "Open");
+    if (open) {
+      if (mappingMatches(open)) return open.job;
+      throw new VendorListError(
+        "This Source File already has an open Vendor List review.",
+        409,
+      );
+    }
+    if (
+      existing.some(
+        (item) =>
+          item.reviewStatus === "Rejected" && mappingMatches(item),
+      )
+    ) {
+      throw new VendorListError(
+        "That column mapping was rejected. Select different columns and try again.",
+        409,
+      );
+    }
+    const active = existing.find(
+      (item) =>
+        item.reviewStatus === null &&
+        (item.job.status === "Pending" || item.job.status === "Running"),
+    );
+    if (active) {
+      if (mappingMatches(active)) return active.job;
+      throw new VendorListError(
+        "This Source File already has an active Vendor List job.",
+        409,
+      );
+    }
+    return enqueueJob(
+      {
+        jobType: VENDOR_LIST_JOB_TYPE,
+        idempotencyKey,
+        relatedRecordType: "source_file",
+        relatedRecordId: sourceFileId,
+        payload: {
+          sourceFileId,
+          deliveryId,
+          expectedGeneration: context.storageGeneration,
+          expectedSha256: context.sha256,
+          vendorNameColumn: selected.vendorNameColumn.index,
+          vendorNumberColumn: selected.vendorNumberColumn.index,
+        },
+      },
+      tx,
+    );
   });
 }
 
-export function parseVendorListCsv(csv: string): {
+function parsedHeader(csv: string) {
+  const parsed = parseCsvRecords(csv);
+  if (parsed.errors.length > 0) {
+    throw new VendorListError(parsed.errors.join(" "));
+  }
+  const headerRecord = parsed.records.find((record) => !record.blank);
+  if (!headerRecord) {
+    throw new VendorListError("The CSV must contain a header row.");
+  }
+  if (headerRecord.values.length < 2) {
+    throw new VendorListError("The CSV must contain at least two columns.");
+  }
+  const headers = headerRecord.values.map((name, index) => ({ index, name }));
+  return { parsed, headerRecord, headers };
+}
+
+export function inspectVendorListCsv(csv: string) {
+  const { headers } = parsedHeader(csv);
+  const trimmed = headers.map((header) => header.name.trim());
+  return {
+    headers,
+    preselectedVendorNameColumn: trimmed.indexOf("vendorName"),
+    preselectedVendorNumberColumn: trimmed.indexOf("vendorNumber"),
+  };
+}
+
+function validateColumnSelection(
+  headers: VendorListHeader[],
+  selection: VendorListColumnSelection,
+) {
+  const indexes = [selection.vendorNameColumn, selection.vendorNumberColumn];
+  if (
+    !indexes.every(
+      (index) =>
+        Number.isInteger(index) && index >= 0 && index < headers.length,
+    )
+  ) {
+    throw new VendorListError("Selected Vendor List columns are invalid.");
+  }
+  if (selection.vendorNameColumn === selection.vendorNumberColumn) {
+    throw new VendorListError(
+      "Vendor name and vendor number must use different columns.",
+    );
+  }
+  return {
+    vendorNameColumn: headers[selection.vendorNameColumn],
+    vendorNumberColumn: headers[selection.vendorNumberColumn],
+  };
+}
+
+export function parseVendorListCsv(
+  csv: string,
+  selection?: VendorListColumnSelection,
+): {
   rows: VendorListRow[];
   totalRows: number;
   validRows: number;
   blankRows: number;
   invalidRows: number;
 } {
-  const parsed = parseCsvRecords(csv);
-  if (parsed.errors.length > 0) {
-    throw new VendorListError(parsed.errors.join(" "));
-  }
-  const nonblank = parsed.records.filter((record) => !record.blank);
-  if (nonblank.length === 0) {
-    throw new VendorListError("The CSV must contain a header row.");
-  }
-  const header = nonblank[0].values.map((value) => value.trim());
+  const { parsed, headerRecord, headers } = parsedHeader(csv);
+  const trimmedHeaders = headers.map((header) => header.name.trim());
+  const effectiveSelection = selection ?? {
+    vendorNameColumn: trimmedHeaders.indexOf("vendorName"),
+    vendorNumberColumn: trimmedHeaders.indexOf("vendorNumber"),
+  };
   if (
-    header.length !== 2 ||
-    !header.includes("vendorName") ||
-    !header.includes("vendorNumber")
+    !selection &&
+    (headers.length !== 2 ||
+      effectiveSelection.vendorNameColumn < 0 ||
+      effectiveSelection.vendorNumberColumn < 0)
   ) {
     throw new VendorListError(
       'The CSV must contain exactly the columns "vendorName" and "vendorNumber".',
     );
   }
-  const headerRecord = nonblank[0];
-  const nameIndex = header.indexOf("vendorName");
-  const numberIndex = header.indexOf("vendorNumber");
+  const selected = validateColumnSelection(headers, effectiveSelection);
   let blankRows = 0;
   const rows: VendorListRow[] = [];
   for (const record of parsed.records) {
@@ -161,10 +313,9 @@ export function parseVendorListCsv(csv: string): {
       blankRows += 1;
       continue;
     }
-    const vendorName = record.values[nameIndex] ?? "";
-    const vendorNumber = record.values[numberIndex] ?? "";
+    const vendorName = record.values[selected.vendorNameColumn.index] ?? "";
+    const vendorNumber = record.values[selected.vendorNumberColumn.index] ?? "";
     const errors: string[] = [];
-    if (record.values.length !== 2) errors.push("Row must contain exactly two columns.");
     if (!vendorName.trim()) errors.push("Vendor name is required.");
     if (!vendorNumber.trim()) errors.push("Vendor number is required.");
     rows.push({
@@ -186,6 +337,73 @@ export function parseVendorListCsv(csv: string): {
   };
 }
 
+function proposalIdempotencyKey(
+  sourceFileId: string,
+  generation: string,
+  sha256: string,
+  selection: {
+    vendorNameColumn: VendorListHeader;
+    vendorNumberColumn: VendorListHeader;
+  },
+) {
+  return `${sourceFileId}:${generation}:${sha256}:${selection.vendorNameColumn.index}:${selection.vendorNumberColumn.index}`;
+}
+
+type VendorListHistoryExecutor = Pick<typeof db, "select">;
+
+async function vendorListHistory(
+  sourceFileId: string,
+  executor: VendorListHistoryExecutor = db,
+) {
+  const rows = await executor
+    .select({
+      job: processingJobsTable,
+      idempotencyKey: processingJobsTable.idempotencyKey,
+      reviewStatus: reviewItemsTable.status,
+      reviewId: reviewItemsTable.id,
+    })
+    .from(processingJobsTable)
+    .leftJoin(
+      reviewItemsTable,
+      and(
+        eq(reviewItemsTable.processingJobId, processingJobsTable.id),
+        eq(reviewItemsTable.reviewType, VENDOR_LIST_REVIEW_TYPE),
+      ),
+    )
+    .where(
+      and(
+        eq(processingJobsTable.jobType, VENDOR_LIST_JOB_TYPE),
+        eq(processingJobsTable.relatedRecordId, sourceFileId),
+      ),
+    );
+  return rows;
+}
+
+export async function getVendorListHeaders(
+  deliveryId: string,
+  sourceFileId: string,
+) {
+  const verified = await readVerifiedSourceFile(sourceFileId);
+  if (!verified || verified.sourceFile.deliveryId !== deliveryId) {
+    throw new VendorListError("Source file not found", 404);
+  }
+  assertCsv(verified.sourceFile.originalFilename);
+  const inspected = inspectVendorListCsv(verified.bytes.toString("utf8"));
+  return {
+    sourceFileId,
+    sourceFileName: verified.sourceFile.originalFilename,
+    headers: inspected.headers,
+    preselectedVendorNameColumn:
+      inspected.preselectedVendorNameColumn >= 0
+        ? inspected.preselectedVendorNameColumn
+        : null,
+    preselectedVendorNumberColumn:
+      inspected.preselectedVendorNumberColumn >= 0
+        ? inspected.preselectedVendorNumberColumn
+        : null,
+  };
+}
+
 function stringPayload(payload: Record<string, unknown>, key: string) {
   const value = payload[key];
   if (typeof value !== "string" || !value) {
@@ -201,6 +419,8 @@ export async function processVendorListJob(
   const sourceFileId = stringPayload(job.payload, "sourceFileId");
   const expectedGeneration = stringPayload(job.payload, "expectedGeneration");
   const expectedSha256 = stringPayload(job.payload, "expectedSha256");
+  const rawNameColumn = job.payload.vendorNameColumn;
+  const rawNumberColumn = job.payload.vendorNumberColumn;
   const verified = await readSourceFile(sourceFileId);
   if (!verified) throw new VendorListError("Source file not found", 404);
   const { sourceFile, bytes } = verified;
@@ -213,9 +433,32 @@ export async function processVendorListJob(
   assertCsv(sourceFile.originalFilename);
   const context = await sourceContext(sourceFileId, sourceFile.deliveryId);
   if (!context) throw new VendorListError("Source File evidence chain not found.", 404);
-  const report = parseVendorListCsv(bytes.toString("utf8"));
+  const csv = bytes.toString("utf8");
+  const inspection = inspectVendorListCsv(csv);
+  let selection: VendorListColumnSelection;
+  let report: ReturnType<typeof parseVendorListCsv>;
+  if (rawNameColumn === undefined && rawNumberColumn === undefined) {
+    report = parseVendorListCsv(csv);
+    selection = {
+      vendorNameColumn: inspection.preselectedVendorNameColumn,
+      vendorNumberColumn: inspection.preselectedVendorNumberColumn,
+    };
+  } else {
+    if (
+      typeof rawNameColumn !== "number" ||
+      typeof rawNumberColumn !== "number"
+    ) {
+      throw new VendorListError("Vendor List job is missing its column mapping.");
+    }
+    selection = {
+      vendorNameColumn: rawNameColumn,
+      vendorNumberColumn: rawNumberColumn,
+    };
+    report = parseVendorListCsv(csv, selection);
+  }
+  const selected = validateColumnSelection(inspection.headers, selection);
   const proposal: VendorListProposal = {
-    version: 1,
+    version: 2,
     custodian: context.custodian,
     publicEntityId: context.publicEntityId,
     recordsRequestId: context.recordsRequestId,
@@ -225,16 +468,48 @@ export async function processVendorListJob(
     sourceFileName: context.originalFilename,
     sourceFileSha256: context.sha256,
     sourceFileGeneration: context.storageGeneration,
+    vendorNameColumn: selected.vendorNameColumn,
+    vendorNumberColumn: selected.vendorNumberColumn,
     ...report,
   };
-  const review = await createReviewItem({
-    reviewType: VENDOR_LIST_REVIEW_TYPE,
-    idempotencyKey: `${sourceFileId}:${context.storageGeneration}:${context.sha256}`,
-    processingJobId: job.id,
-    relatedRecordType: "records_request",
-    relatedRecordId: context.recordsRequestId,
-    summary: `Vendor List from ${context.originalFilename}`,
-    proposedData: proposal as unknown as Record<string, unknown>,
+  const review = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select id from ${deliverySourceFilesTable} where ${deliverySourceFilesTable.id} = ${sourceFileId} for update`,
+    );
+    const history = await vendorListHistory(sourceFileId, tx);
+    const approved = history.find((item) => item.reviewStatus === "Resolved");
+    if (approved) {
+      throw new VendorListError(
+        "This Source File already has an approved Vendor List.",
+        409,
+      );
+    }
+    const open = history.find((item) => item.reviewStatus === "Open");
+    if (open?.reviewId) {
+      if (open.idempotencyKey !== job.idempotencyKey) {
+        throw new VendorListError(
+          "This Source File already has an open Vendor List review.",
+          409,
+        );
+      }
+      const [existingReview] = await tx
+        .select()
+        .from(reviewItemsTable)
+        .where(eq(reviewItemsTable.id, open.reviewId));
+      if (existingReview) return existingReview;
+    }
+    return createReviewItem(
+      {
+        reviewType: VENDOR_LIST_REVIEW_TYPE,
+        idempotencyKey: job.idempotencyKey,
+        processingJobId: job.id,
+        relatedRecordType: "records_request",
+        relatedRecordId: context.recordsRequestId,
+        summary: `Vendor List from ${context.originalFilename}`,
+        proposedData: proposal as unknown as Record<string, unknown>,
+      },
+      tx,
+    );
   });
   return {
     reviewItemId: review.id,
@@ -246,7 +521,11 @@ export async function processVendorListJob(
 }
 
 function parseProposal(value: Record<string, unknown> | null): VendorListProposal {
-  if (!value || value.version !== 1 || !Array.isArray(value.rows)) {
+  if (
+    !value ||
+    (value.version !== 1 && value.version !== 2) ||
+    !Array.isArray(value.rows)
+  ) {
     throw new VendorListError("Vendor List proposal data is invalid.", 409);
   }
   const requiredStrings = [
@@ -288,6 +567,29 @@ function parseProposal(value: Record<string, unknown> | null): VendorListProposa
     }
     return candidate as unknown as VendorListRow;
   });
+  if (value.version === 2) {
+    const mappedColumns = (
+      ["vendorNameColumn", "vendorNumberColumn"] as const
+    ).map((key) => {
+      const column = value[key];
+      if (
+        !column ||
+        typeof column !== "object" ||
+        !("index" in column) ||
+        !("name" in column) ||
+        !Number.isInteger(column.index) ||
+        typeof column.index !== "number" ||
+        column.index < 0 ||
+        typeof column.name !== "string"
+      ) {
+        throw new VendorListError("Vendor List column mapping is invalid.", 409);
+      }
+      return column as VendorListHeader;
+    });
+    if (mappedColumns[0].index === mappedColumns[1].index) {
+      throw new VendorListError("Vendor List column mapping is invalid.", 409);
+    }
+  }
   const validRows = rows.filter((row) => row.valid).length;
   const invalidRows = rows.length - validRows;
   if (

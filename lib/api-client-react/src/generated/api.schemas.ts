@@ -58,6 +58,33 @@ export interface VendorListDecision {
 
 export interface VendorListPreparationInput {
   confirmed: boolean;
+  /** @minimum 0 */
+  vendorNameColumn?: number;
+  /** @minimum 0 */
+  vendorNumberColumn?: number;
+}
+
+export interface VendorListHeader {
+  /** @minimum 0 */
+  index: number;
+  name: string;
+}
+
+export interface VendorListHeaders {
+  sourceFileId: string;
+  sourceFileName: string;
+  /** @minItems 2 */
+  headers: VendorListHeader[];
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  preselectedVendorNameColumn: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  preselectedVendorNumberColumn: number | null;
 }
 
 export type ProcessingJobStatus = typeof ProcessingJobStatus[keyof typeof ProcessingJobStatus];

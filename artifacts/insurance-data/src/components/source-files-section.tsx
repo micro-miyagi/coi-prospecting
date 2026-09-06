@@ -1,16 +1,25 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileArchive, FileSpreadsheet, FileText, ListChecks, LoaderCircle, Plus, Upload, X } from 'lucide-react';
 import {
   getDownloadSourceFileUrl,
+  getGetVendorListHeadersQueryKey,
   getListSourceFilesQueryKey,
   useCreateSourceFile,
+  useGetVendorListHeaders,
   useListSourceFiles,
   useRequestUploadUrl,
   usePrepareVendorList,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -85,6 +94,8 @@ export function SourceFilesSection({
   const [activeFilename, setActiveFilename] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [vendorListSource, setVendorListSource] = useState<(typeof sourceFiles)[number] | null>(null);
+  const [vendorNameColumn, setVendorNameColumn] = useState<number | null>(null);
+  const [vendorNumberColumn, setVendorNumberColumn] = useState<number | null>(null);
   const { toast } = useToast();
   const sourceFilesQueryKey = useMemo(
     () => getListSourceFilesQueryKey(deliveryId),
@@ -97,20 +108,57 @@ export function SourceFilesSection({
   const requestUploadUrl = useRequestUploadUrl();
   const createSourceFile = useCreateSourceFile();
   const prepareVendorList = usePrepareVendorList();
+  const headers = useGetVendorListHeaders(
+    deliveryId,
+    vendorListSource?.id ?? '',
+    {
+      query: {
+        enabled: vendorListSource !== null,
+        queryKey: getGetVendorListHeadersQueryKey(
+          deliveryId,
+          vendorListSource?.id ?? '',
+        ),
+        retry: false,
+      },
+    },
+  );
+
+  useEffect(() => {
+    if (!headers.data) return;
+    setVendorNameColumn(headers.data.preselectedVendorNameColumn);
+    setVendorNumberColumn(headers.data.preselectedVendorNumberColumn);
+  }, [headers.data]);
+
+  const closeVendorListDialog = () => {
+    setVendorListSource(null);
+    setVendorNameColumn(null);
+    setVendorNumberColumn(null);
+  };
 
   const confirmVendorList = async () => {
-    if (!vendorListSource) return;
+    if (
+      !vendorListSource ||
+      vendorNameColumn === null ||
+      vendorNumberColumn === null ||
+      vendorNameColumn === vendorNumberColumn
+    ) {
+      return;
+    }
     try {
       const queued = await prepareVendorList.mutateAsync({
         deliveryId,
         id: vendorListSource.id,
-        data: { confirmed: true },
+        data: {
+          confirmed: true,
+          vendorNameColumn,
+          vendorNumberColumn,
+        },
       });
       toast({
         title: 'Vendor List preparation queued',
         description: `Job ${queued.jobId} will verify and parse ${vendorListSource.originalFilename}.`,
       });
-      setVendorListSource(null);
+      closeVendorListDialog();
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -377,24 +425,103 @@ export function SourceFilesSection({
           </div>
         )}
       </div>
-      <AlertDialog open={vendorListSource !== null} onOpenChange={(open) => !open && setVendorListSource(null)}>
+      <AlertDialog open={vendorListSource !== null} onOpenChange={(open) => !open && closeVendorListDialog()}>
         <AlertDialogContent data-testid="dialog-prepare-vendor-list">
           <AlertDialogHeader>
-            <AlertDialogTitle>Prepare this Vendor List?</AlertDialogTitle>
+            <AlertDialogTitle>Map and prepare this Vendor List</AlertDialogTitle>
             <AlertDialogDescription>
               The worker will verify and parse this preserved CSV into one Review Queue item. No Returned Business Records will be created yet.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {vendorListSource && (
-            <dl className="space-y-3 rounded-md border bg-muted/20 p-4 text-sm">
-              <div><dt className="text-xs text-[#666666]">Request</dt><dd>{request.shortTitle} · {request.id}</dd></div>
-              <div><dt className="text-xs text-[#666666]">Delivery</dt><dd>{deliveryId}</dd></div>
-              <div><dt className="text-xs text-[#666666]">Source File</dt><dd className="break-all">{vendorListSource.originalFilename} · {vendorListSource.id}</dd></div>
-            </dl>
+            <div className="space-y-4">
+              <dl className="space-y-3 rounded-md border bg-muted/20 p-4 text-sm">
+                <div><dt className="text-xs text-[#666666]">Request</dt><dd>{request.shortTitle} · {request.id}</dd></div>
+                <div><dt className="text-xs text-[#666666]">Delivery</dt><dd>{deliveryId}</dd></div>
+                <div><dt className="text-xs text-[#666666]">Source File</dt><dd className="break-all">{vendorListSource.originalFilename} · {vendorListSource.id}</dd></div>
+              </dl>
+              {headers.isLoading ? (
+                <div className="flex items-center gap-2 rounded-md border px-4 py-5 text-sm text-[#666666]" data-testid="loading-vendor-list-headers">
+                  <LoaderCircle size={15} className="animate-spin" /> Reading CSV columns…
+                </div>
+              ) : headers.isError || !headers.data ? (
+                <div className="rounded-md border border-destructive/25 bg-destructive/5 px-4 py-4 text-sm text-destructive" data-testid="error-vendor-list-headers">
+                  CSV columns could not be read.
+                  <Button variant="link" size="sm" className="ml-2 h-auto p-0" onClick={() => headers.refetch()}>
+                    Try again
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#666666]">Columns found</p>
+                    <div className="mt-2 flex flex-wrap gap-2" data-testid="vendor-list-headers">
+                      {headers.data.headers.map((header) => (
+                        <span key={header.index} className="rounded border bg-muted/20 px-2.5 py-1 text-xs">
+                          {header.name || `Unnamed column ${header.index + 1}`}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="space-y-2 text-sm font-semibold">
+                      <span>Vendor name column</span>
+                      <Select
+                        value={vendorNameColumn === null ? undefined : String(vendorNameColumn)}
+                        onValueChange={(value) => setVendorNameColumn(Number(value))}
+                      >
+                        <SelectTrigger data-testid="select-vendor-name-column">
+                          <SelectValue placeholder="Select a column" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {headers.data.headers.map((header) => (
+                            <SelectItem key={header.index} value={String(header.index)} disabled={header.index === vendorNumberColumn}>
+                              {header.name || `Unnamed column ${header.index + 1}`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <label className="space-y-2 text-sm font-semibold">
+                      <span>Vendor number column</span>
+                      <Select
+                        value={vendorNumberColumn === null ? undefined : String(vendorNumberColumn)}
+                        onValueChange={(value) => setVendorNumberColumn(Number(value))}
+                      >
+                        <SelectTrigger data-testid="select-vendor-number-column">
+                          <SelectValue placeholder="Select a column" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {headers.data.headers.map((header) => (
+                            <SelectItem key={header.index} value={String(header.index)} disabled={header.index === vendorNameColumn}>
+                              {header.name || `Unnamed column ${header.index + 1}`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                  </div>
+                  {vendorNameColumn !== null && vendorNameColumn === vendorNumberColumn && (
+                    <p className="text-sm text-destructive">Choose two different columns.</p>
+                  )}
+                </>
+              )}
+            </div>
           )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={(event) => { event.preventDefault(); void confirmVendorList(); }} disabled={prepareVendorList.isPending} data-testid="button-confirm-prepare-vendor-list">
+            <AlertDialogAction
+              onClick={(event) => { event.preventDefault(); void confirmVendorList(); }}
+              disabled={
+                prepareVendorList.isPending ||
+                headers.isLoading ||
+                headers.isError ||
+                vendorNameColumn === null ||
+                vendorNumberColumn === null ||
+                vendorNameColumn === vendorNumberColumn
+              }
+              data-testid="button-confirm-prepare-vendor-list"
+            >
               {prepareVendorList.isPending ? 'Queueing…' : 'Prepare vendor list'}
             </AlertDialogAction>
           </AlertDialogFooter>

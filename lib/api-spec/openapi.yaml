@@ -3003,6 +3003,36 @@ paths:
         description: Permanent CSV Source File ID
         schema:
           type: string
+    get:
+      operationId: getVendorListHeaders
+      tags: [source-files]
+      summary: Inspect CSV columns for Vendor List mapping
+      description: Verifies the preserved Source File and returns its ordered CSV header columns without queueing processing.
+      responses:
+        "200":
+          description: Ordered CSV columns and exact-header defaults
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorListHeaders"
+        "400":
+          description: Invalid or non-CSV Source File
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Delivery or Source File not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Source File integrity check failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     post:
       operationId: prepareVendorList
       tags: [source-files]
@@ -3112,8 +3142,49 @@ components:
       properties:
         confirmed:
           type: boolean
+        vendorNameColumn:
+          type: number
+          minimum: 0
+        vendorNumberColumn:
+          type: number
+          minimum: 0
       required:
         - confirmed
+    VendorListHeader:
+      type: object
+      properties:
+        index:
+          type: number
+          minimum: 0
+        name:
+          type: string
+      required:
+        - index
+        - name
+    VendorListHeaders:
+      type: object
+      properties:
+        sourceFileId:
+          type: string
+        sourceFileName:
+          type: string
+        headers:
+          type: array
+          minItems: 2
+          items:
+            $ref: "#/components/schemas/VendorListHeader"
+        preselectedVendorNameColumn:
+          type: ["number", "null"]
+          minimum: 0
+        preselectedVendorNumberColumn:
+          type: ["number", "null"]
+          minimum: 0
+      required:
+        - sourceFileId
+        - sourceFileName
+        - headers
+        - preselectedVendorNameColumn
+        - preselectedVendorNumberColumn
     VendorListPreparation:
       type: object
       properties:

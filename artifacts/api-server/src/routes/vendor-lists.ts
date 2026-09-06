@@ -3,6 +3,8 @@ import {
   ApproveVendorListBody,
   ApproveVendorListParams,
   ApproveVendorListResponse,
+  GetVendorListHeadersParams,
+  GetVendorListHeadersResponse,
   PrepareVendorListBody,
   PrepareVendorListParams,
   PrepareVendorListResponse,
@@ -13,6 +15,7 @@ import {
 import {
   approveVendorList,
   enqueueVendorListPreparation,
+  getVendorListHeaders,
   rejectVendorList,
   VendorListError,
 } from "../lib/vendor-list-proposals";
@@ -25,6 +28,27 @@ function decisionError(error: unknown) {
     : new VendorListError("Vendor List operation failed.", 409);
 }
 
+router.get(
+  "/deliveries/:deliveryId/source-files/:id/vendor-list",
+  async (req, res): Promise<void> => {
+    const params = GetVendorListHeadersParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Valid Source File IDs are required." });
+      return;
+    }
+    try {
+      res.json(
+        GetVendorListHeadersResponse.parse(
+          await getVendorListHeaders(params.data.deliveryId, params.data.id),
+        ),
+      );
+    } catch (error) {
+      const handled = decisionError(error);
+      res.status(handled.status).json({ error: handled.message });
+    }
+  },
+);
+
 router.post(
   "/deliveries/:deliveryId/source-files/:id/vendor-list",
   async (req, res): Promise<void> => {
@@ -34,10 +58,25 @@ router.post(
       res.status(400).json({ error: "Valid confirmation is required." });
       return;
     }
+    const hasNameColumn = body.data.vendorNameColumn !== undefined;
+    const hasNumberColumn = body.data.vendorNumberColumn !== undefined;
+    if (hasNameColumn !== hasNumberColumn) {
+      res.status(400).json({
+        error:
+          "Vendor name and vendor number columns must be selected together.",
+      });
+      return;
+    }
     try {
       const job = await enqueueVendorListPreparation(
         params.data.deliveryId,
         params.data.id,
+        hasNameColumn && hasNumberColumn
+          ? {
+              vendorNameColumn: body.data.vendorNameColumn!,
+              vendorNumberColumn: body.data.vendorNumberColumn!,
+            }
+          : undefined,
       );
       res.json(
         PrepareVendorListResponse.parse({

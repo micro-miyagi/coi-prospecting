@@ -42,6 +42,8 @@ type VendorProposal = {
   validRows: number;
   blankRows: number;
   invalidRows: number;
+  vendorNameColumn?: { index: number; name: string };
+  vendorNumberColumn?: { index: number; name: string };
   rows: VendorRow[];
 };
 
@@ -128,6 +130,16 @@ export function VendorListReview({ item }: { item: ReviewItem }) {
           <ContextRow label="Request" value={`${proposal.requestTitle} · ${proposal.recordsRequestId}`} href={`/records-requests/${proposal.recordsRequestId}`} />
           <ContextRow label="Delivery" value={proposal.deliveryId} href={`/deliveries/${proposal.deliveryId}`} />
           <ContextRow label="Source File" value={proposal.sourceFileId} />
+        </dl>
+        <dl className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-2">
+          <ContextRow
+            label="Selected name column"
+            value={proposal.vendorNameColumn?.name || 'vendorName'}
+          />
+          <ContextRow
+            label="Selected number column"
+            value={proposal.vendorNumberColumn?.name || 'vendorNumber'}
+          />
         </dl>
       </section>
 

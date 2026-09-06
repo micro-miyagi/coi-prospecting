@@ -98,6 +98,7 @@ import type {
   UploadUrlRequest,
   UploadUrlResponse,
   VendorListDecision,
+  VendorListHeaders,
   VendorListPreparation,
   VendorListPreparationInput
 } from './api.schemas';
@@ -7431,6 +7432,89 @@ export function useDownloadSourceFile<TData = Awaited<ReturnType<typeof download
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getDownloadSourceFileQueryOptions(deliveryId,id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetVendorListHeadersUrl = (deliveryId: string,
+    id: string,) => {
+
+
+
+
+  return `/api/deliveries/${deliveryId}/source-files/${id}/vendor-list`
+}
+
+/**
+ * Verifies the preserved Source File and returns its ordered CSV header columns without queueing processing.
+ * @summary Inspect CSV columns for Vendor List mapping
+ */
+export const getVendorListHeaders = async (deliveryId: string,
+    id: string, options?: Parameters<typeof customFetch>[1]): Promise<VendorListHeaders> => {
+
+  return customFetch<VendorListHeaders>(getGetVendorListHeadersUrl(deliveryId,id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorListHeadersQueryKey = (deliveryId: string,
+    id: string,) => {
+    return [
+    `/api/deliveries/${deliveryId}/source-files/${id}/vendor-list`
+    ] as const;
+    }
+
+
+export const getGetVendorListHeadersQueryOptions = <TData = Awaited<ReturnType<typeof getVendorListHeaders>>, TError = ErrorType<Error>>(deliveryId: string,
+    id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getVendorListHeaders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorListHeadersQueryKey(deliveryId,id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorListHeaders>>> = ({ signal }) => getVendorListHeaders(deliveryId,id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: deliveryId !== null && deliveryId !== undefined && id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorListHeaders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetVendorListHeadersQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorListHeaders>>>
+export type GetVendorListHeadersQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Inspect CSV columns for Vendor List mapping
+ */
+
+export function useGetVendorListHeaders<TData = Awaited<ReturnType<typeof getVendorListHeaders>>, TError = ErrorType<Error>>(
+ deliveryId: string,
+    id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getVendorListHeaders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetVendorListHeadersQueryOptions(deliveryId,id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

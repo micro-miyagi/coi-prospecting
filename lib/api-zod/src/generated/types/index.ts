@@ -135,5 +135,7 @@ export * from './stageOneGmailSendSettingsUpdateSendingDaysItem';
 export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';
 export * from './vendorListDecision';
+export * from './vendorListHeader';
+export * from './vendorListHeaders';
 export * from './vendorListPreparation';
 export * from './vendorListPreparationInput';

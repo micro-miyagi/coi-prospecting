@@ -16,6 +16,7 @@ import {
 import {
   approveVendorList,
   enqueueVendorListPreparation,
+  inspectVendorListCsv,
   parseVendorListCsv,
   processVendorListJob,
   rejectVendorList,
@@ -49,6 +50,17 @@ function sourceValues(id: string, csv: string) {
 
 const validSource = sourceValues(ids.validSource, validCsv);
 const invalidSource = sourceValues(ids.invalidSource, invalidCsv);
+
+function fixtureReader(source: ReturnType<typeof sourceValues>, csv: string) {
+  return async () => ({
+    sourceFile: {
+      ...source,
+      notes: null,
+      createdAt: new Date(),
+    },
+    bytes: Buffer.from(csv),
+  });
+}
 
 before(async () => {
   await db.insert(publicEntitiesTable).values({
@@ -126,28 +138,80 @@ test("parses exact headers, preserves values, and counts blank and invalid rows"
   });
   assert.throws(
     () => parseVendorListCsv("vendorName\nAcme\n"),
+    /at least two columns/,
+  );
+  assert.throws(
+    () =>
+      parseVendorListCsv(
+        "vendorName,vendorNumber,extra\nAcme,ACME-1,ignored\n",
+      ),
     /exactly the columns/,
   );
 });
 
+test("inspects and maps arbitrary headers while ignoring unselected columns", () => {
+  const csv =
+    'Supplier ID,Legal Name,Notes\n" ID-7 "," Acme Holdings ","ignore me"\n';
+  const inspection = inspectVendorListCsv(csv);
+  assert.deepEqual(inspection, {
+    headers: [
+      { index: 0, name: "Supplier ID" },
+      { index: 1, name: "Legal Name" },
+      { index: 2, name: "Notes" },
+    ],
+    preselectedVendorNameColumn: -1,
+    preselectedVendorNumberColumn: -1,
+  });
+  const report = parseVendorListCsv(csv, {
+    vendorNameColumn: 1,
+    vendorNumberColumn: 0,
+  });
+  assert.deepEqual(report.rows, [
+    {
+      rowNumber: 2,
+      vendorName: " Acme Holdings ",
+      vendorNumber: " ID-7 ",
+      valid: true,
+      errors: [],
+    },
+  ]);
+  assert.throws(
+    () =>
+      parseVendorListCsv(csv, {
+        vendorNameColumn: 1,
+        vendorNumberColumn: 1,
+      }),
+    /different columns/,
+  );
+  assert.throws(
+    () =>
+      parseVendorListCsv(csv, {
+        vendorNameColumn: 8,
+        vendorNumberColumn: 0,
+      }),
+    /columns are invalid/,
+  );
+});
+
 test("processing is idempotent and creates one proposal with no authoritative records", async () => {
+  const fakeRead = fixtureReader(validSource, validCsv);
   const [firstJob, secondJob] = await Promise.all([
-    enqueueVendorListPreparation(ids.delivery, ids.validSource),
-    enqueueVendorListPreparation(ids.delivery, ids.validSource),
+    enqueueVendorListPreparation(ids.delivery, ids.validSource, {
+      vendorNameColumn: 0,
+      vendorNumberColumn: 1,
+    }, fakeRead),
+    enqueueVendorListPreparation(
+      ids.delivery,
+      ids.validSource,
+      undefined,
+      fakeRead,
+    ),
   ]);
   assert.equal(firstJob.id, secondJob.id);
   const beforeSource = await db
     .select()
     .from(deliverySourceFilesTable)
     .where(eq(deliverySourceFilesTable.id, ids.validSource));
-  const fakeRead = async () => ({
-    sourceFile: {
-      ...validSource,
-      notes: null,
-      createdAt: new Date(),
-    },
-    bytes: Buffer.from(validCsv),
-  });
   const [firstResult, secondResult] = await Promise.all([
     processVendorListJob(firstJob, fakeRead),
     processVendorListJob(firstJob, fakeRead),
@@ -194,13 +258,16 @@ test("approval creates linked records once and repeated concurrent approval cann
     'vendorName,vendorNumber\n"First Vendor","ONE-1"\n"Second Vendor","TWO-2"\n';
   const approvalSourceId = `${prefix}-APPROVAL-SOURCE`;
   const approvalSource = sourceValues(approvalSourceId, approvalCsv);
+  const fakeRead = fixtureReader(approvalSource, approvalCsv);
   await db.insert(deliverySourceFilesTable).values(approvalSource);
   try {
-    const job = await enqueueVendorListPreparation(ids.delivery, approvalSourceId);
-    const result = await processVendorListJob(job, async () => ({
-      sourceFile: { ...approvalSource, notes: null, createdAt: new Date() },
-      bytes: Buffer.from(approvalCsv),
-    }));
+    const job = await enqueueVendorListPreparation(
+      ids.delivery,
+      approvalSourceId,
+      { vendorNameColumn: 0, vendorNumberColumn: 1 },
+      fakeRead,
+    );
+    const result = await processVendorListJob(job, fakeRead);
     const decisions = await Promise.allSettled([
       approveVendorList(result.reviewItemId, "Approved fixture."),
       approveVendorList(result.reviewItemId, "Approved fixture."),
@@ -251,6 +318,15 @@ test("approval creates linked records once and repeated concurrent approval cann
       JSON.parse(review.resolutionNotes ?? "{}").returnedBusinessRecordIds.sort(),
       records.map((record) => record.id).sort(),
     );
+    await assert.rejects(
+      enqueueVendorListPreparation(
+        ids.delivery,
+        approvalSourceId,
+        { vendorNameColumn: 0, vendorNumberColumn: 1 },
+        fakeRead,
+      ),
+      /already has an approved Vendor List/,
+    );
   } finally {
     await db
       .delete(returnedBusinessRecordsTable)
@@ -270,5 +346,100 @@ test("approval creates linked records once and repeated concurrent approval cann
     await db
       .delete(deliverySourceFilesTable)
       .where(eq(deliverySourceFilesTable.id, approvalSourceId));
+  }
+});
+
+test("a rejected review can be retried with a different mapping but never alongside an active job", async () => {
+  const csv =
+    "supplierNumber,rejectedName,correctName,ignored\nSUP-9,Wrong Name,Correct Name,unused\n";
+  const sourceId = `${prefix}-REMAP-SOURCE`;
+  const source = sourceValues(sourceId, csv);
+  const fakeRead = fixtureReader(source, csv);
+  await db.insert(deliverySourceFilesTable).values(source);
+  try {
+    const rejectedJob = await enqueueVendorListPreparation(
+      ids.delivery,
+      sourceId,
+      { vendorNameColumn: 1, vendorNumberColumn: 0 },
+      fakeRead,
+    );
+    await assert.rejects(
+      enqueueVendorListPreparation(
+        ids.delivery,
+        sourceId,
+        { vendorNameColumn: 2, vendorNumberColumn: 0 },
+        fakeRead,
+      ),
+      /active Vendor List job/,
+    );
+    const rejectedProposal = await processVendorListJob(rejectedJob, fakeRead);
+    await rejectVendorList(rejectedProposal.reviewItemId, "Use correctName.");
+    await assert.rejects(
+      enqueueVendorListPreparation(
+        ids.delivery,
+        sourceId,
+        { vendorNameColumn: 1, vendorNumberColumn: 0 },
+        fakeRead,
+      ),
+      /mapping was rejected/,
+    );
+    const retryJob = await enqueueVendorListPreparation(
+      ids.delivery,
+      sourceId,
+      { vendorNameColumn: 2, vendorNumberColumn: 0 },
+      fakeRead,
+    );
+    assert.notEqual(retryJob.id, rejectedJob.id);
+    const retryProposal = await processVendorListJob(retryJob, fakeRead);
+    const [review] = await db
+      .select()
+      .from(reviewItemsTable)
+      .where(eq(reviewItemsTable.id, retryProposal.reviewItemId));
+    const proposal = review.proposedData as {
+      vendorNameColumn?: { name: string };
+      vendorNumberColumn?: { name: string };
+      rows?: unknown[];
+    };
+    assert.equal(review.status, "Open");
+    assert.equal(proposal.vendorNameColumn?.name, "correctName");
+    assert.equal(proposal.vendorNumberColumn?.name, "supplierNumber");
+    assert.deepEqual(proposal.rows, [
+      {
+        rowNumber: 2,
+        vendorName: "Correct Name",
+        vendorNumber: "SUP-9",
+        valid: true,
+        errors: [],
+      },
+    ]);
+    const openReviews = await db
+      .select()
+      .from(reviewItemsTable)
+      .innerJoin(
+        processingJobsTable,
+        eq(reviewItemsTable.processingJobId, processingJobsTable.id),
+      )
+      .where(eq(processingJobsTable.relatedRecordId, sourceId));
+    assert.equal(
+      openReviews.filter(({ review_items }) => review_items.status === "Open")
+        .length,
+      1,
+    );
+  } finally {
+    const jobs = await db
+      .select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, sourceId));
+    if (jobs.length) {
+      await db
+        .delete(reviewItemsTable)
+        .where(inArray(reviewItemsTable.processingJobId, jobs.map((job) => job.id)));
+      await db
+        .delete(processingJobsTable)
+        .where(inArray(processingJobsTable.id, jobs.map((job) => job.id)));
+    }
+    await db
+      .delete(deliverySourceFilesTable)
+      .where(eq(deliverySourceFilesTable.id, sourceId));
   }
 });

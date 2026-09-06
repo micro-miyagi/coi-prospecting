@@ -30,6 +30,8 @@ export interface EnqueueJobInput {
   maxAttempts?: number;
 }
 
+type JobDbExecutor = Pick<typeof db, "insert" | "select">;
+
 export interface ClaimJobOptions {
   claimLengthMs?: number;
   now?: Date;
@@ -68,7 +70,10 @@ function assertDuration(value: number, name: string) {
   }
 }
 
-export async function enqueueJob(input: EnqueueJobInput): Promise<ProcessingJob> {
+export async function enqueueJob(
+  input: EnqueueJobInput,
+  executor: JobDbExecutor = db,
+): Promise<ProcessingJob> {
   if (!input.jobType.trim()) throw new Error("jobType must not be blank.");
   if (!input.idempotencyKey.trim()) {
     throw new Error("idempotencyKey must not be blank.");
@@ -77,7 +82,7 @@ export async function enqueueJob(input: EnqueueJobInput): Promise<ProcessingJob>
   const maxAttempts = input.maxAttempts ?? 3;
   assertPositiveInteger(maxAttempts, "maxAttempts");
 
-  const [inserted] = await db
+  const [inserted] = await executor
     .insert(processingJobsTable)
     .values({
       id: input.id ?? jobId(),
@@ -99,7 +104,7 @@ export async function enqueueJob(input: EnqueueJobInput): Promise<ProcessingJob>
 
   if (inserted) return inserted;
 
-  const [existing] = await db
+  const [existing] = await executor
     .select()
     .from(processingJobsTable)
     .where(

@@ -8,4 +8,8 @@
 
 export interface VendorListPreparationInput {
   confirmed: boolean;
+  /** @minimum 0 */
+  vendorNameColumn?: number;
+  /** @minimum 0 */
+  vendorNumberColumn?: number;
 }
