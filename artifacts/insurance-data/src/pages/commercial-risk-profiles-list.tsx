@@ -41,8 +41,7 @@ export default function CommercialRiskProfilesList() {
         <div className="animate-rise-in">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <div className="flex items-center gap-3"><p className="font-sans text-[11px] uppercase tracking-[0.17em] text-[#666666]">Underwriting workspace</p></div>
-              <div className="mt-3 flex items-center gap-2 flex-wrap min-w-0">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
 <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-commercial-risk-profiles">Risk Profiles</h1>
 <HelpTooltip ariaLabel="More info about risk profiles">A living operator view of vendor risk — grounded in vendor lists and certificates of insurance.</HelpTooltip>
 </div>
@@ -59,12 +58,11 @@ export default function CommercialRiskProfilesList() {
           <div className="px-1 sm:px-5"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Source links</p><p className="mt-1 font-sans text-[24px] font-semibold text-[#111111]">{isLoading ? '—' : list.reduce((total, profile) => total + profile.returnedBusinessRecordCount + profile.coiRecordCount, 0)}</p></div>
         </div>
 
-        <div className="mt-7 flex flex-col gap-3 animate-rise-in delay-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mt-7 animate-rise-in delay-2">
           <div className="flex w-full flex-col gap-3 sm:flex-row lg:max-w-[690px]">
             <div className="relative w-full sm:max-w-[440px]"><Search size={16} className="pointer-events-none absolute left-3.5 top-3 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-md border-[#DDDDDD] bg-[#FFFFFF]/70 pl-10 shadow-none" placeholder="Search vendor, status, notes or ID" data-testid="input-search-commercial-risk-profiles" /></div>
             <select value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 rounded-md border border-[#DDDDDD] bg-[#FFFFFF]/70 px-3 text-sm text-[#111111] shadow-none focus:outline-none focus:ring-2 focus:ring-ring" aria-label="Filter profiles by status" data-testid="select-filter-commercial-risk-profile-status"><option>All statuses</option><option>Draft</option><option>Current</option><option>Stale</option><option>Archived</option></select>
           </div>
-          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">{filtered.length} of {list.length} profiles shown</p>
         </div>
 
         <div className="mt-4 animate-rise-in delay-3">
@@ -73,10 +71,9 @@ export default function CommercialRiskProfilesList() {
             : filtered.length === 0 ? <div className="rounded-[6px] border border-dashed border-[#DDDDDD] bg-[#FFFFFF]/65 px-6 py-16 text-center" data-testid="empty-commercial-risk-profiles"><div className="mt-5 flex items-center gap-2 flex-wrap min-w-0">
 <h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">{list.length === 0 ? 'No risk profiles yet' : 'No profiles match that filter'}</h2>
 <HelpTooltip ariaLabel="Help for Risk Profiles empty state">{list.length === 0 ? 'Create a profile for an existing vendor when there is enough source evidence to begin a review.' : 'Try a different vendor, status, note, or permanent ID.'}</HelpTooltip>
-</div>{list.length === 0 && <Link href="/commercial-risk-profiles/new" className="mt-6 inline-flex min-h-10 items-center gap-2 rounded-md border border-primary bg-primary px-4 text-sm font-medium text-[#FFFFFF]" data-testid="link-empty-add-commercial-risk-profile"><Plus size={16} /> Create first profile</Link>}</div>
+</div></div>
             : <div className="overflow-hidden rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] shadow-none"><div className="hidden grid-cols-[1.3fr_150px_140px_150px_24px] gap-4 border-b border-[#DDDDDD] bg-muted/35 px-5 py-3 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666] md:grid"><span>Vendor / profile</span><span>Status</span><span>Source links</span><span>Last verified</span><span /></div><div className="divide-y divide-border/75" data-testid="list-commercial-risk-profiles">{filtered.map((profile: CommercialRiskProfileSummary) => <Link href={`/commercial-risk-profiles/${profile.id}`} key={profile.id} className="group grid gap-2 px-5 py-4 hover:bg-[#F5F5F5] md:grid-cols-[1.3fr_150px_140px_150px_24px] md:items-center md:gap-4" data-testid={`row-commercial-risk-profile-${profile.id}`}><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-semibold text-[#111111]">{profile.companyName}</p><ArrowUpRight size={14} className="shrink-0 text-[#666666]/0 transition-all group-hover:translate-x-0.5 group-hover:text-[#111111]" /></div><p className="mt-1 truncate font-sans text-[10px] text-[#666666]">{profile.id} · v{profile.profileVersion}</p></div><div className="flex items-center gap-2 md:block"><span className="font-sans text-[9px] uppercase tracking-wider text-[#666666] md:hidden">Status</span><span className={`inline-flex rounded-[6px] border px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.09em] ${statusClass(profile.profileStatus)}`}>{profile.profileStatus}</span></div><div className="flex items-center gap-2 md:block"><span className="font-sans text-[9px] uppercase tracking-wider text-[#666666] md:hidden">Source links</span><span className="text-xs text-[#111111]/75">{profile.returnedBusinessRecordCount} returned · {profile.coiRecordCount} COI</span></div><div className="flex items-center gap-2 md:block"><span className="font-sans text-[9px] uppercase tracking-wider text-[#666666] md:hidden">Verified</span><span className="text-xs text-[#666666]">{dateLabel(profile.lastVerifiedDate)}</span></div><ArrowUpRight size={15} className="hidden text-[#666666]/50 group-hover:text-[#111111] md:block" /></Link>)}</div><div className="border-t border-[#DDDDDD] bg-muted/20 px-5 py-3 text-[11px] text-[#666666]" data-testid="text-commercial-risk-profile-result-count">Showing {filtered.length} of {list.length} profiles</div></div>}
         </div>
-        <p className="mt-6 flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]/65"><span className="h-1.5 w-1.5 rounded-[6px] bg-chart-3" /> Operator-maintained · Source evidence remains unchanged</p>
       </div>
     </div>
   );
