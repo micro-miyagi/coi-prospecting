@@ -199,7 +199,7 @@ function EvidenceList({ profile }: { profile: CommercialRiskProfile }) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Supporting evidence</p>
-          <h3 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Linked COIs</h3>
+          <h3 className="mt-2 font-sans text-[12px] font-semibold tracking-[0.12em] text-[#666666]">Linked COIs</h3>
         </div>
         <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] p-2 text-[#111111]">
           <FileCheck2 size={17} />

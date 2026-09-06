@@ -180,7 +180,7 @@ export default function Home() {
         </div>
 
         <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
-          <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">COIs</h3>
+          <h3 className="font-display text-[14px] font-bold tracking-[0.12em] text-[#111111] mb-1">COIs</h3>
           <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-cois">
             {coiRecordsQuery.isLoading || coiRecordsQuery.isError
               ? "—"
