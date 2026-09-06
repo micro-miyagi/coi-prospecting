@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "worker": "node --enable-source-maps ./dist/worker.mjs",
     "worker:reply-scan": "node --enable-source-maps ./dist/worker.mjs reply-scan",
+    "worker:vendor-list": "node --enable-source-maps ./dist/worker.mjs vendor-list",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

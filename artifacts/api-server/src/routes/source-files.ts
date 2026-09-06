@@ -20,6 +20,11 @@ import {
   ObjectStorageService,
 } from "../lib/objectStorage";
 import {
+  readVerifiedSourceFile,
+  sourceFileSelection,
+  SourceFileIntegrityError,
+} from "../lib/source-files";
+import {
   isSupportedSourceFile,
   isValidSourceFilename,
   MAX_SOURCE_FILE_BYTES,
@@ -27,19 +32,6 @@ import {
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
-
-const sourceFileSelection = {
-  id: deliverySourceFilesTable.id,
-  deliveryId: deliverySourceFilesTable.deliveryId,
-  objectPath: deliverySourceFilesTable.objectPath,
-  originalFilename: deliverySourceFilesTable.originalFilename,
-  contentType: deliverySourceFilesTable.contentType,
-  sizeBytes: deliverySourceFilesTable.sizeBytes,
-  sha256: deliverySourceFilesTable.sha256,
-  storageGeneration: deliverySourceFilesTable.storageGeneration,
-  notes: deliverySourceFilesTable.notes,
-  createdAt: deliverySourceFilesTable.createdAt,
-};
 
 function normalizeOptional(value: string | null | undefined) {
   if (value === undefined || value === null) return value;
@@ -187,35 +179,19 @@ router.get(
       return;
     }
 
-    const [sourceFile] = await db
-      .select(sourceFileSelection)
-      .from(deliverySourceFilesTable)
-      .where(eq(deliverySourceFilesTable.id, params.data.id));
-    if (!sourceFile || sourceFile.deliveryId !== params.data.deliveryId) {
-      res.status(404).json({ error: "Source file not found" });
-      return;
-    }
-
     try {
-      const objectFile = await objectStorageService.getObjectEntityFile(
-        sourceFile.objectPath,
+      const verified = await readVerifiedSourceFile(
+        params.data.id,
+        objectStorageService,
       );
-      const [metadata] = await objectFile.getMetadata();
-      const bytes = (await objectFile.download())[0];
-      const sha256 = createHash("sha256").update(bytes).digest("hex");
       if (
-        String(metadata.generation ?? "") !== sourceFile.storageGeneration ||
-        bytes.byteLength !== sourceFile.sizeBytes ||
-        sha256 !== sourceFile.sha256
+        !verified ||
+        verified.sourceFile.deliveryId !== params.data.deliveryId
       ) {
-        req.log.error(
-          { sourceFileId: sourceFile.id },
-          "Source file integrity check failed",
-        );
-        res.status(409).json({ error: "Source file integrity check failed" });
+        res.status(404).json({ error: "Source file not found" });
         return;
       }
-
+      const { sourceFile, bytes } = verified;
       const safeFilename = sourceFile.originalFilename.replace(/["\r\n]/g, "_");
       res.setHeader("Content-Type", sourceFile.contentType);
       res.setHeader("Content-Length", String(bytes.byteLength));
@@ -226,6 +202,14 @@ router.get(
       );
       res.send(bytes);
     } catch (error) {
+      if (error instanceof SourceFileIntegrityError) {
+        req.log.error(
+          { sourceFileId: params.data.id },
+          "Source file integrity check failed",
+        );
+        res.status(409).json({ error: error.message });
+        return;
+      }
       if (error instanceof ObjectNotFoundError) {
         res.status(404).json({ error: "Source file object not found" });
         return;

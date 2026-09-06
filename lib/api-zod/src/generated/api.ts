@@ -75,6 +75,80 @@ export const GetReviewItemResponse = zod.object({
 
 
 /**
+ * Atomically creates Returned Business Records for every valid proposed row and resolves the review.
+ * @summary Approve a proposed Vendor List
+ */
+
+
+
+export const ApproveVendorListParams = zod.object({
+  "id": zod.coerce.string().min(1).describe('Permanent Vendor List review item ID')
+})
+
+export const approveVendorListBodyNotesMax = 2000;
+
+
+
+export const ApproveVendorListBody = zod.object({
+  "confirmed": zod.boolean(),
+  "notes": zod.string().max(approveVendorListBodyNotesMax).nullish()
+})
+
+export const ApproveVendorListResponse = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * Rejects the complete proposal without creating Returned Business Records.
+ * @summary Reject a proposed Vendor List
+ */
+
+
+
+export const RejectVendorListParams = zod.object({
+  "id": zod.coerce.string().min(1).describe('Permanent Vendor List review item ID')
+})
+
+export const rejectVendorListBodyNotesMax = 2000;
+
+
+
+export const RejectVendorListBody = zod.object({
+  "confirmed": zod.boolean(),
+  "notes": zod.string().max(rejectVendorListBodyNotesMax).nullish()
+})
+
+export const RejectVendorListResponse = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+
+
+/**
  * Returns all public entities ordered by official name.
  * @summary List public entities
  */
@@ -10884,5 +10958,25 @@ export const DownloadSourceFileParams = zod.object({
 })
 
 export const DownloadSourceFileResponse = zod.unknown()
+
+
+/**
+ * Enqueues idempotent processing of one preserved CSV Source File. No Returned Business Records are created.
+ * @summary Prepare a CSV Vendor List for review
+ */
+export const PrepareVendorListParams = zod.object({
+  "deliveryId": zod.coerce.string().describe('Permanent delivery ID'),
+  "id": zod.coerce.string().describe('Permanent CSV Source File ID')
+})
+
+export const PrepareVendorListBody = zod.object({
+  "confirmed": zod.boolean()
+})
+
+export const PrepareVendorListResponse = zod.object({
+  "jobId": zod.string(),
+  "sourceFileId": zod.string(),
+  "status": zod.enum(['Pending', 'Running', 'Completed', 'Failed'])
+})
 
 

@@ -193,7 +193,7 @@ export default function ReviewItemsList() {
                   Review items
                 </h1>
                 <span className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF]/70 px-2.5 py-1 font-sans text-[9px] uppercase tracking-[0.12em] text-[#666666]">
-                  Read only
+                   Vendor List actions
                 </span>
               </div>
               <p className="mt-3 max-w-[610px] text-[14px] text-[#666666]">
@@ -209,7 +209,7 @@ export default function ReviewItemsList() {
                 {isLoading ? 'Reading queue…' : `${openCount} open for review`}
               </p>
               <p className="mt-1 text-[11px] text-[#666666]">
-                No approval actions available here
+                 Vendor Lists can be approved from their detail page
               </p>
             </div>
           </div>
@@ -450,7 +450,7 @@ export default function ReviewItemsList() {
         </div>
         <p className="mt-6 flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]/65">
           <span className="h-1.5 w-1.5 rounded-[6px] bg-chart-3" />
-          Shared queue · Read-only inspection surface
+           Shared queue · Vendor List decisions are explicitly confirmed
         </p>
       </div>
     </div>

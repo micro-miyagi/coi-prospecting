@@ -6,6 +6,7 @@ import {
 } from '@workspace/api-client-react';
 import type { ReviewItem } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { VendorListReview } from '@/components/vendor-list-review';
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return 'Not recorded';
@@ -176,11 +177,16 @@ export default function ReviewItemDetail() {
                   {item.status}
                 </span>
                 <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                  Read-only inspection
+                   {item.reviewType === 'stage-one-vendor-list'
+                     ? 'Operator decision'
+                     : 'Read-only inspection'}
                 </span>
               </div>
             </div>
 
+            {item.reviewType === 'stage-one-vendor-list' ? (
+              <VendorListReview item={item} />
+            ) : (
             <div className="mt-7 grid gap-4 lg:grid-cols-[0.92fr_1.08fr]">
               <section
                 className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-5 sm:px-6"
@@ -276,6 +282,7 @@ export default function ReviewItemDetail() {
                 )}
               </section>
             </div>
+            )}
 
             <section
               className="mt-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-5 sm:px-6"
@@ -301,7 +308,7 @@ export default function ReviewItemDetail() {
 
             <p className="mt-6 flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]/65">
               <span className="h-1.5 w-1.5 rounded-[6px] bg-chart-3" />
-              Shared queue · Source record is read-only
+               Shared queue · Source record remains unchanged
             </p>
           </div>
         )}

@@ -13,6 +13,7 @@ import commercialRiskProfilesRouter from "./commercial-risk-profiles";
 import reviewItemsRouter from "./review-items";
 import stageOneGmailSendRouter from "./stage-one-gmail-send";
 import stageOneGmailReplyScanRouter from "./stage-one-gmail-reply-scan";
+import vendorListsRouter from "./vendor-lists";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(commercialRiskProfilesRouter);
 router.use(reviewItemsRouter);
 router.use(stageOneGmailSendRouter);
 router.use(stageOneGmailReplyScanRouter);
+router.use(vendorListsRouter);
 
 export default router;

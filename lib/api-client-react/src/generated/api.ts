@@ -96,7 +96,10 @@ import type {
   StageOneGmailSendSettings,
   StageOneGmailSendSettingsUpdate,
   UploadUrlRequest,
-  UploadUrlResponse
+  UploadUrlResponse,
+  VendorListDecision,
+  VendorListPreparation,
+  VendorListPreparationInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -365,6 +368,152 @@ export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem
 
 
 
+
+export const getApproveVendorListUrl = (id: string,) => {
+
+
+
+
+  return `/api/review-items/${id}/vendor-list/approve`
+}
+
+/**
+ * Atomically creates Returned Business Records for every valid proposed row and resolves the review.
+ * @summary Approve a proposed Vendor List
+ */
+export const approveVendorList = async (id: string,
+    vendorListDecision: VendorListDecision, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+
+  return customFetch<ReviewItem>(getApproveVendorListUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(vendorListDecision)
+  }
+);}
+
+
+
+
+
+export const getApproveVendorListMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext> => {
+
+const mutationKey = ['approveVendorList'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveVendorList>>, {id: string;data: BodyType<VendorListDecision>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveVendorList(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveVendorListMutationResult = NonNullable<Awaited<ReturnType<typeof approveVendorList>>>
+    export type ApproveVendorListMutationBody = BodyType<VendorListDecision>
+    export type ApproveVendorListMutationError = ErrorType<Error>
+
+    /**
+ * @summary Approve a proposed Vendor List
+ */
+export const useApproveVendorList = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveVendorList>>,
+        TError,
+        {id: string;data: BodyType<VendorListDecision>},
+        TContext
+      > => {
+      return useMutation(getApproveVendorListMutationOptions(options));
+    }
+
+export const getRejectVendorListUrl = (id: string,) => {
+
+
+
+
+  return `/api/review-items/${id}/vendor-list/reject`
+}
+
+/**
+ * Rejects the complete proposal without creating Returned Business Records.
+ * @summary Reject a proposed Vendor List
+ */
+export const rejectVendorList = async (id: string,
+    vendorListDecision: VendorListDecision, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+
+  return customFetch<ReviewItem>(getRejectVendorListUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(vendorListDecision)
+  }
+);}
+
+
+
+
+
+export const getRejectVendorListMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext> => {
+
+const mutationKey = ['rejectVendorList'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectVendorList>>, {id: string;data: BodyType<VendorListDecision>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectVendorList(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectVendorListMutationResult = NonNullable<Awaited<ReturnType<typeof rejectVendorList>>>
+    export type RejectVendorListMutationBody = BodyType<VendorListDecision>
+    export type RejectVendorListMutationError = ErrorType<Error>
+
+    /**
+ * @summary Reject a proposed Vendor List
+ */
+export const useRejectVendorList = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rejectVendorList>>,
+        TError,
+        {id: string;data: BodyType<VendorListDecision>},
+        TContext
+      > => {
+      return useMutation(getRejectVendorListMutationOptions(options));
+    }
 
 export const getListPublicEntitiesUrl = () => {
 
@@ -7293,4 +7442,79 @@ export function useDownloadSourceFile<TData = Awaited<ReturnType<typeof download
 
 
 
+
+export const getPrepareVendorListUrl = (deliveryId: string,
+    id: string,) => {
+
+
+
+
+  return `/api/deliveries/${deliveryId}/source-files/${id}/vendor-list`
+}
+
+/**
+ * Enqueues idempotent processing of one preserved CSV Source File. No Returned Business Records are created.
+ * @summary Prepare a CSV Vendor List for review
+ */
+export const prepareVendorList = async (deliveryId: string,
+    id: string,
+    vendorListPreparationInput: VendorListPreparationInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorListPreparation> => {
+
+  return customFetch<VendorListPreparation>(getPrepareVendorListUrl(deliveryId,id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(vendorListPreparationInput)
+  }
+);}
+
+
+
+
+
+export const getPrepareVendorListMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareVendorList>>, TError,{deliveryId: string;id: string;data: BodyType<VendorListPreparationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareVendorList>>, TError,{deliveryId: string;id: string;data: BodyType<VendorListPreparationInput>}, TContext> => {
+
+const mutationKey = ['prepareVendorList'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareVendorList>>, {deliveryId: string;id: string;data: BodyType<VendorListPreparationInput>}> = (props) => {
+          const {deliveryId,id,data} = props ?? {};
+
+          return  prepareVendorList(deliveryId,id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareVendorListMutationResult = NonNullable<Awaited<ReturnType<typeof prepareVendorList>>>
+    export type PrepareVendorListMutationBody = BodyType<VendorListPreparationInput>
+    export type PrepareVendorListMutationError = ErrorType<Error>
+
+    /**
+ * @summary Prepare a CSV Vendor List for review
+ */
+export const usePrepareVendorList = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareVendorList>>, TError,{deliveryId: string;id: string;data: BodyType<VendorListPreparationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof prepareVendorList>>,
+        TError,
+        {deliveryId: string;id: string;data: BodyType<VendorListPreparationInput>},
+        TContext
+      > => {
+      return useMutation(getPrepareVendorListMutationOptions(options));
+    }
 

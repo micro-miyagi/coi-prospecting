@@ -23,6 +23,11 @@ import {
   enqueueStageOneGmailReplyScan,
   STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
 } from "./lib/stage-one-gmail-reply-scan";
+import {
+  processVendorListJob,
+  VENDOR_LIST_JOB_TYPE,
+  VendorListError,
+} from "./lib/vendor-list-proposals";
 
 export interface WorkerHandlerContext {
   workerId: string;
@@ -134,7 +139,10 @@ export async function runWorkerOnce(
         workerId,
         error: message,
         retryDelayMs,
-        retryable: error instanceof StageOneGmailSendError ? error.retryable : true,
+        retryable:
+          error instanceof StageOneGmailSendError
+            ? error.retryable
+            : !(error instanceof VendorListError),
       });
       workerLogger.error(
         {
@@ -242,11 +250,27 @@ export async function runStageOneGmailReplyScanWorkerOnce(
   }
 }
 
+/** Executes queued Vendor List parsing without creating authoritative records. */
+export async function runVendorListWorkerOnce(
+  options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
+) {
+  return runWorkerOnce({
+    ...options,
+    jobType: VENDOR_LIST_JOB_TYPE,
+    handlers: {
+      [VENDOR_LIST_JOB_TYPE]: (job) => processVendorListJob(job),
+    },
+  });
+}
+
 export async function runWorkerProcess(options: RunOnceOptions = {}) {
   try {
     if (process.argv.includes("reply-scan")) {
       await enqueueStageOneGmailReplyScan();
       return await runStageOneGmailReplyScanWorkerOnce(options);
+    }
+    if (process.argv.includes("vendor-list")) {
+      return await runVendorListWorkerOnce(options);
     }
     return await runStageOneGmailWorkerOnce(options);
   } finally {

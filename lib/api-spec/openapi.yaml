@@ -108,6 +108,96 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /review-items/{id}/vendor-list/approve:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent Vendor List review item ID
+        schema:
+          type: string
+          minLength: 1
+    post:
+      operationId: approveVendorList
+      tags: [review-items]
+      summary: Approve a proposed Vendor List
+      description: Atomically creates Returned Business Records for every valid proposed row and resolves the review.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorListDecision"
+      responses:
+        "200":
+          description: Resolved Vendor List review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewItem"
+        "400":
+          description: Invalid or unconfirmed decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Review item or evidence record not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Review is not open, contains invalid rows, or evidence changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /review-items/{id}/vendor-list/reject:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent Vendor List review item ID
+        schema:
+          type: string
+          minLength: 1
+    post:
+      operationId: rejectVendorList
+      tags: [review-items]
+      summary: Reject a proposed Vendor List
+      description: Rejects the complete proposal without creating Returned Business Records.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorListDecision"
+      responses:
+        "200":
+          description: Rejected Vendor List review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewItem"
+        "400":
+          description: Invalid or unconfirmed decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Review item not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Review is not an open Vendor List proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /public-entities:
     get:
       operationId: listPublicEntities
@@ -2899,6 +2989,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /deliveries/{deliveryId}/source-files/{id}/vendor-list:
+    parameters:
+      - name: deliveryId
+        in: path
+        required: true
+        description: Permanent delivery ID
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        description: Permanent CSV Source File ID
+        schema:
+          type: string
+    post:
+      operationId: prepareVendorList
+      tags: [source-files]
+      summary: Prepare a CSV Vendor List for review
+      description: Enqueues idempotent processing of one preserved CSV Source File. No Returned Business Records are created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorListPreparationInput"
+      responses:
+        "200":
+          description: Existing or newly queued processing job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorListPreparation"
+        "400":
+          description: Invalid, non-CSV, or unconfirmed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Delivery or Source File not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -2963,6 +3097,43 @@ components:
         - createdAt
         - updatedAt
         - resolvedAt
+    VendorListDecision:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        notes:
+          type: ["string", "null"]
+          maxLength: 2000
+      required:
+        - confirmed
+    VendorListPreparationInput:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+      required:
+        - confirmed
+    VendorListPreparation:
+      type: object
+      properties:
+        jobId:
+          type: string
+        sourceFileId:
+          type: string
+        status:
+          $ref: "#/components/schemas/ProcessingJobStatus"
+      required:
+        - jobId
+        - sourceFileId
+        - status
+    ProcessingJobStatus:
+      type: string
+      enum:
+        - Pending
+        - Running
+        - Completed
+        - Failed
     PublicEntity:
       type: object
       properties:

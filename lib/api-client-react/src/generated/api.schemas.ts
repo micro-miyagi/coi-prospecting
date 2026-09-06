@@ -47,6 +47,35 @@ export interface ReviewItem {
   resolvedAt: string | null;
 }
 
+export interface VendorListDecision {
+  confirmed: boolean;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  notes?: string | null;
+}
+
+export interface VendorListPreparationInput {
+  confirmed: boolean;
+}
+
+export type ProcessingJobStatus = typeof ProcessingJobStatus[keyof typeof ProcessingJobStatus];
+
+
+export const ProcessingJobStatus = {
+  Pending: 'Pending',
+  Running: 'Running',
+  Completed: 'Completed',
+  Failed: 'Failed',
+} as const;
+
+export interface VendorListPreparation {
+  jobId: string;
+  sourceFileId: string;
+  status: ProcessingJobStatus;
+}
+
 export interface PublicEntity {
   /** Permanent public entity ID */
   id: string;

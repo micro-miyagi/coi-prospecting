@@ -81,7 +81,7 @@ function DetailView({ delivery, onEdit }: { delivery: Delivery; onEdit: () => vo
         </section>
       </div>
 
-      <SourceFilesSection deliveryId={delivery.id} />
+      <SourceFilesSection deliveryId={delivery.id} request={delivery.recordsRequest} />
 
       <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-7" data-testid="card-delivery-notes">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"><div><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Working context</p><h2 className="mt-2 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Notes</h2></div><Button variant="outline" size="sm" className="gap-2 self-start" onClick={onEdit} data-testid="button-edit-delivery-notes"><Edit3 size={14} /> Edit</Button></div>

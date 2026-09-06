@@ -36,3 +36,21 @@ test("Review Queue UI keeps the routed read-only surface wired", async () => {
     /button-(approve|reject|resolve)|use(Create|Update|Delete).*ReviewItem/i,
   );
 });
+
+test("Vendor List proposals have narrowly scoped preparation and decision controls", async () => {
+  const [sourceFiles, detail, vendorReview] = await Promise.all([
+    source("./components/source-files-section.tsx"),
+    source("./pages/review-item-detail.tsx"),
+    source("./components/vendor-list-review.tsx"),
+  ]);
+
+  assert.match(sourceFiles, /Prepare vendor list/);
+  assert.match(sourceFiles, /dialog-prepare-vendor-list/);
+  assert.match(sourceFiles, /request\.shortTitle/);
+  assert.match(detail, /stage-one-vendor-list/);
+  assert.match(vendorReview, /Approve Vendor List/);
+  assert.match(vendorReview, /Reject Vendor List/);
+  assert.match(vendorReview, /Invalid rows prevent approval/);
+  assert.match(vendorReview, /useApproveVendorList/);
+  assert.match(vendorReview, /useRejectVendorList/);
+});

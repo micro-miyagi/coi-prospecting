@@ -1,15 +1,27 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, FileArchive, FileSpreadsheet, FileText, LoaderCircle, Plus, Upload, X } from 'lucide-react';
+import { Download, FileArchive, FileSpreadsheet, FileText, ListChecks, LoaderCircle, Plus, Upload, X } from 'lucide-react';
 import {
   getDownloadSourceFileUrl,
   getListSourceFilesQueryKey,
   useCreateSourceFile,
   useListSourceFiles,
   useRequestUploadUrl,
+  usePrepareVendorList,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 const MAX_SOURCE_FILE_BYTES = 100 * 1024 * 1024;
 const ACCEPTED_EXTENSIONS = ['pdf', 'csv', 'tsv', 'xls', 'xlsx', 'zip'];
@@ -59,13 +71,21 @@ function formatDateTime(value: string) {
   }).format(date);
 }
 
-export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
+export function SourceFilesSection({
+  deliveryId,
+  request,
+}: {
+  deliveryId: string;
+  request: { id: string; shortTitle: string };
+}) {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [activeFilename, setActiveFilename] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [vendorListSource, setVendorListSource] = useState<(typeof sourceFiles)[number] | null>(null);
+  const { toast } = useToast();
   const sourceFilesQueryKey = useMemo(
     () => getListSourceFilesQueryKey(deliveryId),
     [deliveryId],
@@ -76,6 +96,29 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
   );
   const requestUploadUrl = useRequestUploadUrl();
   const createSourceFile = useCreateSourceFile();
+  const prepareVendorList = usePrepareVendorList();
+
+  const confirmVendorList = async () => {
+    if (!vendorListSource) return;
+    try {
+      const queued = await prepareVendorList.mutateAsync({
+        deliveryId,
+        id: vendorListSource.id,
+        data: { confirmed: true },
+      });
+      toast({
+        title: 'Vendor List preparation queued',
+        description: `Job ${queued.jobId} will verify and parse ${vendorListSource.originalFilename}.`,
+      });
+      setVendorListSource(null);
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Vendor List could not be queued',
+        description: error instanceof Error ? error.message : 'Please try again.',
+      });
+    }
+  };
 
   const selectFiles = (files: FileList | null) => {
     if (!files) return;
@@ -311,7 +354,13 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
                         )}
                       </div>
                     </div>
-                    <Button asChild variant="outline" size="sm" className="gap-2 self-start">
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                    {sourceFile.originalFilename.toLowerCase().endsWith('.csv') && (
+                      <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => setVendorListSource(sourceFile)} data-testid={`prepare-vendor-list-${sourceFile.id}`}>
+                        <ListChecks size={14} /> Prepare vendor list
+                      </Button>
+                    )}
+                    <Button asChild variant="outline" size="sm" className="gap-2">
                       <a
                         href={getDownloadSourceFileUrl(deliveryId, sourceFile.id)}
                         download={sourceFile.originalFilename}
@@ -320,6 +369,7 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
                         <Download size={14} /> Download
                       </a>
                     </Button>
+                    </div>
                   </div>
                 </article>
               );
@@ -327,6 +377,29 @@ export function SourceFilesSection({ deliveryId }: { deliveryId: string }) {
           </div>
         )}
       </div>
+      <AlertDialog open={vendorListSource !== null} onOpenChange={(open) => !open && setVendorListSource(null)}>
+        <AlertDialogContent data-testid="dialog-prepare-vendor-list">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Prepare this Vendor List?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The worker will verify and parse this preserved CSV into one Review Queue item. No Returned Business Records will be created yet.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {vendorListSource && (
+            <dl className="space-y-3 rounded-md border bg-muted/20 p-4 text-sm">
+              <div><dt className="text-xs text-[#666666]">Request</dt><dd>{request.shortTitle} · {request.id}</dd></div>
+              <div><dt className="text-xs text-[#666666]">Delivery</dt><dd>{deliveryId}</dd></div>
+              <div><dt className="text-xs text-[#666666]">Source File</dt><dd className="break-all">{vendorListSource.originalFilename} · {vendorListSource.id}</dd></div>
+            </dl>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(event) => { event.preventDefault(); void confirmVendorList(); }} disabled={prepareVendorList.isPending} data-testid="button-confirm-prepare-vendor-list">
+              {prepareVendorList.isPending ? 'Queueing…' : 'Prepare vendor list'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
