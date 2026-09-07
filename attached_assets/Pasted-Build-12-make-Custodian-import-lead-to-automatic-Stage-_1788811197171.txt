@@ -1,0 +1,71 @@
+Build 12: make Custodian import lead to automatic Stage 1 sending.
+
+The intended experience is: import a CSV, choose the request period, and start once. The app handles request creation, Gmail preparation, and controlled sending in the background.
+
+Inspect the current code first. Reuse the existing import, Stage 1 template, request services, Gmail safeguards, queue, and worker.
+
+1. Provide one clear start action.
+
+After importing Custodians, let me choose the request period and start Stage 1 for those Custodians using the existing pages.
+
+Show the selected Custodians, request period, and sending consequences. Do not require separate Create requests, Create Gmail drafts, Approve drafts, and Queue actions.
+
+Make the start action’s effect on a paused queue explicit. Do not silently release unrelated queued work.
+
+Do not automatically enroll every existing Custodian or approve unrelated existing drafts.
+
+2. Automate the routine steps.
+
+For eligible Custodians in the started group:
+
+* Create the Stage 1 Request using the existing fixed template.
+* Prepare its Gmail message.
+* Complete the existing readiness checks automatically.
+* Queue it for controlled sending.
+
+This intentionally replaces routine manual draft approval for requests generated through this flow. Retain recipient validation, duplicate prevention, sending limits, sending windows, reconciliation, and handling of uncertain send results.
+
+Invalid contacts, portal-only Custodians, and other blocked items should show a short reason and remain unsent. Other eligible items should continue.
+
+Do not add AI calls for filling the fixed template.
+
+3. Make background execution work.
+
+Configure recurring execution of the existing worker through a supported Replit background or scheduled mechanism.
+
+Processing must continue without an open browser. Repeated runs, overlapping runs, and restarts must not create duplicate requests or emails.
+
+Use the existing queue and worker. Do not create another queue or orchestration framework.
+
+Prepare the required deployment configuration. If activation requires a publishing step, state exactly what remains. Do not report production execution as verified unless actual production runs confirm it.
+
+4. Keep this bounded.
+
+Preserve the current data model and working features, adding only necessary fields if existing records cannot track the started group.
+
+Keep manual controls available for recovery, but remove them from the normal start flow once that flow works.
+
+Do not add Stage 2, reply processing, document extraction, Excel import, or unrelated UI changes in this task.
+
+Do not send live email during implementation or testing. Keep the operational queue paused and the application private. Do not publish.
+
+5. Verify the complete path.
+
+Use existing test helpers, isolated test records, and fake Gmail operations.
+
+Prove that:
+
+* Only the selected Custodians enter the automatic flow.
+* Each eligible Request produces exactly one fake send.
+* Retries and repeated worker runs do not duplicate requests or sends.
+* Pause state, sending windows, and daily limits are respected.
+* Blocked items remain unsent.
+* Unrelated records, jobs, and operational settings remain unchanged.
+
+Visually check the import-to-start flow and resulting request statuses.
+
+Run focused affected tests, the Gmail worker tests, `pnpm run typecheck`, `PORT=4173 BASE_PATH=/ NODE_ENV=production pnpm run build`, and `/api/healthz`.
+
+Commit and push. Confirm identical Replit and GitHub tracked file trees and a clean workspace.
+
+Report what works, verification results, final commit SHA, synchronization, and the exact deployment steps remaining. Distinguish development verification from production verification. Stop when this task is complete.
