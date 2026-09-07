@@ -57,6 +57,8 @@ import {
   ListCompanyWebsitesParams,
   ListCompanyWebsitesResponse,
   ListCompaniesResponse,
+  ListVendorWorkingListQueryParams,
+  ListVendorWorkingListResponse,
   UpdateCompanyAlternateNameBody,
   UpdateCompanyAlternateNameParams,
   UpdateCompanyAlternateNameResponse,
@@ -222,6 +224,25 @@ const connectedRecordSelection = {
     sizeBytes: deliverySourceFilesTable.sizeBytes,
     sha256: deliverySourceFilesTable.sha256,
     createdAt: deliverySourceFilesTable.createdAt,
+  },
+};
+
+const workingListRecordSelection = {
+  id: returnedBusinessRecordsTable.id,
+  businessName: returnedBusinessRecordsTable.businessName,
+  vendorNumber: returnedBusinessRecordsTable.vendorNumber,
+  companyId: returnedBusinessRecordsTable.companyId,
+  excludedAt: returnedBusinessRecordsTable.excludedAt,
+  publicEntity: {
+    id: publicEntitiesTable.id,
+    officialName: publicEntitiesTable.officialName,
+    city: publicEntitiesTable.city,
+    state: publicEntitiesTable.state,
+  },
+  recordsRequest: {
+    id: recordsRequestsTable.id,
+    shortTitle: recordsRequestsTable.shortTitle,
+    state: recordsRequestsTable.state,
   },
 };
 
@@ -570,7 +591,7 @@ async function findCompanyOrRespond(id: string, res: Response) {
   return company;
 }
 
-router.get("/companies", async (_req, res): Promise<void> => {
+async function listCompanySummaries() {
   const [
     companies,
     linkedRecords,
@@ -642,9 +663,7 @@ router.get("/companies", async (_req, res): Promise<void> => {
     websitesByCompany.set(website.companyId, current);
   }
 
-  res.json(
-    ListCompaniesResponse.parse(
-      companies.map((company) => ({
+  return companies.map((company) => ({
         ...company,
         alternateNames: namesByCompany.get(company.id) ?? [],
         businessClassifications: classificationsByCompany.get(company.id) ?? [],
@@ -652,7 +671,76 @@ router.get("/companies", async (_req, res): Promise<void> => {
         contacts: contactsByCompany.get(company.id) ?? [],
         websites: websitesByCompany.get(company.id) ?? [],
         returnedBusinessRecordCount: counts.get(company.id) ?? 0,
-      })),
+      }));
+}
+
+router.get("/companies", async (_req, res): Promise<void> => {
+  res.json(ListCompaniesResponse.parse(await listCompanySummaries()));
+});
+
+router.get("/companies/working-list", async (req, res): Promise<void> => {
+  const query = ListVendorWorkingListQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+  const excluded = query.data.excluded ?? false;
+  const [companies, records] = await Promise.all([
+    listCompanySummaries(),
+    db
+      .select(workingListRecordSelection)
+      .from(returnedBusinessRecordsTable)
+      .innerJoin(
+        publicEntitiesTable,
+        eq(returnedBusinessRecordsTable.publicEntityId, publicEntitiesTable.id),
+      )
+      .innerJoin(
+        recordsRequestsTable,
+        eq(returnedBusinessRecordsTable.recordsRequestId, recordsRequestsTable.id),
+      )
+      .where(
+        excluded
+          ? sql`${returnedBusinessRecordsTable.excludedAt} is not null`
+          : isNull(returnedBusinessRecordsTable.excludedAt),
+      )
+      .orderBy(
+        asc(returnedBusinessRecordsTable.businessName),
+        asc(returnedBusinessRecordsTable.createdAt),
+      ),
+  ]);
+
+  const recordsByCompany = new Map<string, typeof records>();
+  const unlinked = [];
+  for (const record of records) {
+    if (record.companyId) {
+      const current = recordsByCompany.get(record.companyId) ?? [];
+      current.push(record);
+      recordsByCompany.set(record.companyId, current);
+    } else {
+      unlinked.push(record);
+    }
+  }
+  const companyItems = companies
+    .filter((company) => !excluded || recordsByCompany.has(company.id))
+    .map((company) => ({
+      kind: "company" as const,
+      id: company.id,
+      displayName: company.legalName,
+      company,
+      returnedBusinessRecords: recordsByCompany.get(company.id) ?? [],
+    }));
+  const unlinkedItems = unlinked.map((record) => ({
+    kind: "returnedBusinessRecord" as const,
+    id: record.id,
+    displayName: record.businessName,
+    company: null,
+    returnedBusinessRecords: [record],
+  }));
+  res.json(
+    ListVendorWorkingListResponse.parse(
+      [...companyItems, ...unlinkedItems].sort((a, b) =>
+        a.displayName.localeCompare(b.displayName),
+      ),
     ),
   );
 });

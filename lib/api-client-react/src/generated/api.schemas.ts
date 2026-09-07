@@ -871,6 +871,8 @@ export interface ReturnedBusinessRecord {
   sourceFileId: string | null;
   /** @nullable */
   companyId: string | null;
+  /** @nullable */
+  excludedAt: string | null;
   sourceFile: ReturnedSourceFileReference | null;
   createdAt: string;
   updatedAt: string;
@@ -928,35 +930,17 @@ export interface ReturnedBusinessRecordUpdate {
   deliveryId?: string | null;
   /** @nullable */
   sourceFileId?: string | null;
+  /** @nullable */
+  excludedAt?: string | null;
 }
 
-export interface CompanyCoiRecordReference {
-  id: string;
-  insuredName: string;
-  sourceFileId: string;
-  /** @nullable */
-  certificateIssueDate: string | null;
-  /** @nullable */
-  sourceLocation: string | null;
-}
+export type VendorWorkingListItemKind = typeof VendorWorkingListItemKind[keyof typeof VendorWorkingListItemKind];
 
-export interface CompanyReturnedBusinessRecord {
-  /** Permanent returned business record ID */
-  id: string;
-  companyId: string;
-  businessName: string;
-  publicEntityId: string;
-  publicEntity: PublicEntityReference;
-  recordsRequestId: string;
-  recordsRequest: RecordsRequestReference;
-  /** @nullable */
-  deliveryId: string | null;
-  delivery: ReturnedDeliveryReference | null;
-  /** @nullable */
-  sourceFileId: string | null;
-  sourceFile: ReturnedSourceFileReference | null;
-  coiRecords: CompanyCoiRecordReference[];
-}
+
+export const VendorWorkingListItemKind = {
+  company: 'company',
+  returnedBusinessRecord: 'returnedBusinessRecord',
+} as const;
 
 export interface CompanyAlternateName {
   /** Internal alternate name record ID */
@@ -966,16 +950,6 @@ export interface CompanyAlternateName {
   name: string;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface CompanyAlternateNameInput {
-  /** @minLength 1 */
-  name: string;
-}
-
-export interface CompanyAlternateNameUpdate {
-  /** @minLength 1 */
-  name?: string;
 }
 
 export type CompanyBusinessClassificationRecordClassificationSystem = typeof CompanyBusinessClassificationRecordClassificationSystem[keyof typeof CompanyBusinessClassificationRecordClassificationSystem];
@@ -998,33 +972,6 @@ export interface CompanyBusinessClassificationRecord {
   createdAt: string;
   updatedAt: string;
 }
-
-export type CompanyBusinessClassificationRecordInputClassificationSystem = typeof CompanyBusinessClassificationRecordInputClassificationSystem[keyof typeof CompanyBusinessClassificationRecordInputClassificationSystem];
-
-
-export const CompanyBusinessClassificationRecordInputClassificationSystem = {
-  NAICS: 'NAICS',
-} as const;
-
-export type CompanyBusinessClassificationRecordInput = ({
-  /** @minLength 1 */
-  classificationCode: string;
-} & ({
-  classificationSystem: CompanyBusinessClassificationRecordInputClassificationSystem;
-  /** @nullable */
-  classificationCode?: string | null;
-  /** @nullable */
-  classificationDescription?: string | null;
-})) | ({
-  /** @minLength 1 */
-  classificationDescription: string;
-} & ({
-  classificationSystem: CompanyBusinessClassificationRecordInputClassificationSystem;
-  /** @nullable */
-  classificationCode?: string | null;
-  /** @nullable */
-  classificationDescription?: string | null;
-}));
 
 /**
  * @nullable
@@ -1062,42 +1009,6 @@ export interface CompanyAddressRecord {
   updatedAt: string;
 }
 
-/**
- * @nullable
- */
-export type CompanyAddressRecordInputAddressType = typeof CompanyAddressRecordInputAddressType[keyof typeof CompanyAddressRecordInputAddressType] | null;
-
-
-export const CompanyAddressRecordInputAddressType = {
-  Insured: 'Insured',
-  Business: 'Business',
-  Mailing: 'Mailing',
-  Other: 'Other',
-} as const;
-
-/**
- * At least one address field other than addressType must contain a value.
- */
-export interface CompanyAddressRecordInput {
-  /** @nullable */
-  addressType?: CompanyAddressRecordInputAddressType;
-  /** @nullable */
-  addressLine1?: string | null;
-  /** @nullable */
-  addressLine2?: string | null;
-  /** @nullable */
-  city?: string | null;
-  /**
-     * If provided, must be a two-letter state code; the server stores it in uppercase.
-     * @nullable
-     */
-  state?: string | null;
-  /** @nullable */
-  zipCode?: string | null;
-  /** @nullable */
-  country?: string | null;
-}
-
 export interface CompanyContactPhone {
   /** Internal contact phone value ID */
   id: string;
@@ -1106,26 +1017,6 @@ export interface CompanyContactPhone {
   value: string;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface CompanyWebsite {
-  /** Internal Website value ID */
-  id: string;
-  /** Permanent company ID */
-  companyId: string;
-  url: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CompanyWebsiteInput {
-  /** @minLength 1 */
-  url: string;
-}
-
-export interface CompanyWebsiteUpdate {
-  /** @minLength 1 */
-  url?: string;
 }
 
 export interface CompanyContactEmail {
@@ -1153,30 +1044,14 @@ export interface CompanyContactRecord {
   updatedAt: string;
 }
 
-/**
- * At least one representative, title, phone, or email value must be supplied.
- */
-export interface CompanyContactRecordInput {
-  /** @nullable */
-  companyRepresentative?: string | null;
-  /** @nullable */
-  representativeTitle?: string | null;
-  /** @items.minLength 1 */
-  phones?: string[];
-  /** @items.minLength 1 */
-  emails?: string[];
-}
-
-export interface CompanyContactRecordUpdate {
-  /** @nullable */
-  companyRepresentative?: string | null;
-  /** @nullable */
-  representativeTitle?: string | null;
-}
-
-export interface CompanyContactValueInput {
-  /** @minLength 1 */
-  value: string;
+export interface CompanyWebsite {
+  /** Internal Website value ID */
+  id: string;
+  /** Permanent company ID */
+  companyId: string;
+  url: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface CompanySummary {
@@ -1215,6 +1090,164 @@ export interface CompanySummary {
   returnedBusinessRecordCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface VendorWorkingListRecord {
+  id: string;
+  businessName: string;
+  /** @nullable */
+  vendorNumber: string | null;
+  /** @nullable */
+  companyId: string | null;
+  /** @nullable */
+  excludedAt: string | null;
+  publicEntity: PublicEntityReference;
+  recordsRequest: RecordsRequestReference;
+}
+
+export interface VendorWorkingListItem {
+  kind: VendorWorkingListItemKind;
+  id: string;
+  displayName: string;
+  company: CompanySummary | null;
+  returnedBusinessRecords: VendorWorkingListRecord[];
+}
+
+export interface CompanyCoiRecordReference {
+  id: string;
+  insuredName: string;
+  sourceFileId: string;
+  /** @nullable */
+  certificateIssueDate: string | null;
+  /** @nullable */
+  sourceLocation: string | null;
+}
+
+export interface CompanyReturnedBusinessRecord {
+  /** Permanent returned business record ID */
+  id: string;
+  companyId: string;
+  businessName: string;
+  publicEntityId: string;
+  publicEntity: PublicEntityReference;
+  recordsRequestId: string;
+  recordsRequest: RecordsRequestReference;
+  /** @nullable */
+  deliveryId: string | null;
+  delivery: ReturnedDeliveryReference | null;
+  /** @nullable */
+  sourceFileId: string | null;
+  sourceFile: ReturnedSourceFileReference | null;
+  coiRecords: CompanyCoiRecordReference[];
+}
+
+export interface CompanyAlternateNameInput {
+  /** @minLength 1 */
+  name: string;
+}
+
+export interface CompanyAlternateNameUpdate {
+  /** @minLength 1 */
+  name?: string;
+}
+
+export type CompanyBusinessClassificationRecordInputClassificationSystem = typeof CompanyBusinessClassificationRecordInputClassificationSystem[keyof typeof CompanyBusinessClassificationRecordInputClassificationSystem];
+
+
+export const CompanyBusinessClassificationRecordInputClassificationSystem = {
+  NAICS: 'NAICS',
+} as const;
+
+export type CompanyBusinessClassificationRecordInput = ({
+  /** @minLength 1 */
+  classificationCode: string;
+} & ({
+  classificationSystem: CompanyBusinessClassificationRecordInputClassificationSystem;
+  /** @nullable */
+  classificationCode?: string | null;
+  /** @nullable */
+  classificationDescription?: string | null;
+})) | ({
+  /** @minLength 1 */
+  classificationDescription: string;
+} & ({
+  classificationSystem: CompanyBusinessClassificationRecordInputClassificationSystem;
+  /** @nullable */
+  classificationCode?: string | null;
+  /** @nullable */
+  classificationDescription?: string | null;
+}));
+
+/**
+ * @nullable
+ */
+export type CompanyAddressRecordInputAddressType = typeof CompanyAddressRecordInputAddressType[keyof typeof CompanyAddressRecordInputAddressType] | null;
+
+
+export const CompanyAddressRecordInputAddressType = {
+  Insured: 'Insured',
+  Business: 'Business',
+  Mailing: 'Mailing',
+  Other: 'Other',
+} as const;
+
+/**
+ * At least one address field other than addressType must contain a value.
+ */
+export interface CompanyAddressRecordInput {
+  /** @nullable */
+  addressType?: CompanyAddressRecordInputAddressType;
+  /** @nullable */
+  addressLine1?: string | null;
+  /** @nullable */
+  addressLine2?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /**
+     * If provided, must be a two-letter state code; the server stores it in uppercase.
+     * @nullable
+     */
+  state?: string | null;
+  /** @nullable */
+  zipCode?: string | null;
+  /** @nullable */
+  country?: string | null;
+}
+
+export interface CompanyWebsiteInput {
+  /** @minLength 1 */
+  url: string;
+}
+
+export interface CompanyWebsiteUpdate {
+  /** @minLength 1 */
+  url?: string;
+}
+
+/**
+ * At least one representative, title, phone, or email value must be supplied.
+ */
+export interface CompanyContactRecordInput {
+  /** @nullable */
+  companyRepresentative?: string | null;
+  /** @nullable */
+  representativeTitle?: string | null;
+  /** @items.minLength 1 */
+  phones?: string[];
+  /** @items.minLength 1 */
+  emails?: string[];
+}
+
+export interface CompanyContactRecordUpdate {
+  /** @nullable */
+  companyRepresentative?: string | null;
+  /** @nullable */
+  representativeTitle?: string | null;
+}
+
+export interface CompanyContactValueInput {
+  /** @minLength 1 */
+  value: string;
 }
 
 export type Company = CompanySummary & {
@@ -1664,5 +1697,12 @@ status?: ReviewItemStatus;
  * @minLength 1
  */
 reviewType?: string;
+};
+
+export type ListVendorWorkingListParams = {
+/**
+ * When true, returns only manually excluded returned records, grouped by their existing company links.
+ */
+excluded?: boolean;
 };
 

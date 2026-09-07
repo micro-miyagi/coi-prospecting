@@ -42,6 +42,7 @@ const returnedBusinessRecordSelection = {
   responsibleDepartment: returnedBusinessRecordsTable.responsibleDepartment,
   sourceLocation: returnedBusinessRecordsTable.sourceLocation,
   notes: returnedBusinessRecordsTable.notes,
+  excludedAt: returnedBusinessRecordsTable.excludedAt,
   publicEntityId: returnedBusinessRecordsTable.publicEntityId,
   publicEntity: {
     id: publicEntitiesTable.id,
@@ -378,7 +379,15 @@ router.patch("/returned-business-records/:id", async (req, res): Promise<void> =
 
     const [updated] = await tx
       .update(returnedBusinessRecordsTable)
-      .set(valuesFromInput(candidate))
+      .set({
+        ...valuesFromInput(candidate),
+        excludedAt:
+          parsed.data.excludedAt === undefined
+            ? existing.excludedAt
+            : parsed.data.excludedAt === null
+              ? null
+              : new Date(parsed.data.excludedAt),
+      })
       .where(eq(returnedBusinessRecordsTable.id, params.data.id))
       .returning({ id: returnedBusinessRecordsTable.id });
     return { kind: "updated" as const, id: updated.id };

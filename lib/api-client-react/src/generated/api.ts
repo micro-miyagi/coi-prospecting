@@ -61,6 +61,7 @@ import type {
   GmailReplyImportInput,
   HealthStatus,
   ListReviewItemsParams,
+  ListVendorWorkingListParams,
   ProfileCoiRecordConnectionInput,
   ProfileReturnedBusinessRecordConnectionInput,
   PublicEntity,
@@ -100,7 +101,8 @@ import type {
   VendorListDecision,
   VendorListHeaders,
   VendorListPreparation,
-  VendorListPreparationInput
+  VendorListPreparationInput,
+  VendorWorkingListItem
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2726,6 +2728,91 @@ export const useUpdateReturnedBusinessRecord = <TError = ErrorType<Error>,
       > => {
       return useMutation(getUpdateReturnedBusinessRecordMutationOptions(options));
     }
+
+export const getListVendorWorkingListUrl = (params?: ListVendorWorkingListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/companies/working-list?${stringifiedParams}` : `/api/companies/working-list`
+}
+
+/**
+ * Returns normalized companies with their manually linked returned records, plus unlinked authoritative returned records. Records are never matched by name.
+ * @summary List the unified vendor working list
+ */
+export const listVendorWorkingList = async (params?: ListVendorWorkingListParams, options?: Parameters<typeof customFetch>[1]): Promise<VendorWorkingListItem[]> => {
+
+  return customFetch<VendorWorkingListItem[]>(getListVendorWorkingListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVendorWorkingListQueryKey = (params?: ListVendorWorkingListParams,) => {
+    return [
+    `/api/companies/working-list`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListVendorWorkingListQueryOptions = <TData = Awaited<ReturnType<typeof listVendorWorkingList>>, TError = ErrorType<unknown>>(params?: ListVendorWorkingListParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVendorWorkingList>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVendorWorkingListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVendorWorkingList>>> = ({ signal }) => listVendorWorkingList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVendorWorkingList>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListVendorWorkingListQueryResult = NonNullable<Awaited<ReturnType<typeof listVendorWorkingList>>>
+export type ListVendorWorkingListQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the unified vendor working list
+ */
+
+export function useListVendorWorkingList<TData = Awaited<ReturnType<typeof listVendorWorkingList>>, TError = ErrorType<unknown>>(
+ params?: ListVendorWorkingListParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVendorWorkingList>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListVendorWorkingListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListCoiRecordsUrl = () => {
 

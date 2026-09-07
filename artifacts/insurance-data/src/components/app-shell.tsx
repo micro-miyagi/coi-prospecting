@@ -49,9 +49,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isHome = location === '/';
   const isCustodians = location.startsWith('/public-entities');
-  const isVendors = location.startsWith('/companies');
+  const isVendors =
+    location.startsWith('/companies') ||
+    location.startsWith('/returned-business-records');
   const isRequests = location.startsWith("/records-requests") || location.startsWith("/deliveries");
-  const isVendorLists = location.startsWith('/returned-business-records');
   const isCOIs = location.startsWith('/coi-records');
   const isReview = location.startsWith('/review-items');
   const isRisk = location.startsWith('/commercial-risk-profiles');
@@ -68,7 +69,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>Home</Link>
       <Link href="/public-entities" className={navItemClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
       <Link href="/companies" className={navItemClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-vendors" : "link-vendors-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
-      <Link href="/returned-business-records" className={navItemClass(isVendorLists)} data-testid={idSuffix === "desktop" ? "link-returned-business-records" : "link-returned-business-records-mobile"} aria-current={isVendorLists ? "page" : undefined}>Vendor Lists</Link>
       <Link href="/coi-records" className={navItemClass(isCOIs)} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
       <Link href="/records-requests" className={navItemClass(isRequests)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
       <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"} aria-current={isReview ? "page" : undefined}>Review Queue</Link>

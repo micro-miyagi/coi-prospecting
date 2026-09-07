@@ -31,4 +31,6 @@ export interface ReturnedBusinessRecordUpdate {
   deliveryId?: string | null;
   /** @nullable */
   sourceFileId?: string | null;
+  /** @nullable */
+  excludedAt?: Date | null;
 }

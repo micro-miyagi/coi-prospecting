@@ -1,13 +1,17 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, CalendarDays, CheckCircle2, Download, Edit3, FileArchive, FileText, MapPin, PencilLine } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CalendarDays, CheckCircle2, Download, Edit3, FileArchive, FileText, Link2, MapPin, PencilLine, Plus } from 'lucide-react';
 import { Link, useLocation, useParams } from 'wouter';
 import {
   getDownloadSourceFileUrl,
   getGetReturnedBusinessRecordQueryKey,
+  getListCompaniesQueryKey,
   getListReturnedBusinessRecordsQueryKey,
   getListRecordsRequestReturnedBusinessRecordsQueryKey,
+  getListVendorWorkingListQueryKey,
+  useConnectCompanyReturnedBusinessRecord,
   useGetReturnedBusinessRecord,
+  useListCompanies,
   useUpdateReturnedBusinessRecord,
 } from '@workspace/api-client-react';
 import type { ReturnedBusinessRecord } from '@workspace/api-client-react';
@@ -52,6 +56,58 @@ function DetailView({ record, onEdit }: { record: ReturnedBusinessRecord; onEdit
   );
 }
 
+function VendorConnection({ record }: { record: ReturnedBusinessRecord }) {
+  const queryClient = useQueryClient();
+  const { data: companies, isLoading } = useListCompanies();
+  const connect = useConnectCompanyReturnedBusinessRecord();
+  const [companyId, setCompanyId] = useState("");
+  if (record.companyId) {
+    const company = companies?.find((item) => item.id === record.companyId);
+    return (
+      <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6" data-testid="card-returned-business-record-vendor">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Vendor connection</p>
+        <Link href={`/companies/${record.companyId}`} className="mt-3 inline-flex items-center gap-2 font-semibold hover:underline" data-testid="link-returned-business-record-company">
+          {company?.legalName ?? record.companyId} <ArrowUpRight size={14} />
+        </Link>
+      </section>
+    );
+  }
+  const handleConnect = () => {
+    if (!companyId) return;
+    connect.mutate(
+      { id: companyId, data: { returnedBusinessRecordId: record.id } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetReturnedBusinessRecordQueryKey(record.id) });
+          queryClient.invalidateQueries({ queryKey: getListCompaniesQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListVendorWorkingListQueryKey() });
+        },
+      },
+    );
+  };
+  return (
+    <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6" data-testid="card-returned-business-record-vendor">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Vendor connection</p>
+      <p className="mt-2 text-sm text-[#666666]">This record is unlinked. Connect it only after confirming the identity.</p>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <select value={companyId} onChange={(event) => setCompanyId(event.target.value)} disabled={isLoading || connect.isPending} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" data-testid="select-returned-business-record-company">
+          <option value="">{isLoading ? "Loading vendors…" : "Select an existing vendor"}</option>
+          {(companies ?? []).map((company) => <option key={company.id} value={company.id}>{company.legalName} · {company.id}</option>)}
+        </select>
+        <Button onClick={handleConnect} disabled={!companyId || connect.isPending} size="sm" data-testid="button-connect-returned-business-record-company">
+          <Link2 size={14} /> {connect.isPending ? "Connecting…" : "Connect"}
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/companies/new?returnedBusinessRecordId=${encodeURIComponent(record.id)}`} data-testid="link-create-vendor-from-returned-business-record">
+            <Plus size={14} /> Create vendor
+          </Link>
+        </Button>
+      </div>
+      {connect.isError && <p className="mt-3 text-sm text-destructive" data-testid="error-connect-returned-business-record-company">The record could not be connected.</p>}
+    </section>
+  );
+}
+
 export default function ReturnedBusinessRecordDetail() {
   const params = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
@@ -62,13 +118,24 @@ export default function ReturnedBusinessRecordDetail() {
   const updateRecord = useUpdateReturnedBusinessRecord();
   const mutateRef = useRef(updateRecord.mutate);
   mutateRef.current = updateRecord.mutate;
-
-  const handleSubmit = (values: ReturnedBusinessRecordFormValues) => {
-    mutateRef.current({ id, data: returnedBusinessRecordPayload(values) }, { onSuccess: (updated) => { queryClient.setQueryData(getGetReturnedBusinessRecordQueryKey(id), updated); queryClient.invalidateQueries({ queryKey: getListReturnedBusinessRecordsQueryKey() }); queryClient.invalidateQueries({ queryKey: getListRecordsRequestReturnedBusinessRecordsQueryKey(record?.recordsRequestId ?? updated.recordsRequestId) }); queryClient.invalidateQueries({ queryKey: getListRecordsRequestReturnedBusinessRecordsQueryKey(updated.recordsRequestId) }); setEditing(false); } });
+  const setExcluded = (excluded: boolean) => {
+    updateRecord.mutate(
+      { id, data: { excludedAt: excluded ? new Date().toISOString() : null } },
+      {
+        onSuccess: (updated) => {
+          queryClient.setQueryData(getGetReturnedBusinessRecordQueryKey(id), updated);
+          queryClient.invalidateQueries({ queryKey: getListVendorWorkingListQueryKey() });
+        },
+      },
+    );
   };
 
-  return <div ><div ><div className="flex items-center justify-between gap-3"><Link href={record ? `/records-requests/${record.recordsRequest.id}` : '/returned-business-records'} className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-returned-business-record-detail"><ArrowLeft size={14} /> Back to {record ? 'request' : 'returned records'}</Link>{record && !editing && <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-returned-business-record-top"><Edit3 size={14} /> Edit</Button>}</div>{isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !record ? <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-returned-business-record-detail"><h1 className="font-sans text-[24px] font-semibold text-[#111111]">Record unavailable</h1><p className="mt-2 text-sm text-[#666666]">This vendor list entry could not be found or loaded.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-returned-business-record">Try again</Button></div> : <><div className="mt-8 animate-rise-in"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Vendor List entry</p><div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
+  const handleSubmit = (values: ReturnedBusinessRecordFormValues) => {
+    mutateRef.current({ id, data: returnedBusinessRecordPayload(values) }, { onSuccess: (updated) => { queryClient.setQueryData(getGetReturnedBusinessRecordQueryKey(id), updated); queryClient.invalidateQueries({ queryKey: getListReturnedBusinessRecordsQueryKey() }); queryClient.invalidateQueries({ queryKey: getListVendorWorkingListQueryKey() }); queryClient.invalidateQueries({ queryKey: getListRecordsRequestReturnedBusinessRecordsQueryKey(record?.recordsRequestId ?? updated.recordsRequestId) }); queryClient.invalidateQueries({ queryKey: getListRecordsRequestReturnedBusinessRecordsQueryKey(updated.recordsRequestId) }); setEditing(false); } });
+  };
+
+  return <div ><div ><div className="flex items-center justify-between gap-3"><Link href="/companies" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-returned-business-record-detail"><ArrowLeft size={14} /> Back to vendors</Link>{record && !editing && <div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => setExcluded(!record.excludedAt)} disabled={updateRecord.isPending} data-testid="button-toggle-returned-business-record-excluded">{record.excludedAt ? "Restore to vendors" : "Exclude from vendors"}</Button><Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-returned-business-record-top"><Edit3 size={14} /> Edit</Button></div>}</div>{isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !record ? <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-returned-business-record-detail"><h1 className="font-sans text-[24px] font-semibold text-[#111111]">Record unavailable</h1><p className="mt-2 text-sm text-[#666666]">This vendor list entry could not be found or loaded.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-returned-business-record">Try again</Button></div> : <><div className="mt-8 animate-rise-in"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Vendor List entry</p><div className="mt-2 flex items-center gap-2 flex-wrap min-w-0">
 <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-returned-business-record-detail">{editing ? 'Edit returned record' : record.businessName}</h1>
 <HelpTooltip ariaLabel="Help for Vendor List entry details">{editing ? 'Update source-evidence fields while keeping the permanent ID and relationships intact.' : `Permanent source-evidence record · ${record.id}`}</HelpTooltip>
-</div></div><div className="mt-8">{editing ? <div className="max-w-[920px]"><ReturnedBusinessRecordForm record={record} isSaving={updateRecord.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateRecord.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-returned-business-record">We could not save these changes. Please try again.</p>}</div> : <DetailView record={record} onEdit={() => setEditing(true)} />}</div></>}</div></div>;
+</div></div><div className="mt-8">{editing ? <div className="max-w-[920px]"><ReturnedBusinessRecordForm record={record} isSaving={updateRecord.isPending} onSubmit={handleSubmit} onCancel={() => setEditing(false)} />{updateRecord.isError && <p className="mt-4 text-sm text-destructive" data-testid="error-update-returned-business-record">We could not save these changes. Please try again.</p>}</div> : <div className="space-y-5"><VendorConnection record={record} /><DetailView record={record} onEdit={() => setEditing(true)} /></div>}</div></>}</div></div>;
 }

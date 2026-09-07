@@ -41,6 +41,7 @@ export const returnedBusinessRecordsTable = pgTable(
     responsibleDepartment: text("responsible_department"),
     sourceLocation: text("source_location"),
     notes: text("notes"),
+    excludedAt: timestamp("excluded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -1012,6 +1012,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /companies/working-list:
+    get:
+      operationId: listVendorWorkingList
+      tags: [companies]
+      summary: List the unified vendor working list
+      description: Returns normalized companies with their manually linked returned records, plus unlinked authoritative returned records. Records are never matched by name.
+      parameters:
+        - name: excluded
+          in: query
+          required: false
+          description: When true, returns only manually excluded returned records, grouped by their existing company links.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Unified vendor working list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VendorWorkingListItem"
   /coi-records:
     get:
       operationId: listCoiRecords
@@ -4312,6 +4335,9 @@ components:
           type: ["string", "null"]
         companyId:
           type: ["string", "null"]
+        excludedAt:
+          type: ["string", "null"]
+          format: date-time
         sourceFile:
           anyOf:
             - $ref: "#/components/schemas/ReturnedSourceFileReference"
@@ -4341,6 +4367,7 @@ components:
         - sourceFileId
         - sourceFile
         - companyId
+        - excludedAt
         - createdAt
         - updatedAt
     ReturnedBusinessRecordInput:
@@ -4407,6 +4434,59 @@ components:
           type: ["string", "null"]
         sourceFileId:
           type: ["string", "null"]
+        excludedAt:
+          type: ["string", "null"]
+          format: date-time
+    VendorWorkingListItem:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [company, returnedBusinessRecord]
+        id:
+          type: string
+        displayName:
+          type: string
+        company:
+          anyOf:
+            - $ref: "#/components/schemas/CompanySummary"
+            - type: "null"
+        returnedBusinessRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorWorkingListRecord"
+      required:
+        - kind
+        - id
+        - displayName
+        - company
+        - returnedBusinessRecords
+    VendorWorkingListRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        businessName:
+          type: string
+        vendorNumber:
+          type: ["string", "null"]
+        companyId:
+          type: ["string", "null"]
+        excludedAt:
+          type: ["string", "null"]
+          format: date-time
+        publicEntity:
+          $ref: "#/components/schemas/PublicEntityReference"
+        recordsRequest:
+          $ref: "#/components/schemas/RecordsRequestReference"
+      required:
+        - id
+        - businessName
+        - vendorNumber
+        - companyId
+        - excludedAt
+        - publicEntity
+        - recordsRequest
     CompanyCoiRecordReference:
       type: object
       properties:

@@ -4,6 +4,9 @@ import { AlertCircle, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   getListCompaniesQueryKey,
+  getListReturnedBusinessRecordsQueryKey,
+  getListVendorWorkingListQueryKey,
+  useConnectCompanyReturnedBusinessRecord,
   useCreateCompany,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +29,10 @@ export default function CompanyNew() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const createCompany = useCreateCompany();
+  const connectRecord = useConnectCompanyReturnedBusinessRecord();
+  const returnedBusinessRecordId = new URLSearchParams(window.location.search).get(
+    "returnedBusinessRecordId",
+  );
   const mutateRef = useRef(createCompany.mutate);
   mutateRef.current = createCompany.mutate;
 
@@ -37,7 +44,27 @@ export default function CompanyNew() {
           queryClient.invalidateQueries({
             queryKey: getListCompaniesQueryKey(),
           });
-          setLocation(`/companies/${company.id}`);
+          if (returnedBusinessRecordId) {
+            connectRecord.mutate(
+              {
+                id: company.id,
+                data: { returnedBusinessRecordId },
+              },
+              {
+                onSuccess: () => {
+                  queryClient.invalidateQueries({
+                    queryKey: getListReturnedBusinessRecordsQueryKey(),
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: getListVendorWorkingListQueryKey(),
+                  });
+                  setLocation(`/companies/${company.id}`);
+                },
+              },
+            );
+          } else {
+            setLocation(`/companies/${company.id}`);
+          }
         },
       },
     );
@@ -73,16 +100,18 @@ export default function CompanyNew() {
         </div>
         <div className="mt-8">
           <CompanyForm
-            isSaving={createCompany.isPending}
+            isSaving={createCompany.isPending || connectRecord.isPending}
             onSubmit={handleSubmit}
           />
-          {createCompany.isError && (
+          {(createCompany.isError || connectRecord.isError) && (
             <div
               className="mt-4 flex items-center gap-2 rounded-md border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive"
               data-testid="error-create-company"
             >
-              <AlertCircle size={16} />  We couldn’t save this vendor. Check the
-                                        details and try again.
+              <AlertCircle size={16} />{" "}
+              {connectRecord.isError
+                ? "The vendor was created, but the returned record could not be connected. Open the vendor to connect it manually."
+                : "We couldn’t save this vendor. Check the details and try again."}
                                       </div>
           )}
         </div>

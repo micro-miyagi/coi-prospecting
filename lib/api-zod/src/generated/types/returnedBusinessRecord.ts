@@ -40,6 +40,8 @@ export interface ReturnedBusinessRecord {
   sourceFileId: string | null;
   /** @nullable */
   companyId: string | null;
+  /** @nullable */
+  excludedAt: Date | null;
   sourceFile: ReturnedSourceFileReference | null;
   createdAt: Date;
   updatedAt: Date;

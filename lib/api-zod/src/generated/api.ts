@@ -1085,6 +1085,7 @@ export const ListReturnedBusinessRecordsResponseItem = zod.object({
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
   "companyId": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -1158,6 +1159,7 @@ export const CreateReturnedBusinessRecordResponse = zod.object({
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
   "companyId": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -1213,6 +1215,7 @@ export const GetReturnedBusinessRecordResponse = zod.object({
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
   "companyId": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -1252,7 +1255,8 @@ export const UpdateReturnedBusinessRecordBody = zod.object({
   "publicEntityId": zod.string().min(1).optional(),
   "recordsRequestId": zod.string().min(1).optional(),
   "deliveryId": zod.string().nullish(),
-  "sourceFileId": zod.string().nullish()
+  "sourceFileId": zod.string().nullish(),
+  "excludedAt": zod.coerce.date().nullish()
 })
 
 export const UpdateReturnedBusinessRecordResponse = zod.object({
@@ -1289,6 +1293,7 @@ export const UpdateReturnedBusinessRecordResponse = zod.object({
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
   "companyId": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
@@ -1301,6 +1306,119 @@ export const UpdateReturnedBusinessRecordResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
+
+
+/**
+ * Returns normalized companies with their manually linked returned records, plus unlinked authoritative returned records. Records are never matched by name.
+ * @summary List the unified vendor working list
+ */
+export const listVendorWorkingListQueryExcludedDefault = false;
+
+export const ListVendorWorkingListQueryParams = zod.object({
+  "excluded": zod.coerce.boolean().default(listVendorWorkingListQueryExcludedDefault).describe('When true, returns only manually excluded returned records, grouped by their existing company links.')
+})
+
+export const ListVendorWorkingListResponseItem = zod.object({
+  "kind": zod.enum(['company', 'returnedBusinessRecord']),
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "company": zod.union([zod.object({
+  "id": zod.string().describe('Permanent company ID'),
+  "legalName": zod.string(),
+  "dbaName": zod.string().nullable(),
+  "alternateNames": zod.array(zod.object({
+  "id": zod.string().describe('Internal alternate name record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "name": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "businessClassifications": zod.array(zod.object({
+  "id": zod.string().describe('Internal business classification record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "classificationSystem": zod.enum(['NAICS']),
+  "classificationCode": zod.string().nullable(),
+  "classificationDescription": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "addresses": zod.array(zod.object({
+  "id": zod.string().describe('Internal address record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "addressType": zod.union([zod.literal('Insured'),zod.literal('Business'),zod.literal('Mailing'),zod.literal('Other'),zod.literal(null)]).nullable(),
+  "addressLine1": zod.string().nullable(),
+  "addressLine2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contacts": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact record ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "companyRepresentative": zod.string().nullable(),
+  "representativeTitle": zod.string().nullable(),
+  "phones": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact phone value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "emails": zod.array(zod.object({
+  "id": zod.string().describe('Internal contact email value ID'),
+  "contactRecordId": zod.string().describe('Internal contact record ID'),
+  "value": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "websites": zod.array(zod.object({
+  "id": zod.string().describe('Internal Website value ID'),
+  "companyId": zod.string().describe('Permanent company ID'),
+  "url": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "streetAddress": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "zipCode": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "contactName": zod.string().nullable(),
+  "naicsCode": zod.string().nullable(),
+  "naicsDescription": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "returnedBusinessRecordCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()]),
+  "returnedBusinessRecords": zod.array(zod.object({
+  "id": zod.string(),
+  "businessName": zod.string(),
+  "vendorNumber": zod.string().nullable(),
+  "companyId": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
+  "publicEntity": zod.object({
+  "id": zod.string(),
+  "officialName": zod.string(),
+  "city": zod.string().nullable(),
+  "state": zod.string()
+}),
+  "recordsRequest": zod.object({
+  "id": zod.string(),
+  "shortTitle": zod.string(),
+  "state": zod.string()
+})
+}))
+})
+export const ListVendorWorkingListResponse = zod.array(ListVendorWorkingListResponseItem)
 
 
 /**
@@ -1551,6 +1669,7 @@ export const ListRecordsRequestReturnedBusinessRecordsResponseItem = zod.object(
 }),zod.null()]),
   "sourceFileId": zod.string().nullable(),
   "companyId": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "sourceFile": zod.union([zod.object({
   "id": zod.string(),
   "deliveryId": zod.string(),
