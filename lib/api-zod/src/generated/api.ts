@@ -1395,6 +1395,7 @@ export const ListVendorWorkingListResponseItem = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -1762,6 +1763,7 @@ export const ListCompaniesResponseItem = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -1854,6 +1856,7 @@ export const CreateCompanyResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -1985,6 +1988,7 @@ export const GetCompanyResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -2049,7 +2053,8 @@ export const UpdateCompanyParams = zod.object({
 
 export const UpdateCompanyBody = zod.object({
   "legalName": zod.string().min(1).optional(),
-  "notes": zod.string().nullish()
+  "notes": zod.string().nullish(),
+  "excludedAt": zod.coerce.date().nullish()
 })
 
 export const UpdateCompanyResponse = zod.object({
@@ -2125,6 +2130,7 @@ export const UpdateCompanyResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -2290,6 +2296,7 @@ export const CreateCompanyAddressResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -2433,6 +2440,7 @@ export const UpdateCompanyAddressResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -2566,6 +2574,7 @@ export const DeleteCompanyAddressResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -2731,6 +2740,7 @@ export const CreateCompanyBusinessClassificationResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -2878,6 +2888,7 @@ export const UpdateCompanyBusinessClassificationResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -3011,6 +3022,7 @@ export const DeleteCompanyBusinessClassificationResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -3167,6 +3179,7 @@ export const CreateCompanyWebsiteResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -3307,6 +3320,7 @@ export const UpdateCompanyWebsiteResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -3440,6 +3454,7 @@ export const DeleteCompanyWebsiteResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -3615,6 +3630,7 @@ export const CreateCompanyContactResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -3753,6 +3769,7 @@ export const UpdateCompanyContactResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -3885,6 +3902,7 @@ export const DeleteCompanyContactResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4024,6 +4042,7 @@ export const AddCompanyContactPhoneResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4157,6 +4176,7 @@ export const DeleteCompanyContactPhoneResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4296,6 +4316,7 @@ export const AddCompanyContactEmailResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4429,6 +4450,7 @@ export const DeleteCompanyContactEmailResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4584,6 +4606,7 @@ export const CreateCompanyAlternateNameResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4723,6 +4746,7 @@ export const UpdateCompanyAlternateNameResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4855,6 +4879,7 @@ export const DeleteCompanyAlternateNameResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -4994,6 +5019,7 @@ export const ConnectCompanyReturnedBusinessRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -5127,6 +5153,7 @@ export const DisconnectCompanyReturnedBusinessRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -5328,6 +5355,7 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -5615,6 +5643,7 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -5910,6 +5939,7 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -6216,6 +6246,7 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -6519,6 +6550,7 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -6826,6 +6858,7 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -7118,6 +7151,7 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -7475,6 +7509,7 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -7784,6 +7819,7 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -8077,6 +8113,7 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -8379,6 +8416,7 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -8683,6 +8721,7 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -8977,6 +9016,7 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -9275,6 +9315,7 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -9567,6 +9608,7 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -9862,6 +9904,7 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -10151,6 +10194,7 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -10446,6 +10490,7 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -10735,6 +10780,7 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "naicsCode": zod.string().nullable(),
   "naicsDescription": zod.string().nullable(),
   "notes": zod.string().nullable(),
+  "excludedAt": zod.coerce.date().nullable(),
   "returnedBusinessRecordCount": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()

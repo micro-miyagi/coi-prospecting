@@ -16,6 +16,7 @@ import app from "../app";
 
 const suffix = randomUUID();
 const companyId = `TEST-COM-${suffix}`;
+const emptyCompanyId = `TEST-COM-EMPTY-${suffix}`;
 const entityId = `TEST-ENT-${suffix}`;
 const requestId = `TEST-REQ-${suffix}`;
 const linkedIds = [`TEST-RBR-A-${suffix}`, `TEST-RBR-B-${suffix}`];
@@ -48,10 +49,16 @@ before(async () => {
     status: "Draft",
     requestText: "Test",
   });
-  await db.insert(companiesTable).values({
-    id: companyId,
-    legalName: `Explicitly Linked Vendor ${suffix}`,
-  });
+  await db.insert(companiesTable).values([
+    {
+      id: companyId,
+      legalName: `Explicitly Linked Vendor ${suffix}`,
+    },
+    {
+      id: emptyCompanyId,
+      legalName: `Zero Evidence Vendor ${suffix}`,
+    },
+  ]);
   await db.insert(returnedBusinessRecordsTable).values([
     {
       id: linkedIds[0],
@@ -83,7 +90,9 @@ after(async () => {
   await db
     .delete(returnedBusinessRecordsTable)
     .where(inArray(returnedBusinessRecordsTable.id, [...linkedIds, unlinkedId]));
-  await db.delete(companiesTable).where(eq(companiesTable.id, companyId));
+  await db
+    .delete(companiesTable)
+    .where(inArray(companiesTable.id, [companyId, emptyCompanyId]));
   await db
     .delete(recordsRequestsTable)
     .where(eq(recordsRequestsTable.id, requestId));
@@ -108,6 +117,7 @@ test("working list groups only explicit links and keeps unlinked records clickab
   assert.equal(unlinked?.kind, "returnedBusinessRecord");
   assert.equal(unlinked?.company, null);
   assert.equal(unlinked?.returnedBusinessRecords[0].id, unlinkedId);
+  assert.equal(items.some((item) => item.id === emptyCompanyId), true);
 });
 
 test("exclude and restore persist without deleting, unlinking, or changing Stage 2 state", async () => {
@@ -152,6 +162,67 @@ test("exclude and restore persist without deleting, unlinking, or changing Stage
   assert.deepEqual(request, { stage: "Stage 2", status: "Draft" });
 
   const restore = await api(`/returned-business-records/${linkedIds[0]}`, {
+    method: "PATCH",
+    body: JSON.stringify({ excludedAt: null }),
+  });
+  assert.equal(restore.status, 200);
+  const restored = (await restore.json()) as { excludedAt: string | null };
+  assert.equal(restored.excludedAt, null);
+});
+
+test("company exclusion hides and restores an entire group without changing links or Stage 2", async () => {
+  const exclude = await api(`/companies/${companyId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ excludedAt: new Date().toISOString() }),
+  });
+  assert.equal(exclude.status, 200);
+
+  const active = (await (
+    await api("/companies/working-list")
+  ).json()) as VendorWorkingListItem[];
+  assert.equal(active.some((item) => item.id === companyId), false);
+  const excluded = (await (
+    await api("/companies/working-list?excluded=true")
+  ).json()) as VendorWorkingListItem[];
+  const excludedCompany = excluded.find((item) => item.id === companyId);
+  assert.equal(excludedCompany?.company?.excludedAt === null, false);
+  assert.deepEqual(
+    excludedCompany?.returnedBusinessRecords.map((record) => record.id).sort(),
+    [...linkedIds].sort(),
+  );
+
+  const emptyExclude = await api(`/companies/${emptyCompanyId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ excludedAt: new Date().toISOString() }),
+  });
+  assert.equal(emptyExclude.status, 200);
+  const excludedWithEmpty = (await (
+    await api("/companies/working-list?excluded=true")
+  ).json()) as VendorWorkingListItem[];
+  assert.equal(
+    excludedWithEmpty.some(
+      (item) =>
+        item.id === emptyCompanyId &&
+        item.returnedBusinessRecords.length === 0,
+    ),
+    true,
+  );
+
+  const [stored] = await db
+    .select({
+      excludedAt: companiesTable.excludedAt,
+      companyId: returnedBusinessRecordsTable.companyId,
+    })
+    .from(companiesTable)
+    .leftJoin(
+      returnedBusinessRecordsTable,
+      eq(returnedBusinessRecordsTable.companyId, companiesTable.id),
+    )
+    .where(eq(companiesTable.id, companyId));
+  assert.ok(stored.excludedAt);
+  assert.equal(stored.companyId, companyId);
+
+  const restore = await api(`/companies/${companyId}`, {
     method: "PATCH",
     body: JSON.stringify({ excludedAt: null }),
   });

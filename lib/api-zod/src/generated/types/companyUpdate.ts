@@ -11,4 +11,6 @@ export interface CompanyUpdate {
   legalName?: string;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  excludedAt?: Date | null;
 }

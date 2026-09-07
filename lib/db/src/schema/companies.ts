@@ -19,6 +19,7 @@ export const companiesTable = pgTable(
     naicsCode: text("naics_code"),
     naicsDescription: text("naics_description"),
     notes: text("notes"),
+    excludedAt: timestamp("excluded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

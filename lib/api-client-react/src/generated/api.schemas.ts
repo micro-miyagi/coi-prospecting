@@ -1087,6 +1087,8 @@ export interface CompanySummary {
   naicsDescription: string | null;
   /** @nullable */
   notes: string | null;
+  /** @nullable */
+  excludedAt: string | null;
   returnedBusinessRecordCount: number;
   createdAt: string;
   updatedAt: string;
@@ -1266,6 +1268,8 @@ export interface CompanyUpdate {
   legalName?: string;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  excludedAt?: string | null;
 }
 
 export interface CompanyConnectionInput {

@@ -6,6 +6,7 @@ import {
   getListReturnedBusinessRecordsQueryKey,
   getListVendorWorkingListQueryKey,
   useListVendorWorkingList,
+  useUpdateCompany,
   useUpdateReturnedBusinessRecord,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ export default function CompaniesList() {
   const params = showExcluded ? { excluded: true } : undefined;
   const { data, isLoading, isError, refetch } = useListVendorWorkingList(params);
   const updateRecord = useUpdateReturnedBusinessRecord();
+  const updateCompany = useUpdateCompany();
   const list = data ?? [];
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -51,6 +53,21 @@ export default function CompaniesList() {
           });
           queryClient.invalidateQueries({
             queryKey: getListReturnedBusinessRecordsQueryKey(),
+          });
+        },
+      },
+    );
+  };
+  const setCompanyExcluded = (companyId: string, excluded: boolean) => {
+    updateCompany.mutate(
+      {
+        id: companyId,
+        data: { excludedAt: excluded ? new Date().toISOString() : null },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListVendorWorkingListQueryKey(),
           });
         },
       },
@@ -140,13 +157,26 @@ export default function CompaniesList() {
             {filtered.map((item) => (
               <div key={`${item.kind}-${item.id}`} className="border-b border-[#DDDDDD] p-5 last:border-b-0" data-testid={`row-vendor-${item.id}`}>
                 {item.company ? (
-                  <Link href={`/companies/${item.company.id}`} className="group flex items-center justify-between gap-4" data-testid={`row-company-${item.company.id}`}>
-                    <div>
-                      <p className="font-semibold">{item.company.legalName}</p>
-                      <p className="mt-1 text-[10px] text-[#666666]">{item.company.id}</p>
-                    </div>
-                    <ArrowUpRight size={15} className="text-[#666666]" />
-                  </Link>
+                  <div className="flex items-center justify-between gap-4">
+                    <Link href={`/companies/${item.company.id}`} className="group flex min-w-0 items-center gap-3" data-testid={`row-company-${item.company.id}`}>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{item.company.legalName}</p>
+                        <p className="mt-1 text-[10px] text-[#666666]">{item.company.id}</p>
+                      </div>
+                      <ArrowUpRight size={15} className="shrink-0 text-[#666666]" />
+                    </Link>
+                    {(!showExcluded || item.company.excludedAt !== null) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={updateCompany.isPending}
+                        onClick={() => setCompanyExcluded(item.company!.id, !showExcluded)}
+                        data-testid={`${showExcluded ? "button-restore" : "button-exclude"}-company-${item.company.id}`}
+                      >
+                        {showExcluded ? "Restore" : "Exclude"}
+                      </Button>
+                    )}
+                  </div>
                 ) : (
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-[#666666]">Unlinked returned record</p>
                 )}
@@ -160,15 +190,28 @@ export default function CompaniesList() {
                           {record.vendorNumber ? ` · Vendor #${record.vendorNumber}` : ""}
                         </p>
                       </Link>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={updateRecord.isPending}
-                        onClick={() => setExcluded(record.id, !showExcluded)}
-                        data-testid={`${showExcluded ? "button-restore" : "button-exclude"}-returned-business-record-${record.id}`}
-                      >
-                        {showExcluded ? "Restore" : "Exclude"}
-                      </Button>
+                      {!item.company && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={updateRecord.isPending}
+                          onClick={() => setExcluded(record.id, !showExcluded)}
+                          data-testid={`${showExcluded ? "button-restore" : "button-exclude"}-returned-business-record-${record.id}`}
+                        >
+                          {showExcluded ? "Restore" : "Exclude"}
+                        </Button>
+                      )}
+                      {item.company && showExcluded && item.company.excludedAt === null && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={updateRecord.isPending}
+                          onClick={() => setExcluded(record.id, false)}
+                          data-testid={`button-restore-returned-business-record-${record.id}`}
+                        >
+                          Restore record
+                        </Button>
+                      )}
                     </div>
                   ))}
                   {!item.company && (
@@ -181,7 +224,7 @@ export default function CompaniesList() {
             ))}
           </div>
         )}
-        {updateRecord.isError && (
+        {(updateRecord.isError || updateCompany.isError) && (
           <p className="mt-3 text-sm text-destructive" data-testid="error-exclude-returned-business-record">
             The visibility change could not be saved.
           </p>

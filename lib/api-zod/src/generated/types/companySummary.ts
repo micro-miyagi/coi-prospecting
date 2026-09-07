@@ -44,6 +44,8 @@ export interface CompanySummary {
   naicsDescription: string | null;
   /** @nullable */
   notes: string | null;
+  /** @nullable */
+  excludedAt: Date | null;
   returnedBusinessRecordCount: number;
   createdAt: Date;
   updatedAt: Date;

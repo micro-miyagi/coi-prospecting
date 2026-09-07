@@ -117,6 +117,7 @@ const companySummarySelection = {
   naicsCode: companiesTable.naicsCode,
   naicsDescription: companiesTable.naicsDescription,
   notes: companiesTable.notes,
+  excludedAt: companiesTable.excludedAt,
   createdAt: companiesTable.createdAt,
   updatedAt: companiesTable.updatedAt,
 };
@@ -700,7 +701,7 @@ router.get("/companies/working-list", async (req, res): Promise<void> => {
       )
       .where(
         excluded
-          ? sql`${returnedBusinessRecordsTable.excludedAt} is not null`
+          ? sql`true`
           : isNull(returnedBusinessRecordsTable.excludedAt),
       )
       .orderBy(
@@ -721,21 +722,36 @@ router.get("/companies/working-list", async (req, res): Promise<void> => {
     }
   }
   const companyItems = companies
-    .filter((company) => !excluded || recordsByCompany.has(company.id))
+    .filter((company) =>
+      excluded
+        ? company.excludedAt !== null ||
+          (recordsByCompany.get(company.id) ?? []).some(
+            (record) => record.excludedAt !== null,
+          )
+        : company.excludedAt === null,
+    )
     .map((company) => ({
       kind: "company" as const,
       id: company.id,
       displayName: company.legalName,
       company,
-      returnedBusinessRecords: recordsByCompany.get(company.id) ?? [],
+      returnedBusinessRecords: excluded
+        ? company.excludedAt
+          ? recordsByCompany.get(company.id) ?? []
+          : (recordsByCompany.get(company.id) ?? []).filter(
+              (record) => record.excludedAt !== null,
+            )
+        : recordsByCompany.get(company.id) ?? [],
     }));
-  const unlinkedItems = unlinked.map((record) => ({
+  const unlinkedItems = unlinked
+    .filter((record) => (excluded ? record.excludedAt !== null : true))
+    .map((record) => ({
     kind: "returnedBusinessRecord" as const,
     id: record.id,
     displayName: record.businessName,
     company: null,
     returnedBusinessRecords: [record],
-  }));
+    }));
   res.json(
     ListVendorWorkingListResponse.parse(
       [...companyItems, ...unlinkedItems].sort((a, b) =>
@@ -1686,10 +1702,15 @@ router.patch("/companies/:id", async (req, res): Promise<void> => {
   const updates: {
     legalName?: string;
     notes?: string | null;
+    excludedAt?: Date | null;
   } = {};
   if (parsed.data.legalName !== undefined) updates.legalName = legalName;
   if (parsed.data.notes !== undefined) {
     updates.notes = normalizeOptional(parsed.data.notes);
+  }
+  if (parsed.data.excludedAt !== undefined) {
+    updates.excludedAt =
+      parsed.data.excludedAt === null ? null : new Date(parsed.data.excludedAt);
   }
   await db
     .update(companiesTable)

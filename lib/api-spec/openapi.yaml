@@ -4911,6 +4911,9 @@ components:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
+        excludedAt:
+          type: ["string", "null"]
+          format: date-time
         returnedBusinessRecordCount:
           type: number
         createdAt:
@@ -4939,6 +4942,7 @@ components:
         - naicsCode
         - naicsDescription
         - notes
+        - excludedAt
         - returnedBusinessRecordCount
         - createdAt
         - updatedAt
@@ -4971,6 +4975,9 @@ components:
           minLength: 1
         notes:
           type: ["string", "null"]
+        excludedAt:
+          type: ["string", "null"]
+          format: date-time
     CompanyConnectionInput:
       type: object
       properties:

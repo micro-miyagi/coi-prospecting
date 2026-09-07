@@ -110,6 +110,7 @@ const companySelection = {
   naicsCode: companiesTable.naicsCode,
   naicsDescription: companiesTable.naicsDescription,
   notes: companiesTable.notes,
+  excludedAt: companiesTable.excludedAt,
   createdAt: companiesTable.createdAt,
   updatedAt: companiesTable.updatedAt,
 };
