@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -30,41 +30,53 @@ export default function CompanyNew() {
   const queryClient = useQueryClient();
   const createCompany = useCreateCompany();
   const connectRecord = useConnectCompanyReturnedBusinessRecord();
+  const [createdCompanyId, setCreatedCompanyId] = useState<string | null>(null);
   const returnedBusinessRecordId = new URLSearchParams(window.location.search).get(
     "returnedBusinessRecordId",
   );
   const mutateRef = useRef(createCompany.mutate);
   mutateRef.current = createCompany.mutate;
 
+  const connectCreatedCompany = (companyId: string) => {
+    if (!returnedBusinessRecordId) {
+      setLocation(`/companies/${companyId}`);
+      return;
+    }
+
+    connectRecord.mutate(
+      {
+        id: companyId,
+        data: { returnedBusinessRecordId },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListReturnedBusinessRecordsQueryKey(),
+          });
+          queryClient.invalidateQueries({
+            queryKey: getListVendorWorkingListQueryKey(),
+          });
+          setLocation(`/companies/${companyId}`);
+        },
+      },
+    );
+  };
+
   const handleSubmit = (values: CompanyFormValues) => {
+    if (createdCompanyId) {
+      connectCreatedCompany(createdCompanyId);
+      return;
+    }
+
     mutateRef.current(
       { data: companyPayload(values) },
       {
         onSuccess: (company) => {
+          setCreatedCompanyId(company.id);
           queryClient.invalidateQueries({
             queryKey: getListCompaniesQueryKey(),
           });
-          if (returnedBusinessRecordId) {
-            connectRecord.mutate(
-              {
-                id: company.id,
-                data: { returnedBusinessRecordId },
-              },
-              {
-                onSuccess: () => {
-                  queryClient.invalidateQueries({
-                    queryKey: getListReturnedBusinessRecordsQueryKey(),
-                  });
-                  queryClient.invalidateQueries({
-                    queryKey: getListVendorWorkingListQueryKey(),
-                  });
-                  setLocation(`/companies/${company.id}`);
-                },
-              },
-            );
-          } else {
-            setLocation(`/companies/${company.id}`);
-          }
+          connectCreatedCompany(company.id);
         },
       },
     );
@@ -110,7 +122,19 @@ export default function CompanyNew() {
             >
               <AlertCircle size={16} />{" "}
               {connectRecord.isError
-                ? "The vendor was created, but the returned record could not be connected. Open the vendor to connect it manually."
+                ? (
+                    <span>
+                      The vendor was created, but the entry could not be connected. Try again or{" "}
+                      <Link
+                        href={`/companies/${createdCompanyId}`}
+                        className="font-semibold underline underline-offset-2"
+                        data-testid="link-created-company"
+                      >
+                        open the created vendor
+                      </Link>
+                      .
+                    </span>
+                  )
                 : "We couldn’t save this vendor. Check the details and try again."}
                                       </div>
           )}
