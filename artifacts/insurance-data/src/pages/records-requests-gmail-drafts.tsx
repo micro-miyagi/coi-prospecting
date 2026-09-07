@@ -16,6 +16,7 @@ import {
 } from '@workspace/api-client-react';
 import type { RecordsRequest } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { HelpTooltip } from '@/components/help-tooltip';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -161,6 +162,32 @@ export default function RecordsRequestsGmailDrafts() {
     : workflowMode === 'create' && filteredRequests.length > 0
       ? filteredRequests[0]
       : null;
+  const workflowDetails = {
+    create: {
+      name: 'Create drafts',
+      summary: 'Choose Requests and create unsent Gmail drafts.',
+      help: 'Only unsent Stage 1 Requests with a valid recipient and no existing Gmail draft can be selected.',
+      notice: 'Drafts are saved in Gmail. Nothing is sent.',
+      empty: query.trim() ? 'No Requests match this search.' : 'No Requests are ready for a new draft.',
+      action: 'Create',
+    },
+    approve: {
+      name: 'Approve drafts',
+      summary: 'Review saved drafts and mark them ready to send.',
+      help: 'A Request can be selected after its Gmail draft exists and while it still needs approval. The reason appears on any unavailable Request.',
+      notice: 'Approval updates the saved drafts and marks the Requests Ready to send. Nothing is sent.',
+      empty: 'No Requests match this search.',
+      action: 'Approve',
+    },
+    queue: {
+      name: 'Send queue',
+      summary: 'Add approved drafts to controlled sending.',
+      help: 'Only approved, unsent Stage 1 Requests with an existing Gmail draft can be selected. Sending follows the visible queue status and limits.',
+      notice: 'Queued drafts wait for an available sending window and follow the daily limit.',
+      empty: 'No Requests match this search.',
+      action: 'Queue',
+    },
+  }[workflowMode];
 
   const processBatch = async (requestsToProcess: RecordsRequest[], mode: WorkflowMode) => {
     if (processingGuard.current) return;
@@ -317,14 +344,14 @@ export default function RecordsRequestsGmailDrafts() {
   };
 
   return (
-    <div >
-      <div >
+    <div>
+      <div>
         <Link href="/records-requests" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-gmail-drafts"><ArrowLeft size={14} /> Back to requests</Link>
-        <div className="mt-8">
-          <div className="flex items-center gap-3"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Outgoing email</p></div>
+        <div className="mt-7">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Outgoing email</p>
           <h1 className="mt-3 font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-gmail-drafts">Stage 1 Gmail drafts</h1>
-          <p className="mt-3 max-w-[680px] text-[14px] text-[#666666]">Create unsent drafts or review and approve existing drafts together. Neither workflow sends email.</p>
-          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] p-4">
+          <p className="mt-2 max-w-[680px] text-[14px] text-[#666666]">Create, approve, and queue email for Stage 1 Requests.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-[#DDDDDD] py-3">
             <Button
               type="button"
               variant="outline"
@@ -336,23 +363,26 @@ export default function RecordsRequestsGmailDrafts() {
               {replyScan.data?.activeJob || replyScanMutation.isPending
                 ? <LoaderCircle size={15} className="animate-spin" />
                 : <RefreshCw size={15} />}
-              {replyScan.data?.activeJob ? 'Reply scan queued…' : 'Check for replies'}
+              {replyScan.data?.activeJob ? 'Checking replies…' : 'Check replies'}
             </Button>
             <p className="text-xs text-[#666666]" data-testid="text-last-successful-reply-scan">
-              Last successful scan: {replyScan.data?.lastSuccessfulScanAt
+              Last checked: {replyScan.data?.lastSuccessfulScanAt
                 ? new Intl.DateTimeFormat('en-US', {
                     month: 'short', day: 'numeric', year: 'numeric',
                     hour: 'numeric', minute: '2-digit',
                   }).format(new Date(replyScan.data.lastSuccessfulScanAt))
                 : 'Never'}
             </p>
+            <HelpTooltip ariaLabel="More info about checking replies">
+              Check Gmail for new Stage 1 replies. Candidates go to the Review Queue; nothing is imported and no email is sent.
+            </HelpTooltip>
             {replyScanMutation.isError && (
               <p className="w-full text-xs text-destructive" data-testid="error-queue-reply-scan">
                 A reply scan is already active or could not be queued. Refresh and try again.
               </p>
             )}
           </div>
-          <div className="mt-6 inline-flex rounded-md border border-[#DDDDDD] bg-muted/25 p-1" aria-label="Gmail draft workflow">
+          <div className="mt-6 inline-grid w-full grid-cols-3 rounded-md border border-[#DDDDDD] bg-muted/25 p-1 sm:w-auto" aria-label="Gmail draft workflow">
             <Button
               type="button"
               size="sm"
@@ -387,23 +417,34 @@ export default function RecordsRequestsGmailDrafts() {
         </div>
 
         {workflowMode === 'queue' && (
-          <div className="mt-8">
+          <div className="mt-6">
             <StageOneGmailSendQueueStatus />
           </div>
         )}
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_420px]">
-          <section className="flex flex-col gap-5 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div className="relative w-full sm:max-w-[320px]"><Search size={16} className="pointer-events-none absolute left-3.5 top-3 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search requests" className="h-10 pl-10" data-testid="input-search-draft-requests" disabled={isProcessing} /></div>
-              <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={selectAll} disabled={filteredRequests.length === 0 || isProcessing} data-testid="button-select-all-drafts">Select all shown</Button><Button type="button" variant="ghost" onClick={clearSelection} disabled={selectedCount === 0 || isProcessing} data-testid="button-clear-drafts">Clear selection</Button></div>
+        <div className={`${workflowMode === 'queue' ? 'mt-0' : 'mt-6'} grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]`}>
+          <section className="flex flex-col gap-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-1">
+                  <h2 className="text-[18px] font-semibold text-[#111111]" data-testid="heading-gmail-workflow">{workflowDetails.name}</h2>
+                  <HelpTooltip ariaLabel={`More info about ${workflowDetails.name}`}>
+                    {workflowDetails.help}
+                  </HelpTooltip>
+                </div>
+                <p className="text-sm text-[#666666]" data-testid="text-gmail-workflow-summary">{workflowDetails.summary}</p>
+              </div>
+              <p className="shrink-0 pt-3 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"><span data-testid="text-drafts-selection-count">{selectedCount}</span> selected</p>
             </div>
-            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"><span data-testid="text-drafts-selection-count">{selectedCount}</span> selected</p>
+            <div className="flex flex-col justify-between gap-3 border-t border-[#DDDDDD] pt-4 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:max-w-[320px]"><Search size={16} className="pointer-events-none absolute left-3.5 top-3 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Requests" className="h-10 pl-10" data-testid="input-search-draft-requests" disabled={isProcessing} /></div>
+              <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={selectAll} disabled={filteredRequests.length === 0 || isProcessing} data-testid="button-select-all-drafts">Select shown</Button><Button type="button" variant="ghost" onClick={clearSelection} disabled={selectedCount === 0 || isProcessing} data-testid="button-clear-drafts">Clear</Button></div>
+            </div>
 
             <div className="overflow-hidden rounded-md border border-[#DDDDDD]">
               {isLoading ? <p className="p-6 text-sm text-[#666666]">Loading eligible requests…</p> : isError ? (
                 <div className="p-6"><p className="text-sm text-destructive">Could not load requests.</p><Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Try again</Button></div>
-               ) : filteredRequests.length === 0 ? <p className="p-6 text-sm text-[#666666]">No requests match this search.</p> : (
+               ) : filteredRequests.length === 0 ? <p className="p-6 text-sm text-[#666666]">{workflowDetails.empty}</p> : (
                 <div className="max-h-[500px] overflow-y-auto divide-y divide-border quiet-scrollbar">
                   {filteredRequests.map((request) => {
                     let rowReason = null;
@@ -411,7 +452,7 @@ export default function RecordsRequestsGmailDrafts() {
                     else if (workflowMode === 'queue') rowReason = gmailDraftQueueIneligibilityReason(request);
                     const disabled = isProcessing || rowReason !== null;
                     return (
-                    <label key={request.id} className={`group grid gap-2 px-4 py-4 sm:grid-cols-[24px_1fr_1fr] sm:items-center ${disabled ? 'cursor-not-allowed bg-muted/20 opacity-65' : 'cursor-pointer hover:bg-[#F5F5F5]'}`} data-testid={`row-draft-request-${request.id}`}>
+                    <label key={request.id} className={`group grid gap-2 px-4 py-3.5 sm:grid-cols-[24px_1fr_1fr] sm:items-center ${disabled ? 'cursor-not-allowed bg-muted/20 opacity-65' : 'cursor-pointer hover:bg-[#F5F5F5]'}`} data-testid={`row-draft-request-${request.id}`}>
                       <input type="checkbox" checked={selectedIds.has(request.id)} onChange={() => toggleSelection(request.id)} disabled={disabled} className="h-4 w-4 accent-primary" aria-label={`Select ${request.shortTitle}`} data-testid={`checkbox-draft-request-${request.id}`} />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">Subject: {request.id} — {request.shortTitle}</p>
@@ -430,13 +471,14 @@ export default function RecordsRequestsGmailDrafts() {
           </section>
 
           <div className="flex flex-col gap-6">
-            <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
-              <div className="rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 text-sm text-[#111111]">
-                <span className="font-semibold text-chart-2">Important:</span> {workflowMode === 'create' ? 'Drafts will be saved in your Gmail account. Nothing will be sent.' : workflowMode === 'approve' ? 'Saved Gmail drafts will be updated and marked Ready to send. Nothing will be sent.' : 'Queueing requests does not send them immediately. They will be sent automatically during the next available sending window based on daily limits.'}
+            <section className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-6">
+              <h2 className="text-[18px] font-semibold text-[#111111]">Next action</h2>
+              <div className="mt-3 rounded-md border border-[#DDDDDD] bg-muted/20 px-4 py-3 text-sm text-[#111111]" data-testid="text-gmail-workflow-notice">
+                {workflowDetails.notice}
               </div>
 
-              <div className="mt-6">
-                <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Email Preview</p>
+              <div className="mt-5">
+                <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Email preview</p>
                 {exampleRequest ? (
                   <div className="mt-3 space-y-4 rounded-md border border-[#DDDDDD] bg-muted/25 p-4 text-sm">
                     <div>
@@ -478,7 +520,7 @@ export default function RecordsRequestsGmailDrafts() {
                     data-testid={workflowMode === 'create' ? 'button-create-drafts-batch' : workflowMode === 'approve' ? 'button-approve-drafts-batch' : 'button-queue-drafts-batch'}
                   >
                     {workflowMode === 'create' ? <MailPlus size={16} /> : workflowMode === 'approve' ? <ShieldCheck size={16} /> : <ListPlus size={16} />}
-                    {previewMutation.isPending ? 'Loading preview...' : workflowMode === 'create' ? 'Create' : workflowMode === 'approve' ? 'Approve' : 'Queue'} {selectedCount} {selectedCount === 1 ? 'draft' : 'drafts'}
+                    {previewMutation.isPending ? 'Loading preview…' : workflowDetails.action} {selectedCount} {selectedCount === 1 ? 'draft' : 'drafts'}
                   </Button>
                 ) : (
                   <div className="space-y-4" data-testid="drafts-batch-progress">
