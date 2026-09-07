@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import {
   db,
   publicEntitiesTable,
@@ -8,7 +9,19 @@ import {
 import type {
   Stage1RecordsRequestBatchPreview,
   Stage1RecordsRequestBatchResult,
+  AutomaticStage1RecordsRequestBatchPreview,
+  AutomaticStage1RecordsRequestBatchResult,
 } from "@workspace/api-zod";
+import { enqueueJob } from "../jobs/queue";
+import { gmailDraftOperations } from "./gmailDrafts";
+import { GmailDraftError } from "./gmailDrafts";
+import {
+  getStageOneGmailSendSettings,
+  stageOneGmailInput,
+  STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+} from "./stage-one-gmail-send";
+import { logger } from "./logger";
+import { createReviewItem } from "./review-items";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type SelectionExecutor = Pick<Transaction, "select">;
@@ -42,6 +55,12 @@ export class Stage1BatchValidationError extends Error {
     this.name = "Stage1BatchValidationError";
   }
 }
+
+export class AutomaticDraftCrashSimulationError extends Error {}
+class AutomaticDraftPreparationLeaseLostError extends Error {}
+export const automaticStageOneDependencies = {
+  afterDraftCreateBeforePersistence: async () => {},
+};
 
 export const stageOneRequestConflictMessage =
   "A Stage 1 request already exists for this Public Entity and date range.";
@@ -165,7 +184,7 @@ export function validateStage1BatchInput(input: Stage1BatchInput) {
   if (dateError) throw new Stage1BatchValidationError(dateError);
 }
 
-async function loadEligibleEntities(
+async function loadSelectedEntities(
   executor: SelectionExecutor,
   input: Stage1BatchInput,
 ): Promise<EligibleEntity[]> {
@@ -189,26 +208,34 @@ async function loadEligibleEntities(
     );
   }
 
-  const ordered = input.publicEntityIds.map((id) => byId.get(id)!);
-  const nonOhio = ordered.filter(
-    (entity) => entity.state.trim().toUpperCase() !== "OH",
-  );
-  if (nonOhio.length > 0) {
+  return input.publicEntityIds.map((id) => byId.get(id)!);
+}
+
+function entityBlockReason(entity: EligibleEntity): string | null {
+  if (entity.state.trim().toUpperCase() !== "OH") {
+    return "Only Ohio Custodians are eligible for automatic Stage 1.";
+  }
+  if (!entity.publicRecordsEmail && entity.publicRecordsPortalUrl) {
+    return "Portal-only Custodians require manual handling.";
+  }
+  if (!isValidRecordsEmail(entity.publicRecordsEmail)) {
+    return "A valid public-records email is required.";
+  }
+  return null;
+}
+
+async function loadEligibleEntities(
+  executor: SelectionExecutor,
+  input: Stage1BatchInput,
+): Promise<EligibleEntity[]> {
+  const entities = await loadSelectedEntities(executor, input);
+  const blocked = entities.filter(entityBlockReason);
+  if (blocked.length > 0) {
     throw new Stage1BatchValidationError(
-      `Only Ohio public entities are eligible: ${nonOhio.map((entity) => entity.officialName).join(", ")}.`,
+      `Only Ohio public entities with a valid public-records email are eligible: ${blocked.map((entity) => entity.officialName).join(", ")}.`,
     );
   }
-
-  const invalidEmail = ordered.filter(
-    (entity) => !isValidRecordsEmail(entity.publicRecordsEmail),
-  );
-  if (invalidEmail.length > 0) {
-    throw new Stage1BatchValidationError(
-      `A valid public-records email is required: ${invalidEmail.map((entity) => entity.officialName).join(", ")}.`,
-    );
-  }
-
-  return ordered;
+  return entities;
 }
 
 async function findExistingStage1Requests(
@@ -293,64 +320,433 @@ export async function previewStage1RecordsRequests(
   };
 }
 
+export async function previewAutomaticStage1RecordsRequests(
+  input: Stage1BatchInput,
+): Promise<AutomaticStage1RecordsRequestBatchPreview> {
+  const entities = await loadSelectedEntities(db, input);
+  const existing = await findExistingStage1Requests(db, input);
+  const existingByEntity = new Map(existing.map((request) => [request.publicEntityId, request.id]));
+  const previewEntities = entities.map((entity) => {
+    const blockReason = entityBlockReason(entity);
+    const existingRequestId = existingByEntity.get(entity.id) ?? null;
+    return {
+      publicEntityId: entity.id, officialName: entity.officialName,
+      recipientEmail: entity.publicRecordsEmail, portalUrl: entity.publicRecordsPortalUrl,
+      status: blockReason ? "blocked" as const : existingRequestId ? "already_exists" as const : "ready" as const,
+      existingRequestId, blockReason,
+      requestText: buildStage1RequestText(entity.officialName, input.recordsStartDate, input.recordsEndDate),
+    };
+  });
+  const readyCount = previewEntities.filter((entity) => entity.status === "ready").length;
+  return {
+    selectedCount: previewEntities.length, readyCount,
+    skippedCount: previewEntities.length - readyCount,
+    recordsStartDate: input.recordsStartDate, recordsEndDate: input.recordsEndDate,
+    entities: previewEntities, exampleRequestText: previewEntities[0]!.requestText,
+  };
+}
+
+/** Legacy manual batch creation: creates request records only. */
 export async function createStage1RecordsRequests(
   input: Stage1BatchInput,
 ): Promise<Stage1RecordsRequestBatchResult> {
   return db.transaction(async (tx) => {
     const entities = await loadEligibleEntities(tx, input);
     const existing = await findExistingStage1Requests(tx, input);
-    const skippedEntityIds = new Set(
-      existing.map((request) => request.publicEntityId),
-    );
+    const skippedEntityIds = new Set(existing.map((request) => request.publicEntityId));
     const createdRequestIds: string[] = [];
-
     for (const entity of entities) {
       if (skippedEntityIds.has(entity.id)) continue;
-
       const identity = await allocateRecordsRequestIdentity(tx, "OH");
-      const [created] = await tx
-        .insert(recordsRequestsTable)
-        .values({
-          id: identity.id,
-          publicEntityId: entity.id,
-          state: "OH",
-          sequenceNumber: identity.sequenceNumber,
-          shortTitle: "Vendor/payee list",
-          stage: "Stage 1",
-          status: "Draft",
-          requestText: buildStage1RequestText(
-            entity.officialName,
-            input.recordsStartDate,
-            input.recordsEndDate,
-          ),
-          recipientEmail: entity.publicRecordsEmail,
-          portalUrl: entity.publicRecordsPortalUrl,
-          recordsStartDate: input.recordsStartDate,
-          recordsEndDate: input.recordsEndDate,
-          dateSent: null,
-          nextAction: "Create Gmail draft",
-          followUpDate: null,
-          gmailDraftId: null,
-          gmailThreadId: null,
-          gmailDraftCreatedAt: null,
-        })
-        .onConflictDoNothing()
-        .returning({ id: recordsRequestsTable.id });
+      const [created] = await tx.insert(recordsRequestsTable).values({
+        id: identity.id, publicEntityId: entity.id, state: "OH",
+        sequenceNumber: identity.sequenceNumber, shortTitle: "Vendor/payee list",
+        stage: "Stage 1", status: "Draft",
+        requestText: buildStage1RequestText(entity.officialName, input.recordsStartDate, input.recordsEndDate),
+        recipientEmail: entity.publicRecordsEmail, portalUrl: entity.publicRecordsPortalUrl,
+        recordsStartDate: input.recordsStartDate, recordsEndDate: input.recordsEndDate,
+        dateSent: null, nextAction: "Create Gmail draft", followUpDate: null,
+        gmailDraftId: null, gmailThreadId: null, gmailDraftCreatedAt: null,
+      }).onConflictDoNothing().returning({ id: recordsRequestsTable.id });
+      if (created) createdRequestIds.push(created.id);
+      else skippedEntityIds.add(entity.id);
+    }
+    const skippedPublicEntityIds = input.publicEntityIds.filter((id) => skippedEntityIds.has(id));
+    return {
+      createdCount: createdRequestIds.length,
+      skippedCount: skippedPublicEntityIds.length,
+      createdRequestIds,
+      skippedPublicEntityIds,
+    };
+  });
+}
 
-      if (created) {
-        createdRequestIds.push(created.id);
+export async function startAutomaticStage1RecordsRequests(
+  input: Stage1BatchInput,
+): Promise<AutomaticStage1RecordsRequestBatchResult> {
+  const entities = await loadSelectedEntities(db, input);
+  const existing = await findExistingStage1Requests(db, input);
+  const existingByEntity = new Map(
+    existing.map((request) => [request.publicEntityId, request.id]),
+  );
+  const settings = await getStageOneGmailSendSettings();
+  const items: AutomaticStage1RecordsRequestBatchResult["items"] = [];
+  const createdRequestIds: string[] = [];
+
+  for (const entity of entities) {
+    const blockReason = entityBlockReason(entity);
+    if (blockReason) {
+      items.push({
+        publicEntityId: entity.id,
+        officialName: entity.officialName,
+        status: "blocked",
+        reason: blockReason,
+        requestId: null,
+        gmailDraftId: null,
+        jobId: null,
+      });
+      continue;
+    }
+
+    const existingRequestId = existingByEntity.get(entity.id);
+    let requestId = existingRequestId ?? null;
+    if (existingRequestId) {
+      const [existingRequest] = await db
+        .select({
+          id: recordsRequestsTable.id,
+          stageOneAutomationStartedAt: recordsRequestsTable.stageOneAutomationStartedAt,
+          stageOneAutomationAttentionAt: recordsRequestsTable.stageOneAutomationAttentionAt,
+          status: recordsRequestsTable.status,
+          dateSent: recordsRequestsTable.dateSent,
+          gmailSentMessageId: recordsRequestsTable.gmailSentMessageId,
+        })
+        .from(recordsRequestsTable)
+        .where(eq(recordsRequestsTable.id, existingRequestId));
+      if (
+        existingRequest?.stageOneAutomationStartedAt &&
+        !existingRequest.stageOneAutomationAttentionAt &&
+        !existingRequest.dateSent &&
+        !existingRequest.gmailSentMessageId &&
+        existingRequest.status !== "Sent"
+      ) {
+        requestId = existingRequest.id;
       } else {
-        skippedEntityIds.add(entity.id);
+      items.push({
+        publicEntityId: entity.id,
+        officialName: entity.officialName,
+        status: "already_exists",
+        reason: "A matching Stage 1 request already exists and was not changed.",
+        requestId: existingRequestId,
+        gmailDraftId: null,
+        jobId: null,
+      });
+      continue;
       }
     }
 
-    return {
-      createdCount: createdRequestIds.length,
-      skippedCount: skippedEntityIds.size,
-      createdRequestIds,
-      skippedPublicEntityIds: input.publicEntityIds.filter((id) =>
-        skippedEntityIds.has(id),
-      ),
-    };
+    if (!requestId) {
+      const created = await db.transaction(async (tx) => {
+        const identity = await allocateRecordsRequestIdentity(tx, "OH");
+        const requestText = buildStage1RequestText(
+          entity.officialName,
+          input.recordsStartDate,
+          input.recordsEndDate,
+        );
+        const [created] = await tx
+          .insert(recordsRequestsTable)
+          .values({
+            id: identity.id,
+            publicEntityId: entity.id,
+            state: "OH",
+            sequenceNumber: identity.sequenceNumber,
+            shortTitle: "Vendor/payee list",
+            stage: "Stage 1",
+            status: "Draft",
+            requestText,
+            recipientEmail: entity.publicRecordsEmail,
+            portalUrl: entity.publicRecordsPortalUrl,
+            recordsStartDate: input.recordsStartDate,
+            recordsEndDate: input.recordsEndDate,
+            dateSent: null,
+            nextAction: "Prepare automatic Gmail draft",
+            followUpDate: null,
+            gmailDraftId: null,
+            gmailThreadId: null,
+            gmailDraftCreatedAt: null,
+            stageOneAutomationStartedAt: new Date(),
+            stageOneAutomationAttentionAt: null,
+            stageOneAutomationPreparingAt: null,
+          })
+          .onConflictDoNothing()
+          .returning({ id: recordsRequestsTable.id });
+        return created?.id ?? null;
+      });
+      if (!created) {
+        items.push({
+          publicEntityId: entity.id,
+          officialName: entity.officialName,
+          status: "already_exists",
+          reason: "A matching Stage 1 request already exists and was not changed.",
+          requestId: null,
+          gmailDraftId: null,
+          jobId: null,
+        });
+        continue;
+      }
+      requestId = created;
+      createdRequestIds.push(created);
+    }
+
+    try {
+      const result = await prepareAutomaticStageOneRequest(requestId);
+      items.push({
+        publicEntityId: entity.id,
+        officialName: entity.officialName,
+        status: "queued",
+        reason: settings.paused
+          ? "Queued safely; it remains unsent while the queue is paused."
+          : null,
+        requestId,
+        gmailDraftId: result.draftId,
+        jobId: result.jobId,
+      });
+    } catch (error) {
+      logger.error(
+        { err: error, publicEntityId: entity.id },
+        "Automatic Stage 1 item failed",
+      );
+      items.push({
+        publicEntityId: entity.id,
+        officialName: entity.officialName,
+        status: "failed",
+        reason: error instanceof Error ? error.message : "Gmail preparation or queueing failed. Nothing was sent.",
+        requestId,
+        gmailDraftId: null,
+        jobId: null,
+      });
+    }
+  }
+
+  const skippedItems = items.filter((item) => item.status !== "queued");
+  return {
+    createdCount: createdRequestIds.length,
+    skippedCount: skippedItems.length,
+    createdRequestIds,
+    skippedPublicEntityIds: skippedItems.map((item) => item.publicEntityId),
+    preparedCount: items.filter((item) => item.status === "queued").length,
+    queuedCount: items.filter((item) => item.status === "queued").length,
+    blockedCount: items.filter((item) => item.status === "blocked").length,
+    failedCount: items.filter((item) => item.status === "failed").length,
+    queuePaused: settings.paused,
+    items,
+  };
+}
+
+async function prepareAutomaticStageOneRequest(requestId: string) {
+  const preparationLeaseTtlMs = 15 * 60 * 1000;
+  const now = new Date();
+  const preparationOwner = randomUUID();
+  const claimed = await db.transaction(async (tx) => {
+    const [request] = await tx.select().from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, requestId))
+      .for("update", { of: recordsRequestsTable });
+    if (!request?.stageOneAutomationStartedAt || request.stageOneAutomationAttentionAt) {
+      throw new Error("Automatic Stage 1 requires manual recovery.");
+    }
+    if (
+      request.stageOneAutomationPreparingAt &&
+      now.getTime() - request.stageOneAutomationPreparingAt.getTime() <
+        preparationLeaseTtlMs
+    ) {
+      throw new Error("Automatic Gmail preparation is already in progress.");
+    }
+    await tx.update(recordsRequestsTable).set({
+      stageOneAutomationPreparingAt: now,
+      stageOneAutomationPreparationOwner: preparationOwner,
+    }).where(eq(recordsRequestsTable.id, request.id));
+    return request;
+  });
+
+  let draft;
+  try {
+    if (claimed.gmailDraftId && claimed.gmailThreadId) {
+      draft = { draftId: claimed.gmailDraftId, threadId: claimed.gmailThreadId };
+    } else {
+      const input = stageOneGmailInput({
+        ...claimed,
+        recipientEmail: claimed.recipientEmail!,
+      });
+      let correlated;
+      try {
+        correlated = await gmailDraftOperations.findDraftByCorrelation(input);
+      } catch (error) {
+        await renewAutomaticPreparationLease(requestId, preparationOwner);
+        await markAutomaticDraftAttention(
+          requestId,
+          preparationOwner,
+          "draft-search",
+          "Gmail drafts could not be reconciled safely before creation.",
+        );
+        throw new Error("Gmail draft reconciliation failed. Nothing was sent; manual review is required.");
+      }
+      await renewAutomaticPreparationLease(requestId, preparationOwner);
+      if (correlated.length > 1) {
+        await markAutomaticDraftAttention(
+          requestId,
+          preparationOwner,
+          "multiple-drafts",
+          "Multiple exact Gmail drafts match this automatic Stage 1 request.",
+          { draftIds: correlated.map((match) => match.draftId) },
+        );
+        throw new Error("Multiple matching Gmail drafts require manual review. Nothing was sent.");
+      }
+      if (correlated[0]) {
+        draft = correlated[0];
+      } else {
+        draft = await gmailDraftOperations.create(input);
+        await automaticStageOneDependencies.afterDraftCreateBeforePersistence();
+      }
+    }
+  } catch (error) {
+    if (
+      error instanceof AutomaticDraftCrashSimulationError ||
+      error instanceof AutomaticDraftPreparationLeaseLostError
+    ) throw error;
+    const [attention] = await db.select({
+      attentionAt: recordsRequestsTable.stageOneAutomationAttentionAt,
+    }).from(recordsRequestsTable).where(eq(recordsRequestsTable.id, requestId));
+    if (attention?.attentionAt) throw error;
+    const ambiguous = !(error instanceof GmailDraftError && [400, 401, 403].includes(error.status));
+    await db.update(recordsRequestsTable).set({
+      stageOneAutomationPreparingAt: null,
+      stageOneAutomationPreparationOwner: null,
+      ...(ambiguous ? {
+        stageOneAutomationAttentionAt: new Date(),
+        nextAction: "Review automatic Gmail draft outcome",
+      } : { nextAction: "Retry automatic Gmail draft preparation" }),
+    }).where(and(
+      eq(recordsRequestsTable.id, requestId),
+      eq(recordsRequestsTable.stageOneAutomationPreparationOwner, preparationOwner),
+    ));
+    if (ambiguous) {
+      await createReviewItem({
+        reviewType: "stage-one.gmail.automatic-draft",
+        idempotencyKey: `${requestId}:draft-outcome`,
+        relatedRecordType: "records_request",
+        relatedRecordId: requestId,
+        summary: "Automatic Gmail draft outcome is uncertain; review Gmail before recovery.",
+        proposedData: { requestId },
+      });
+      throw new Error("Gmail draft outcome is uncertain. Nothing was sent; manual review is required.");
+    }
+    throw new Error("Gmail draft preparation failed. The automatic start can be retried.");
+  }
+
+  try {
+    await db.transaction(async (tx) => {
+      const persisted = await tx.update(recordsRequestsTable).set({
+        gmailDraftId: draft.draftId, gmailThreadId: draft.threadId,
+        gmailDraftCreatedAt: new Date(), stageOneAutomationPreparingAt: null,
+        stageOneAutomationPreparationOwner: null,
+        status: "Draft", nextAction: "Review Gmail draft",
+      }).where(and(
+        eq(recordsRequestsTable.id, requestId),
+        eq(recordsRequestsTable.stageOneAutomationPreparationOwner, preparationOwner),
+      )).returning({ id: recordsRequestsTable.id });
+      if (!persisted[0]) throw new AutomaticDraftPreparationLeaseLostError();
+    });
+  } catch (error) {
+    if (error instanceof AutomaticDraftPreparationLeaseLostError) throw error;
+    await db.update(recordsRequestsTable).set({
+      stageOneAutomationPreparingAt: null,
+      stageOneAutomationPreparationOwner: null,
+      stageOneAutomationAttentionAt: new Date(),
+      nextAction: "Review automatic Gmail draft outcome",
+    }).where(and(
+      eq(recordsRequestsTable.id, requestId),
+      eq(recordsRequestsTable.stageOneAutomationPreparationOwner, preparationOwner),
+    ));
+    await createReviewItem({
+      reviewType: "stage-one.gmail.automatic-draft",
+      idempotencyKey: `${requestId}:draft-persist`,
+      relatedRecordType: "records_request",
+      relatedRecordId: requestId,
+      summary: "Automatic Gmail draft was created but could not be persisted safely.",
+      proposedData: { requestId, draftId: draft.draftId },
+    });
+    throw new Error("Gmail draft persistence is uncertain. Nothing was sent; manual review is required.");
+  }
+  // This is the same Gmail refresh used by manual approval before readiness.
+  const refreshed = await gmailDraftOperations.update(
+    draft.draftId,
+    stageOneGmailInput({ ...claimed, recipientEmail: claimed.recipientEmail! }),
+  );
+  return db.transaction(async (tx) => {
+    await tx.update(recordsRequestsTable).set({
+      gmailDraftId: refreshed.draftId, gmailThreadId: refreshed.threadId,
+      status: "Ready to send", nextAction: "Send Gmail draft",
+    }).where(eq(recordsRequestsTable.id, requestId));
+    const job = await enqueueJob({
+      jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+      idempotencyKey: `${requestId}:${refreshed.draftId}`,
+      relatedRecordType: "records_request", relatedRecordId: requestId,
+      payload: { requestId, draftId: refreshed.draftId },
+    }, tx);
+    return { draftId: refreshed.draftId, jobId: job.id };
+  });
+}
+
+async function markAutomaticDraftAttention(
+  requestId: string,
+  preparationOwner: string,
+  key: string,
+  summary: string,
+  proposedData: Record<string, unknown> = {},
+) {
+  const updated = await db.update(recordsRequestsTable).set({
+    stageOneAutomationPreparingAt: null,
+    stageOneAutomationPreparationOwner: null,
+    stageOneAutomationAttentionAt: new Date(),
+    nextAction: "Review automatic Gmail draft outcome",
+  }).where(and(
+    eq(recordsRequestsTable.id, requestId),
+    eq(recordsRequestsTable.stageOneAutomationPreparationOwner, preparationOwner),
+  )).returning({ id: recordsRequestsTable.id });
+  if (!updated[0]) {
+    throw new AutomaticDraftPreparationLeaseLostError(
+      "Automatic Gmail preparation lease ownership was lost.",
+    );
+  }
+  await createReviewItem({
+    reviewType: "stage-one.gmail.automatic-draft",
+    idempotencyKey: `${requestId}:${key}`,
+    relatedRecordType: "records_request",
+    relatedRecordId: requestId,
+    summary,
+    proposedData: { requestId, ...proposedData },
+  });
+}
+
+async function renewAutomaticPreparationLease(
+  requestId: string,
+  preparationOwner: string,
+) {
+  await db.transaction(async (tx) => {
+    const [request] = await tx.select({
+      owner: recordsRequestsTable.stageOneAutomationPreparationOwner,
+    }).from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, requestId))
+      .for("update", { of: recordsRequestsTable });
+    if (request?.owner !== preparationOwner) {
+      throw new AutomaticDraftPreparationLeaseLostError(
+        "Automatic Gmail preparation lease ownership was lost.",
+      );
+    }
+    await tx.update(recordsRequestsTable).set({
+      stageOneAutomationPreparingAt: new Date(),
+    }).where(and(
+      eq(recordsRequestsTable.id, requestId),
+      eq(recordsRequestsTable.stageOneAutomationPreparationOwner, preparationOwner),
+    ));
   });
 }

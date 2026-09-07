@@ -303,6 +303,73 @@ export interface Stage1RecordsRequestBatchResult {
   skippedPublicEntityIds: string[];
 }
 
+export type AutomaticStage1RecordsRequestBatchEntityStatus = typeof AutomaticStage1RecordsRequestBatchEntityStatus[keyof typeof AutomaticStage1RecordsRequestBatchEntityStatus];
+
+
+export const AutomaticStage1RecordsRequestBatchEntityStatus = {
+  ready: 'ready',
+  already_exists: 'already_exists',
+  blocked: 'blocked',
+} as const;
+
+export interface AutomaticStage1RecordsRequestBatchEntity {
+  publicEntityId: string;
+  officialName: string;
+  /** @nullable */
+  recipientEmail: string | null;
+  /** @nullable */
+  portalUrl: string | null;
+  status: AutomaticStage1RecordsRequestBatchEntityStatus;
+  /** @nullable */
+  existingRequestId: string | null;
+  /** @nullable */
+  blockReason: string | null;
+  requestText: string;
+}
+
+export interface AutomaticStage1RecordsRequestBatchPreview {
+  selectedCount: number;
+  readyCount: number;
+  skippedCount: number;
+  recordsStartDate: string;
+  recordsEndDate: string;
+  entities: AutomaticStage1RecordsRequestBatchEntity[];
+  exampleRequestText: string;
+}
+
+export type AutomaticStage1RecordsRequestBatchResultItemStatus = typeof AutomaticStage1RecordsRequestBatchResultItemStatus[keyof typeof AutomaticStage1RecordsRequestBatchResultItemStatus];
+
+
+export const AutomaticStage1RecordsRequestBatchResultItemStatus = {
+  queued: 'queued',
+  already_exists: 'already_exists',
+  blocked: 'blocked',
+  failed: 'failed',
+} as const;
+
+export interface AutomaticStage1RecordsRequestBatchResultItem {
+  publicEntityId: string;
+  officialName: string;
+  status: AutomaticStage1RecordsRequestBatchResultItemStatus;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  requestId: string | null;
+  /** @nullable */
+  gmailDraftId: string | null;
+  /** @nullable */
+  jobId: string | null;
+}
+
+export type AutomaticStage1RecordsRequestBatchResult = Stage1RecordsRequestBatchResult & {
+  preparedCount: number;
+  queuedCount: number;
+  blockedCount: number;
+  failedCount: number;
+  queuePaused: boolean;
+  items: AutomaticStage1RecordsRequestBatchResultItem[];
+};
+
 export type RecordsRequestStage = typeof RecordsRequestStage[keyof typeof RecordsRequestStage];
 
 

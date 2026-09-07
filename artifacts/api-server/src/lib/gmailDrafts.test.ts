@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 import {
   findSentGmailMessage,
+  findGmailDraftsByCorrelation,
   GmailDraftError,
   gmailDraftDependencies,
   sendGmailDraft,
@@ -146,4 +147,81 @@ test("keeps the timeout active while consuming the Gmail response body", async (
       error.status === 504 &&
       error.message === "Gmail request timed out",
   );
+});
+
+test("scans paginated drafts without q and confirms exact headers locally", async () => {
+  const listUrls: string[] = [];
+  gmailDraftDependencies.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/drafts?")) {
+      listUrls.push(url);
+      return new Response(JSON.stringify(
+        url.includes("pageToken=next-page")
+          ? { drafts: [{ id: "exact" }] }
+          : { drafts: [{ id: "wrong-to" }, { id: "wrong-subject" }], nextPageToken: "next-page" },
+      ), { status: 200 });
+    }
+    const id = url.match(/\/drafts\/([^?]+)/)?.[1];
+    const headers = id === "wrong-to"
+      ? [{ name: "To", value: "other@example.gov" }, { name: "Subject", value: "Request REQ-1" }]
+      : id === "wrong-subject"
+        ? [{ name: "To", value: "records@example.gov" }, { name: "Subject", value: "Request REQ-2" }]
+        : [{ name: "To", value: "Records <records@example.gov>" }, { name: "Subject", value: "Request REQ-1" }];
+    return new Response(JSON.stringify({
+      id, message: { threadId: `thread-${id}`, payload: { headers } },
+    }), { status: 200 });
+  };
+
+  const matches = await findGmailDraftsByCorrelation({
+    to: "records@example.gov",
+    subject: "Request REQ-1",
+  });
+  assert.deepEqual(matches, [{ draftId: "exact", threadId: "thread-exact" }]);
+  assert.equal(listUrls.length, 2);
+  assert.ok(listUrls.every((url) => !new URL(url, "https://local").searchParams.has("q")));
+  assert.equal(new URL(listUrls[0]!, "https://local").searchParams.get("maxResults"), "100");
+  assert.equal(new URL(listUrls[1]!, "https://local").searchParams.get("pageToken"), "next-page");
+});
+
+test("returns every locally confirmed exact draft match", async () => {
+  gmailDraftDependencies.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/drafts?")) {
+      return new Response(JSON.stringify({ drafts: [{ id: "one" }, { id: "two" }] }), { status: 200 });
+    }
+    const id = url.match(/\/drafts\/([^?]+)/)?.[1];
+    return new Response(JSON.stringify({
+      id,
+      message: {
+        threadId: `thread-${id}`,
+        payload: { headers: [
+          { name: "To", value: "records@example.gov" },
+          { name: "Subject", value: "Request REQ-MULTIPLE" },
+        ] },
+      },
+    }), { status: 200 });
+  };
+  assert.equal((await findGmailDraftsByCorrelation({
+    to: "records@example.gov",
+    subject: "Request REQ-MULTIPLE",
+  })).length, 2);
+});
+
+test("fails closed when the bounded draft scan still has another page", async () => {
+  let listCalls = 0;
+  gmailDraftDependencies.fetch = async () => {
+    listCalls += 1;
+    return new Response(JSON.stringify({
+      drafts: [],
+      nextPageToken: `page-${listCalls}`,
+    }), { status: 200 });
+  };
+  await assert.rejects(
+    () => findGmailDraftsByCorrelation({
+      to: "records@example.gov",
+      subject: "Request REQ-BOUND",
+    }),
+    (error: unknown) => error instanceof GmailDraftError && error.status === 409,
+  );
+  assert.equal(listCalls, 5);
 });

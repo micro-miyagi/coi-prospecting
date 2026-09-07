@@ -6,6 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './automaticStage1RecordsRequestBatchEntity';
+export * from './automaticStage1RecordsRequestBatchEntityStatus';
+export * from './automaticStage1RecordsRequestBatchPreview';
+export * from './automaticStage1RecordsRequestBatchResult';
+export * from './automaticStage1RecordsRequestBatchResultItem';
+export * from './automaticStage1RecordsRequestBatchResultItemStatus';
 export * from './coiRecord';
 export * from './coiRecordInput';
 export * from './coiRecordReturnedBusinessReference';

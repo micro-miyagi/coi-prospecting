@@ -218,7 +218,15 @@ function ConfirmDialog({
   );
 }
 
-function ImportSuccess({ result, onBack }: { result: PublicEntityImportResult; onBack: () => void }) {
+function ImportSuccess({
+  result,
+  onBack,
+  onStartStageOne,
+}: {
+  result: PublicEntityImportResult;
+  onBack: () => void;
+  onStartStageOne: () => void;
+}) {
   return (
     <div className="mx-auto mt-10 max-w-[620px] animate-rise-in rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-7 text-center shadow-none sm:p-10" data-testid="success-public-entity-import">
 
@@ -233,7 +241,14 @@ function ImportSuccess({ result, onBack }: { result: PublicEntityImportResult; o
         <div><strong className="block font-sans text-[24px] font-semibold text-[#111111]" data-testid="text-skipped-count">{result.skippedCount}</strong><span className="mt-1 block font-sans text-[9px] uppercase tracking-wider text-[#666666]">Skipped</span></div>
         <div><strong className="block font-sans text-[24px] font-semibold text-[#111111] text-[#111111]" data-testid="text-review-count">{result.reviewItemCount}</strong><span className="mt-1 block font-sans text-[9px] uppercase tracking-wider text-[#666666]">Review Queue</span></div>
       </div>
-      <Button type="button" onClick={onBack} className="mt-8 gap-2" data-testid="button-back-to-directory-after-import"><ArrowLeft size={15} /> Back to directory</Button>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        {result.createdEntityIds.length > 0 && (
+          <Button type="button" onClick={onStartStageOne} data-testid="button-start-stage-one-after-import">
+            Select imported Custodians for Stage 1
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={onBack} className="gap-2" data-testid="button-back-to-directory-after-import"><ArrowLeft size={15} /> Back to directory</Button>
+      </div>
     </div>
   );
 }
@@ -318,7 +333,17 @@ export default function PublicEntitiesImport() {
       <div >
         <div >
           <Link href="/public-entities" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-directory-import-success"><ArrowLeft size={14} /> Back to directory</Link>
-          <ImportSuccess result={result} onBack={() => setLocation('/public-entities')} />
+          <ImportSuccess
+            result={result}
+            onBack={() => setLocation('/public-entities')}
+            onStartStageOne={() => {
+              sessionStorage.setItem(
+                'stage-one-selected-custodian-ids',
+                JSON.stringify(result.createdEntityIds),
+              );
+              setLocation('/records-requests/stage-1-batch');
+            }}
+          />
         </div>
       </div>
     );

@@ -96,6 +96,8 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
     return this.sentMessage;
   };
 
+  findDraftByCorrelation = async () => [];
+
   send = async (draftId: string) => {
     this.sentDraftIds.push(draftId);
     if (this.sendDelayMs > 0) {
@@ -132,6 +134,7 @@ function installFakeGmail(fake: GmailDraftOperations) {
   gmailDraftOperations.delete = fake.delete;
   gmailDraftOperations.findSent = fake.findSent;
   gmailDraftOperations.send = fake.send;
+  gmailDraftOperations.findDraftByCorrelation = fake.findDraftByCorrelation;
 }
 
 function verifyFakeGmailInstalled() {
@@ -141,7 +144,8 @@ function verifyFakeGmailInstalled() {
     gmailDraftOperations.update !== activeFake.update ||
     gmailDraftOperations.delete !== activeFake.delete ||
     gmailDraftOperations.findSent !== activeFake.findSent ||
-    gmailDraftOperations.send !== activeFake.send
+    gmailDraftOperations.send !== activeFake.send ||
+    gmailDraftOperations.findDraftByCorrelation !== activeFake.findDraftByCorrelation
   ) {
     throw new Error("Gmail tests require the complete fake Gmail adapter.");
   }

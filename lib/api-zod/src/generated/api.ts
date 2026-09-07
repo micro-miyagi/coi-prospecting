@@ -483,6 +483,79 @@ export const CreateStage1RecordsRequestBatchResponse = zod.object({
 
 
 /**
+ * Creates or resumes only automation-owned selected Stage 1 requests, prepares and refreshes Gmail drafts, and queues ready drafts without changing queue settings.
+ * @summary Start automatic Stage 1 for selected Custodians
+ */
+
+export const startAutomaticStage1RecordsRequestsBodyPublicEntityIdsMax = 1000;
+
+
+
+export const StartAutomaticStage1RecordsRequestsBody = zod.object({
+  "publicEntityIds": zod.array(zod.string().min(1)).min(1).max(startAutomaticStage1RecordsRequestsBodyPublicEntityIdsMax),
+  "recordsStartDate": zod.string(),
+  "recordsEndDate": zod.string(),
+  "confirmed": zod.literal(true)
+})
+
+export const StartAutomaticStage1RecordsRequestsResponse = zod.object({
+  "createdCount": zod.number(),
+  "skippedCount": zod.number(),
+  "createdRequestIds": zod.array(zod.string()),
+  "skippedPublicEntityIds": zod.array(zod.string())
+}).and(zod.object({
+  "preparedCount": zod.number(),
+  "queuedCount": zod.number(),
+  "blockedCount": zod.number(),
+  "failedCount": zod.number(),
+  "queuePaused": zod.boolean(),
+  "items": zod.array(zod.object({
+  "publicEntityId": zod.string(),
+  "officialName": zod.string(),
+  "status": zod.enum(['queued', 'already_exists', 'blocked', 'failed']),
+  "reason": zod.string().nullable(),
+  "requestId": zod.string().nullable(),
+  "gmailDraftId": zod.string().nullable(),
+  "jobId": zod.string().nullable()
+}))
+}))
+
+
+/**
+ * @summary Preview automatic Stage 1 for selected Custodians
+ */
+
+export const previewAutomaticStage1RecordsRequestsBodyPublicEntityIdsMax = 1000;
+
+
+
+export const PreviewAutomaticStage1RecordsRequestsBody = zod.object({
+  "publicEntityIds": zod.array(zod.string().min(1)).min(1).max(previewAutomaticStage1RecordsRequestsBodyPublicEntityIdsMax),
+  "recordsStartDate": zod.string(),
+  "recordsEndDate": zod.string()
+})
+
+export const PreviewAutomaticStage1RecordsRequestsResponse = zod.object({
+  "selectedCount": zod.number(),
+  "readyCount": zod.number(),
+  "skippedCount": zod.number(),
+  "recordsStartDate": zod.string(),
+  "recordsEndDate": zod.string(),
+  "entities": zod.array(zod.object({
+  "publicEntityId": zod.string(),
+  "officialName": zod.string(),
+  "recipientEmail": zod.string().nullable(),
+  "portalUrl": zod.string().nullable(),
+  "status": zod.enum(['ready', 'already_exists', 'blocked']),
+  "existingRequestId": zod.string().nullable(),
+  "blockReason": zod.string().nullable(),
+  "requestText": zod.string()
+})),
+  "exampleRequestText": zod.string()
+})
+
+
+/**
  * @summary Get a records request
  */
 export const GetRecordsRequestParams = zod.object({

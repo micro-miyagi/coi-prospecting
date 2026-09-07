@@ -12,14 +12,14 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getListRecordsRequestsQueryKey,
-  useCreateStage1RecordsRequestBatch,
+  useStartAutomaticStage1RecordsRequests,
   useListPublicEntities,
-  usePreviewStage1RecordsRequestBatch,
+  usePreviewAutomaticStage1RecordsRequests,
 } from '@workspace/api-client-react';
 import type {
   PublicEntity,
-  Stage1RecordsRequestBatchPreview,
-  Stage1RecordsRequestBatchResult,
+  AutomaticStage1RecordsRequestBatchPreview,
+  AutomaticStage1RecordsRequestBatchResult,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,23 +39,34 @@ function localDateError(startDate: string, endDate: string) {
   return null;
 }
 
-function ResultView({ result }: { result: Stage1RecordsRequestBatchResult }) {
+function ResultView({ result }: { result: AutomaticStage1RecordsRequestBatchResult }) {
   return (
     <section className="mt-8 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-8" data-testid="stage-one-batch-result">
       <CheckCircle2 size={25} className="text-chart-3" />
-      <p className="mt-4 font-sans text-[10px] uppercase tracking-[0.16em] text-chart-3">Batch complete</p>
-      <h2 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]">Stage 1 request records are ready</h2>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <p className="mt-4 font-sans text-[10px] uppercase tracking-[0.16em] text-chart-3">Start complete</p>
+      <h2 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]">Automatic Stage 1 is queued</h2>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Created</p><p className="mt-2 font-sans text-3xl" data-testid="text-stage-one-created-count">{result.createdCount}</p></div>
-        <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Skipped existing</p><p className="mt-2 font-sans text-3xl" data-testid="text-stage-one-skipped-count">{result.skippedCount}</p></div>
+        <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Queued</p><p className="mt-2 font-sans text-3xl">{result.queuedCount}</p></div>
+        <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Blocked / skipped</p><p className="mt-2 font-sans text-3xl" data-testid="text-stage-one-skipped-count">{result.skippedCount}</p></div>
       </div>
-      <p className="mt-5 text-sm text-[#666666]">No Gmail drafts or messages were created.</p>
+      <p className="mt-5 text-sm font-medium text-[#111111]">
+        {result.queuePaused
+          ? 'The controlled queue is paused. Queued work stays unsent until an operator separately resumes it; this start did not release unrelated work.'
+          : 'Queued work remains subject to the existing controls.'}
+        {' '}Production background execution requires the Scheduled Deployment to be activated after publishing.
+      </p>
+      <div className="mt-5 divide-y divide-border overflow-hidden rounded-md border border-[#DDDDDD]">
+        {result.items.map((item) => (
+          <div className="grid gap-1 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center" key={item.publicEntityId}>
+            <div><p className="text-sm font-semibold">{item.officialName}</p>{item.reason && <p className="mt-1 text-xs text-[#666666]">{item.reason}</p>}</div>
+            <span className="text-xs uppercase text-[#666666]">{item.status.replace('_', ' ')}</span>
+          </div>
+        ))}
+      </div>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/records-requests/gmail-drafts" data-testid="link-stage-one-result-drafts">
-          <Button>Continue to Gmail drafts</Button>
-        </Link>
         <Link href="/records-requests" data-testid="link-stage-one-result-requests">
-          <Button variant="outline">View requests</Button>
+          <Button>View requests</Button>
         </Link>
       </div>
     </section>
@@ -67,7 +78,7 @@ function PreviewView({
   isCreating,
   onConfirm,
 }: {
-  preview: Stage1RecordsRequestBatchPreview;
+  preview: AutomaticStage1RecordsRequestBatchPreview;
   isCreating: boolean;
   onConfirm: () => void;
 }) {
@@ -76,7 +87,7 @@ function PreviewView({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Preview</p>
-          <h2 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]">Confirm these request records</h2>
+          <h2 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]">Confirm automatic Stage 1</h2>
           <p className="mt-2 text-sm text-[#666666]">{preview.recordsStartDate} through {preview.recordsEndDate}</p>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -90,9 +101,9 @@ function PreviewView({
         {preview.entities.map((entity) => (
           <div className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_1fr_auto] sm:items-center" key={entity.publicEntityId}>
             <p className="text-sm font-semibold">{entity.officialName}</p>
-            <p className="text-xs text-[#666666]">{entity.recipientEmail}</p>
+            <p className="text-xs text-[#666666]">{entity.recipientEmail ?? entity.blockReason}</p>
             <span className={`w-fit rounded-[6px] border px-2 py-1 font-sans text-[9px] uppercase ${entity.status === 'ready' ? 'border-[#DDDDDD] bg-[#FFFFFF] text-[#111111]' : 'border-[#DDDDDD] bg-muted text-[#666666]'}`}>
-              {entity.status === 'ready' ? 'Ready' : `Skip · ${entity.existingRequestId}`}
+              {entity.status === 'ready' ? 'Ready to queue' : entity.status === 'blocked' ? 'Blocked' : `Skip · ${entity.existingRequestId}`}
             </span>
           </div>
         ))}
@@ -104,10 +115,10 @@ function PreviewView({
       </div>
 
       <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t border-[#DDDDDD] pt-5 sm:flex-row sm:items-center">
-        <p className="max-w-[600px] text-xs leading-5 text-[#666666]">Confirmation creates only the ready records in one transaction. Existing matching requests remain unchanged.</p>
+        <p className="max-w-[600px] text-xs leading-5 text-[#666666]">One confirmation creates requests, prepares Gmail drafts, completes readiness checks, and queues only eligible selected Custodians. It never resumes the queue. If paused, all queued work stays unsent.</p>
         <Button onClick={onConfirm} disabled={isCreating} className="gap-2" data-testid="button-confirm-stage-one-batch">
           {isCreating ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}
-          {isCreating ? 'Creating requests…' : 'Confirm and create'}
+          {isCreating ? 'Starting Stage 1…' : 'Confirm and start Stage 1'}
         </Button>
       </div>
     </section>
@@ -118,20 +129,27 @@ export default function RecordsRequestStageOneBatch() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { data: entities, isLoading, isError, refetch } = useListPublicEntities();
-  const previewMutation = usePreviewStage1RecordsRequestBatch();
-  const createMutation = useCreateStage1RecordsRequestBatch();
+  const previewMutation = usePreviewAutomaticStage1RecordsRequests();
+  const createMutation = useStartAutomaticStage1RecordsRequests();
   const [query, setQuery] = useState('');
   const [recordsStartDate, setRecordsStartDate] = useState('');
   const [recordsEndDate, setRecordsEndDate] = useState('');
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [preview, setPreview] = useState<Stage1RecordsRequestBatchPreview | null>(null);
-  const [result, setResult] = useState<Stage1RecordsRequestBatchResult | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => {
+    try {
+      const stored = JSON.parse(
+        sessionStorage.getItem('stage-one-selected-custodian-ids') ?? '[]',
+      );
+      sessionStorage.removeItem('stage-one-selected-custodian-ids');
+      return new Set(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const [preview, setPreview] = useState<AutomaticStage1RecordsRequestBatchPreview | null>(null);
+  const [result, setResult] = useState<AutomaticStage1RecordsRequestBatchResult | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const ohioEntities = useMemo(
-    () => (entities ?? []).filter((entity) => entity.state.trim().toUpperCase() === 'OH'),
-    [entities],
-  );
+  const ohioEntities = entities ?? [];
   const filteredEntities = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return ohioEntities.filter((entity) =>
@@ -140,9 +158,7 @@ export default function RecordsRequestStageOneBatch() {
         .includes(needle),
     );
   }, [ohioEntities, query]);
-  const shownEligibleIds = filteredEntities
-    .filter(isEligibleOhioBatchEntity)
-    .map((entity) => entity.id);
+  const shownEligibleIds = filteredEntities.map((entity) => entity.id);
 
   const invalidatePreview = () => {
     setPreview(null);
@@ -151,7 +167,6 @@ export default function RecordsRequestStageOneBatch() {
   };
 
   const toggleEntity = (entity: PublicEntity) => {
-    if (!isEligibleOhioBatchEntity(entity)) return;
     invalidatePreview();
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -178,7 +193,7 @@ export default function RecordsRequestStageOneBatch() {
       return;
     }
     if (selectedIds.size === 0) {
-      setFormError('Select at least one eligible Ohio Custodian.');
+      setFormError('Select at least one Custodian.');
       return;
     }
     setFormError(null);
@@ -240,8 +255,8 @@ export default function RecordsRequestStageOneBatch() {
         <div className="mt-8">
           <div className="flex items-center gap-3"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Stage 1 batch</p></div>
           <div className="mt-3 flex items-center gap-2 flex-wrap min-w-0">
-<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-stage-one-batch">Create Stage 1 requests</h1>
-<HelpTooltip ariaLabel="More info about create stage 1 requests">Choose one records date range and the Ohio custodians that should receive the fixed vendor/payee request.</HelpTooltip>
+<h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-stage-one-batch">Start automatic Stage 1</h1>
+<HelpTooltip ariaLabel="More info about automatic stage 1">Choose one records date range and selected Ohio Custodians. Eligible items are drafted, approved, and queued with one confirmed start.</HelpTooltip>
 </div>
 
         </div>
@@ -256,21 +271,21 @@ export default function RecordsRequestStageOneBatch() {
 
         <section className="mt-5 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 shadow-none sm:p-7">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="relative w-full sm:max-w-[390px]"><Search size={15} className="pointer-events-none absolute left-3.5 top-3.5 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Ohio custodians" className="h-11 pl-10" data-testid="input-search-stage-one-entities" /></div>
+            <div className="relative w-full sm:max-w-[390px]"><Search size={15} className="pointer-events-none absolute left-3.5 top-3.5 text-[#666666]" /><Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search selected custodians" className="h-11 pl-10" data-testid="input-search-stage-one-entities" /></div>
             <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={selectAllShown} disabled={shownEligibleIds.length === 0} data-testid="button-select-all-stage-one">Select all shown</Button><Button type="button" variant="ghost" onClick={clearSelection} disabled={selectedIds.size === 0} data-testid="button-clear-stage-one">Clear selection</Button></div>
           </div>
           <p className="mt-4 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]"><span data-testid="text-stage-one-selection-count">{selectedIds.size}</span> selected</p>
 
           <div className="mt-4 overflow-hidden rounded-md border border-[#DDDDDD]">
-            {isLoading ? <p className="p-6 text-sm text-[#666666]">Loading Ohio custodians…</p> : isError ? (
+            {isLoading ? <p className="p-6 text-sm text-[#666666]">Loading custodians…</p> : isError ? (
               <div className="p-6"><p className="text-sm text-destructive">The Custodian directory could not be loaded.</p><Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Try again</Button></div>
-            ) : filteredEntities.length === 0 ? <p className="p-6 text-sm text-[#666666]">No Ohio custodians match this search.</p> : (
+            ) : filteredEntities.length === 0 ? <p className="p-6 text-sm text-[#666666]">No custodians match this search.</p> : (
               <div className="divide-y divide-border">
                 {filteredEntities.map((entity) => {
                   const eligible = isEligibleOhioBatchEntity(entity);
                   return (
-                    <label key={entity.id} className={`grid gap-2 px-4 py-4 sm:grid-cols-[24px_1fr_1fr] sm:items-center ${eligible ? 'cursor-pointer hover:bg-[#F5F5F5]' : 'cursor-not-allowed bg-muted/20'}`} data-testid={`row-stage-one-entity-${entity.id}`}>
-                      <input type="checkbox" checked={selectedIds.has(entity.id)} onChange={() => toggleEntity(entity)} disabled={!eligible} className="h-4 w-4 accent-primary" aria-label={`Select ${entity.officialName}`} />
+                    <label key={entity.id} className="grid cursor-pointer gap-2 px-4 py-4 hover:bg-[#F5F5F5] sm:grid-cols-[24px_1fr_1fr] sm:items-center" data-testid={`row-stage-one-entity-${entity.id}`}>
+                      <input type="checkbox" checked={selectedIds.has(entity.id)} onChange={() => toggleEntity(entity)} className="h-4 w-4 accent-primary" aria-label={`Select ${entity.officialName}`} />
                       <div><p className="text-sm font-semibold">{entity.officialName}</p><p className="mt-1 text-xs text-[#666666]">{formatPublicEntityLocation(entity)}</p></div>
                       <p className={`text-xs ${eligible ? 'text-[#111111]/75' : 'italic text-[#666666]'}`}>{publicEntityBatchChannel(entity)}</p>
                     </label>
@@ -281,7 +296,7 @@ export default function RecordsRequestStageOneBatch() {
           </div>
 
           {batchError && <p className="mt-4 flex items-center gap-2 text-sm text-destructive" data-testid="error-stage-one-batch-api"><AlertCircle size={15} />{serverErrorMessage(batchError) ?? 'The batch could not be processed. Review the selection and try again.'}</p>}
-          <div className="mt-5 flex justify-end"><Button onClick={previewBatch} disabled={previewMutation.isPending} className="gap-2" data-testid="button-preview-stage-one-batch">{previewMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}{previewMutation.isPending ? 'Preparing preview…' : 'Preview requests'}</Button></div>
+          <div className="mt-5 flex justify-end"><Button onClick={previewBatch} disabled={previewMutation.isPending} className="gap-2" data-testid="button-preview-stage-one-batch">{previewMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}{previewMutation.isPending ? 'Preparing preview…' : 'Review selected start'}</Button></div>
         </section>
 
         {preview && <PreviewView preview={preview} isCreating={createMutation.isPending} onConfirm={createBatch} />}

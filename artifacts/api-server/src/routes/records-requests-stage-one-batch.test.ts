@@ -1,30 +1,72 @@
 import assert from "node:assert/strict";
-import test, { after } from "node:test";
+import test, { after, before } from "node:test";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { eq, inArray } from "drizzle-orm";
 import {
   db,
   pool,
+  processingJobsTable,
   publicEntitiesTable,
   recordsRequestsTable,
+  reviewItemsTable,
 } from "@workspace/db";
 import type {
   Stage1RecordsRequestBatchPreview,
-  Stage1RecordsRequestBatchResult,
+  AutomaticStage1RecordsRequestBatchResult,
 } from "@workspace/api-zod";
 import { PreviewStage1RecordsRequestBatchBody } from "@workspace/api-zod";
 import app from "../app";
 import {
   buildStage1RequestText,
+  AutomaticDraftCrashSimulationError,
+  automaticStageOneDependencies,
   stageOneRequestConflictMessage,
   validateStage1BatchInput,
 } from "../lib/stage-one-records-requests";
+import { GmailDraftError, gmailDraftOperations } from "../lib/gmailDrafts";
+import { runStageOneGmailWorkerOnce } from "../worker";
 
 const entityIds = new Set<string>();
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
 const baseUrl = `http://127.0.0.1:${address.port}/api`;
+const originalGmailOperations = { ...gmailDraftOperations };
+let draftNumber = 0;
+let fakeSendCount = 0;
+let observedCommittedAutomationRequest = false;
+const fakeThreadsByDraft = new Map<string, string>();
+
+before(() => {
+  gmailDraftOperations.create = async (input) => {
+    const requestId = input.subject.split(" — ")[0];
+    const [request] = await db
+      .select({ startedAt: recordsRequestsTable.stageOneAutomationStartedAt })
+      .from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, requestId));
+    observedCommittedAutomationRequest ||= Boolean(request?.startedAt);
+    draftNumber += 1;
+    const draftId = `TEST-DRAFT-${draftNumber}`;
+    const threadId = `TEST-THREAD-${draftNumber}`;
+    fakeThreadsByDraft.set(draftId, threadId);
+    return { draftId, threadId };
+  };
+  gmailDraftOperations.update = async (draftId) => ({
+    draftId,
+    threadId: fakeThreadsByDraft.get(draftId) ?? `TEST-THREAD-${draftId}`,
+  });
+  gmailDraftOperations.delete = async () => {};
+  gmailDraftOperations.findDraftByCorrelation = async () => [];
+  gmailDraftOperations.findSent = async () => null;
+  gmailDraftOperations.send = async (draftId) => {
+    fakeSendCount += 1;
+    return {
+      messageId: `TEST-SENT-${draftId}`,
+      threadId: fakeThreadsByDraft.get(draftId) ?? `TEST-THREAD-${draftId}`,
+      sentAt: new Date(),
+    };
+  };
+});
 
 async function api(
   path: string,
@@ -88,6 +130,28 @@ async function createEntity({
 
 after(async () => {
   if (entityIds.size > 0) {
+    const requests = await db
+      .select({ id: recordsRequestsTable.id })
+      .from(recordsRequestsTable)
+      .where(inArray(recordsRequestsTable.publicEntityId, [...entityIds]));
+    if (requests.length > 0) {
+      await db
+        .delete(processingJobsTable)
+        .where(
+          inArray(
+            processingJobsTable.relatedRecordId,
+            requests.map((request) => request.id),
+          ),
+        );
+      await db
+        .delete(reviewItemsTable)
+        .where(
+          inArray(
+            reviewItemsTable.relatedRecordId,
+            requests.map((request) => request.id),
+          ),
+        );
+    }
     await db
       .delete(recordsRequestsTable)
       .where(
@@ -97,6 +161,7 @@ after(async () => {
       .delete(publicEntitiesTable)
       .where(inArray(publicEntitiesTable.id, [...entityIds]));
   }
+  Object.assign(gmailDraftOperations, originalGmailOperations);
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
   });
@@ -259,7 +324,7 @@ test("individual editing returns 409 and leaves the existing request unchanged",
   });
 });
 
-test("preview writes nothing and confirmed creation copies fixed fields with permanent IDs", async () => {
+test("preview writes nothing and one confirmed start prepares and queues fixed Stage 1 requests", async () => {
   const emailOnly = await createEntity();
   const bothChannels = await createEntity({
     email: "finance@example.gov",
@@ -292,14 +357,15 @@ test("preview writes nothing and confirmed creation copies fixed fields with per
     .where(inArray(recordsRequestsTable.publicEntityId, input.publicEntityIds));
   assert.equal(beforeCreate.length, 0);
 
-  const createResponse = await api("/records-requests/stage-1-batch", {
+  const createResponse = await api("/records-requests/stage-1-automatic", {
     ...input,
     confirmed: true,
   });
   assert.equal(createResponse.status, 201);
   const result =
-    (await createResponse.json()) as Stage1RecordsRequestBatchResult;
+    (await createResponse.json()) as AutomaticStage1RecordsRequestBatchResult;
   assert.equal(result.createdCount, 2);
+  assert.equal(observedCommittedAutomationRequest, true);
   assert.equal(result.skippedCount, 0);
   assert.equal(result.createdRequestIds.length, 2);
   assert.equal(new Set(result.createdRequestIds).size, 2);
@@ -316,15 +382,15 @@ test("preview writes nothing and confirmed creation copies fixed fields with per
     assert.equal(request.state, "OH");
     assert.equal(request.shortTitle, "Vendor/payee list");
     assert.equal(request.stage, "Stage 1");
-    assert.equal(request.status, "Draft");
+    assert.equal(request.status, "Ready to send");
     assert.equal(request.recordsStartDate, input.recordsStartDate);
     assert.equal(request.recordsEndDate, input.recordsEndDate);
     assert.equal(request.dateSent, null);
-    assert.equal(request.nextAction, "Create Gmail draft");
+    assert.equal(request.nextAction, "Send Gmail draft");
     assert.equal(request.followUpDate, null);
-    assert.equal(request.gmailDraftId, null);
-    assert.equal(request.gmailThreadId, null);
-    assert.equal(request.gmailDraftCreatedAt, null);
+    assert.match(request.gmailDraftId ?? "", /^TEST-DRAFT-/);
+    assert.match(request.gmailThreadId ?? "", /^TEST-THREAD-/);
+    assert.ok(request.gmailDraftCreatedAt);
   }
   assert.equal(
     created.find((request) => request.publicEntityId === bothChannels.id)
@@ -332,42 +398,239 @@ test("preview writes nothing and confirmed creation copies fixed fields with per
     bothChannels.publicRecordsPortalUrl,
   );
 
-  const secondResponse = await api("/records-requests/stage-1-batch", {
+  const jobs = await db
+    .select()
+    .from(processingJobsTable)
+    .where(
+      inArray(
+        processingJobsTable.relatedRecordId,
+        result.createdRequestIds,
+      ),
+    );
+  assert.equal(jobs.length, 2);
+  assert.equal(result.queuePaused, true);
+  const sendCountBefore = fakeSendCount;
+  const pausedPass = await runStageOneGmailWorkerOnce({
+    jobIds: jobs.map((job) => job.id),
+    testIsolation: { verifyExternalServicesIsolated: () => {} },
+    settingsOverride: {
+      paused: true,
+      dailyLimit: 1000,
+      sendingDays: [
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+      ],
+      windowStart: "00:00",
+      windowEnd: "23:59",
+      minimumSpacingMinutes: 0,
+    },
+    pauseQueue: async () => {},
+  });
+  assert.equal(pausedPass.processed, 0);
+  assert.equal(fakeSendCount, sendCountBefore);
+  for (const job of jobs) {
+    await runStageOneGmailWorkerOnce({
+      jobIds: [job.id],
+      testIsolation: {
+        verifyExternalServicesIsolated: () => {
+          assert.notEqual(gmailDraftOperations.send, originalGmailOperations.send);
+        },
+      },
+      settingsOverride: {
+        paused: false,
+        dailyLimit: 1000,
+        sendingDays: [
+          "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+        ],
+        windowStart: "00:00",
+        windowEnd: "23:59",
+        minimumSpacingMinutes: 0,
+      },
+      pauseQueue: async () => {},
+    });
+    await runStageOneGmailWorkerOnce({
+      jobIds: [job.id],
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+      settingsOverride: {
+        paused: false,
+        dailyLimit: 1000,
+        sendingDays: [
+          "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+        ],
+        windowStart: "00:00",
+        windowEnd: "23:59",
+        minimumSpacingMinutes: 0,
+      },
+      pauseQueue: async () => {},
+    });
+  }
+  assert.equal(fakeSendCount - sendCountBefore, 2);
+
+  const secondResponse = await api("/records-requests/stage-1-automatic", {
     ...input,
     confirmed: true,
   });
   assert.equal(secondResponse.status, 201);
   const second =
-    (await secondResponse.json()) as Stage1RecordsRequestBatchResult;
+    (await secondResponse.json()) as AutomaticStage1RecordsRequestBatchResult;
   assert.equal(second.createdCount, 0);
   assert.equal(second.skippedCount, 2);
   assert.equal(second.createdRequestIds.length, 0);
 });
 
-test("an ineligible selected entity rejects the whole confirmed batch", async () => {
+test("an ineligible selected entity is blocked while an eligible item continues", async () => {
   const valid = await createEntity();
   const portalOnly = await createEntity({
     email: null,
     portalUrl: "https://records.example.gov/manual",
   });
-  const response = await api("/records-requests/stage-1-batch", {
+  const response = await api("/records-requests/stage-1-automatic", {
     publicEntityIds: [valid.id, portalOnly.id],
     recordsStartDate: "2025-01-01",
     recordsEndDate: "2025-12-31",
     confirmed: true,
   });
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 201);
+  const result = (await response.json()) as AutomaticStage1RecordsRequestBatchResult;
+  assert.equal(result.queuedCount, 1);
+  assert.equal(result.blockedCount, 1);
+  assert.equal(
+    result.items.find((item) => item.publicEntityId === portalOnly.id)?.status,
+    "blocked",
+  );
 
   const requests = await db
     .select({ id: recordsRequestsTable.id })
     .from(recordsRequestsTable)
     .where(eq(recordsRequestsTable.publicEntityId, valid.id));
-  assert.equal(requests.length, 0);
+  assert.equal(requests.length, 1);
+});
+
+test("an ambiguous fake Gmail create preserves the automation-owned request and creates one review item", async () => {
+  const entity = await createEntity();
+  const fakeCreate = gmailDraftOperations.create;
+  gmailDraftOperations.create = async () => {
+    throw new GmailDraftError("simulated timeout", 504);
+  };
+  try {
+    const response = await api("/records-requests/stage-1-automatic", {
+      publicEntityIds: [entity.id],
+      recordsStartDate: "2022-01-01",
+      recordsEndDate: "2022-12-31",
+      confirmed: true,
+    });
+    assert.equal(response.status, 201);
+    const result = await response.json() as AutomaticStage1RecordsRequestBatchResult;
+    assert.equal(result.items[0]?.status, "failed");
+    const requestId = result.items[0]?.requestId;
+    assert.ok(requestId);
+    const [request] = await db.select().from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, requestId!));
+    assert.ok(request?.stageOneAutomationStartedAt);
+    assert.ok(request?.stageOneAutomationAttentionAt);
+    const reviews = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.relatedRecordId, requestId!));
+    assert.equal(reviews.length, 1);
+  } finally {
+    gmailDraftOperations.create = fakeCreate;
+  }
+});
+
+test("a stale crash lease reconciles an exact fake draft without a second create", async () => {
+  const entity = await createEntity();
+  const fakeCreate = gmailDraftOperations.create;
+  const fakeFind = gmailDraftOperations.findDraftByCorrelation;
+  const originalCrashHook =
+    automaticStageOneDependencies.afterDraftCreateBeforePersistence;
+  const createdDuringCrash: Array<{ draftId: string; threadId: string }> = [];
+  gmailDraftOperations.create = async (input) => {
+    const created = await fakeCreate(input);
+    createdDuringCrash.push(created);
+    return created;
+  };
+  automaticStageOneDependencies.afterDraftCreateBeforePersistence = async () => {
+    throw new AutomaticDraftCrashSimulationError("simulated process crash");
+  };
+  const body = {
+    publicEntityIds: [entity.id],
+    recordsStartDate: "2021-01-01",
+    recordsEndDate: "2021-12-31",
+    confirmed: true as const,
+  };
+  const first = await api("/records-requests/stage-1-automatic", body);
+  const firstResult = await first.json() as AutomaticStage1RecordsRequestBatchResult;
+  const requestId = firstResult.items[0]?.requestId;
+  assert.ok(requestId);
+  assert.equal(createdDuringCrash.length, 1);
+  const recoveredDraftId = createdDuringCrash[0]!.draftId;
+  const recoveredThreadId = createdDuringCrash[0]!.threadId;
+  await db.update(recordsRequestsTable).set({
+    stageOneAutomationPreparingAt: new Date(Date.now() - 16 * 60 * 1000),
+  }).where(eq(recordsRequestsTable.id, requestId!));
+  let secondCreateCount = 0;
+  gmailDraftOperations.create = async () => {
+    secondCreateCount += 1;
+    return fakeCreate({ to: "", subject: "", body: "" });
+  };
+  gmailDraftOperations.findDraftByCorrelation = async () => [{
+    draftId: recoveredDraftId,
+    threadId: recoveredThreadId,
+  }];
+  automaticStageOneDependencies.afterDraftCreateBeforePersistence =
+    originalCrashHook;
+  try {
+    const retry = await api("/records-requests/stage-1-automatic", body);
+    const retryResult = await retry.json() as AutomaticStage1RecordsRequestBatchResult;
+    assert.equal(retryResult.items[0]?.status, "queued");
+    assert.equal(retryResult.items[0]?.gmailDraftId, recoveredDraftId);
+    assert.equal(secondCreateCount, 0);
+    const jobs = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, requestId!));
+    assert.equal(jobs.length, 1);
+  } finally {
+    gmailDraftOperations.create = fakeCreate;
+    gmailDraftOperations.findDraftByCorrelation = fakeFind;
+    automaticStageOneDependencies.afterDraftCreateBeforePersistence =
+      originalCrashHook;
+  }
+});
+
+test("a reconciliation that loses its lease ownership makes zero Gmail creates", async () => {
+  const entity = await createEntity();
+  const fakeCreate = gmailDraftOperations.create;
+  const fakeFind = gmailDraftOperations.findDraftByCorrelation;
+  let createCount = 0;
+  gmailDraftOperations.create = async (input) => {
+    createCount += 1;
+    return fakeCreate(input);
+  };
+  gmailDraftOperations.findDraftByCorrelation = async (input) => {
+    const requestId = input.subject.split(" — ")[0]!;
+    await db.update(recordsRequestsTable).set({
+      stageOneAutomationPreparationOwner: "replacement-owner",
+      stageOneAutomationPreparingAt: new Date(),
+    }).where(eq(recordsRequestsTable.id, requestId));
+    return [];
+  };
+  try {
+    const response = await api("/records-requests/stage-1-automatic", {
+      publicEntityIds: [entity.id],
+      recordsStartDate: "2020-01-01",
+      recordsEndDate: "2020-12-31",
+      confirmed: true,
+    });
+    assert.equal(response.status, 201);
+    const result = await response.json() as AutomaticStage1RecordsRequestBatchResult;
+    assert.equal(result.items[0]?.status, "failed");
+    assert.equal(createCount, 0);
+  } finally {
+    gmailDraftOperations.create = fakeCreate;
+    gmailDraftOperations.findDraftByCorrelation = fakeFind;
+  }
 });
 
 test("an invalid date range creates no requests", async () => {
   const entity = await createEntity();
-  const response = await api("/records-requests/stage-1-batch", {
+  const response = await api("/records-requests/stage-1-automatic", {
     publicEntityIds: [entity.id],
     recordsStartDate: "2025-12-31",
     recordsEndDate: "2025-01-01",
@@ -384,6 +647,7 @@ test("an invalid date range creates no requests", async () => {
 
 test("concurrent confirmed batches create one logical Stage 1 request", async () => {
   const entity = await createEntity();
+  const draftsBefore = draftNumber;
   const body = {
     publicEntityIds: [entity.id],
     recordsStartDate: "2023-01-01",
@@ -391,15 +655,15 @@ test("concurrent confirmed batches create one logical Stage 1 request", async ()
     confirmed: true,
   };
   const [firstResponse, secondResponse] = await Promise.all([
-    api("/records-requests/stage-1-batch", body),
-    api("/records-requests/stage-1-batch", body),
+    api("/records-requests/stage-1-automatic", body),
+    api("/records-requests/stage-1-automatic", body),
   ]);
   assert.equal(firstResponse.status, 201);
   assert.equal(secondResponse.status, 201);
   const [first, second] = (await Promise.all([
     firstResponse.json(),
     secondResponse.json(),
-  ])) as [Stage1RecordsRequestBatchResult, Stage1RecordsRequestBatchResult];
+  ])) as [AutomaticStage1RecordsRequestBatchResult, AutomaticStage1RecordsRequestBatchResult];
   assert.equal(first.createdCount + second.createdCount, 1);
   assert.equal(first.skippedCount + second.skippedCount, 1);
 
@@ -408,4 +672,8 @@ test("concurrent confirmed batches create one logical Stage 1 request", async ()
     .from(recordsRequestsTable)
     .where(eq(recordsRequestsTable.publicEntityId, entity.id));
   assert.equal(requests.length, 1);
+  assert.equal(draftNumber - draftsBefore, 1);
+  const jobs = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.relatedRecordId, requests[0]!.id));
+  assert.equal(jobs.length, 1);
 });

@@ -33,6 +33,18 @@ export const recordsRequestsTable = pgTable(
     }),
     gmailSentMessageId: text("gmail_sent_message_id"),
     gmailSentAt: timestamp("gmail_sent_at", { withTimezone: true }),
+    stageOneAutomationStartedAt: timestamp("stage_one_automation_started_at", {
+      withTimezone: true,
+    }),
+    stageOneAutomationAttentionAt: timestamp("stage_one_automation_attention_at", {
+      withTimezone: true,
+    }),
+    stageOneAutomationPreparingAt: timestamp("stage_one_automation_preparing_at", {
+      withTimezone: true,
+    }),
+    stageOneAutomationPreparationOwner: text(
+      "stage_one_automation_preparation_owner",
+    ),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

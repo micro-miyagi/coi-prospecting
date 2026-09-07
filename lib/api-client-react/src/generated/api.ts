@@ -20,6 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AutomaticStage1RecordsRequestBatchPreview,
+  AutomaticStage1RecordsRequestBatchResult,
   CoiRecord,
   CoiRecordInput,
   CoiRecordUpdate,
@@ -1254,6 +1256,149 @@ export const useCreateStage1RecordsRequestBatch = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getCreateStage1RecordsRequestBatchMutationOptions(options));
+    }
+
+export const getStartAutomaticStage1RecordsRequestsUrl = () => {
+
+
+
+
+  return `/api/records-requests/stage-1-automatic`
+}
+
+/**
+ * Creates or resumes only automation-owned selected Stage 1 requests, prepares and refreshes Gmail drafts, and queues ready drafts without changing queue settings.
+ * @summary Start automatic Stage 1 for selected Custodians
+ */
+export const startAutomaticStage1RecordsRequests = async (stage1RecordsRequestBatchCreateInput: Stage1RecordsRequestBatchCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<AutomaticStage1RecordsRequestBatchResult> => {
+
+  return customFetch<AutomaticStage1RecordsRequestBatchResult>(getStartAutomaticStage1RecordsRequestsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stage1RecordsRequestBatchCreateInput)
+  }
+);}
+
+
+
+
+
+export const getStartAutomaticStage1RecordsRequestsMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAutomaticStage1RecordsRequests>>, TError,{data: BodyType<Stage1RecordsRequestBatchCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startAutomaticStage1RecordsRequests>>, TError,{data: BodyType<Stage1RecordsRequestBatchCreateInput>}, TContext> => {
+
+const mutationKey = ['startAutomaticStage1RecordsRequests'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startAutomaticStage1RecordsRequests>>, {data: BodyType<Stage1RecordsRequestBatchCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  startAutomaticStage1RecordsRequests(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartAutomaticStage1RecordsRequestsMutationResult = NonNullable<Awaited<ReturnType<typeof startAutomaticStage1RecordsRequests>>>
+    export type StartAutomaticStage1RecordsRequestsMutationBody = BodyType<Stage1RecordsRequestBatchCreateInput>
+    export type StartAutomaticStage1RecordsRequestsMutationError = ErrorType<Error>
+
+    /**
+ * @summary Start automatic Stage 1 for selected Custodians
+ */
+export const useStartAutomaticStage1RecordsRequests = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAutomaticStage1RecordsRequests>>, TError,{data: BodyType<Stage1RecordsRequestBatchCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startAutomaticStage1RecordsRequests>>,
+        TError,
+        {data: BodyType<Stage1RecordsRequestBatchCreateInput>},
+        TContext
+      > => {
+      return useMutation(getStartAutomaticStage1RecordsRequestsMutationOptions(options));
+    }
+
+export const getPreviewAutomaticStage1RecordsRequestsUrl = () => {
+
+
+
+
+  return `/api/records-requests/stage-1-automatic/preview`
+}
+
+/**
+ * @summary Preview automatic Stage 1 for selected Custodians
+ */
+export const previewAutomaticStage1RecordsRequests = async (stage1RecordsRequestBatchPreviewInput: Stage1RecordsRequestBatchPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<AutomaticStage1RecordsRequestBatchPreview> => {
+
+  return customFetch<AutomaticStage1RecordsRequestBatchPreview>(getPreviewAutomaticStage1RecordsRequestsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stage1RecordsRequestBatchPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewAutomaticStage1RecordsRequestsMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewAutomaticStage1RecordsRequests>>, TError,{data: BodyType<Stage1RecordsRequestBatchPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewAutomaticStage1RecordsRequests>>, TError,{data: BodyType<Stage1RecordsRequestBatchPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewAutomaticStage1RecordsRequests'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewAutomaticStage1RecordsRequests>>, {data: BodyType<Stage1RecordsRequestBatchPreviewInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewAutomaticStage1RecordsRequests(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewAutomaticStage1RecordsRequestsMutationResult = NonNullable<Awaited<ReturnType<typeof previewAutomaticStage1RecordsRequests>>>
+    export type PreviewAutomaticStage1RecordsRequestsMutationBody = BodyType<Stage1RecordsRequestBatchPreviewInput>
+    export type PreviewAutomaticStage1RecordsRequestsMutationError = ErrorType<Error>
+
+    /**
+ * @summary Preview automatic Stage 1 for selected Custodians
+ */
+export const usePreviewAutomaticStage1RecordsRequests = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewAutomaticStage1RecordsRequests>>, TError,{data: BodyType<Stage1RecordsRequestBatchPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewAutomaticStage1RecordsRequests>>,
+        TError,
+        {data: BodyType<Stage1RecordsRequestBatchPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewAutomaticStage1RecordsRequestsMutationOptions(options));
     }
 
 export const getGetRecordsRequestUrl = (id: string,) => {

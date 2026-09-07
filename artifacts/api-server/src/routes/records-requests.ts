@@ -18,6 +18,8 @@ import {
   UpdateRecordsRequestBody,
   UpdateRecordsRequestParams,
   UpdateRecordsRequestResponse,
+  StartAutomaticStage1RecordsRequestsResponse,
+  PreviewAutomaticStage1RecordsRequestsResponse,
 } from "@workspace/api-zod";
 import {
   db,
@@ -31,8 +33,10 @@ import {
 import {
   allocateRecordsRequestIdentity,
   createStage1RecordsRequests,
+  startAutomaticStage1RecordsRequests,
   isStageOneRequestConflict,
   previewStage1RecordsRequests,
+  previewAutomaticStage1RecordsRequests,
   stageOneRequestConflictMessage,
   Stage1BatchValidationError,
 } from "../lib/stage-one-records-requests";
@@ -265,6 +269,53 @@ router.post(
       res.status(500).json({
         error: "The batch could not be completed. No records were changed.",
       });
+    }
+  },
+);
+
+router.post(
+  "/records-requests/stage-1-automatic",
+  async (req, res): Promise<void> => {
+    const parsed = CreateStage1RecordsRequestBatchBody.safeParse(req.body);
+    if (!parsed.success || parsed.data.confirmed !== true) {
+      res.status(400).json({ error: "Valid confirmation is required." });
+      return;
+    }
+    try {
+      const result = await startAutomaticStage1RecordsRequests(parsed.data);
+      res.status(201).json(StartAutomaticStage1RecordsRequestsResponse.parse(result));
+    } catch (error) {
+      if (error instanceof Stage1BatchValidationError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      req.log.error({ err: error }, "Automatic Stage 1 start failed");
+      res.status(500).json({ error: "Automatic Stage 1 could not be started." });
+    }
+  },
+);
+
+router.post(
+  "/records-requests/stage-1-automatic/preview",
+  async (req, res): Promise<void> => {
+    const parsed = PreviewStage1RecordsRequestBatchBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    try {
+      res.json(
+        PreviewAutomaticStage1RecordsRequestsResponse.parse(
+          await previewAutomaticStage1RecordsRequests(parsed.data),
+        ),
+      );
+    } catch (error) {
+      if (error instanceof Stage1BatchValidationError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      req.log.error({ err: error }, "Automatic Stage 1 preview failed");
+      res.status(500).json({ error: "Automatic Stage 1 preview could not be completed." });
     }
   },
 );

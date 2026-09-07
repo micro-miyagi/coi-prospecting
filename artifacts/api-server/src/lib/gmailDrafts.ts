@@ -15,7 +15,17 @@ export class GmailDraftError extends Error {
 
 type GmailDraftResponse = {
   id?: string;
-  message?: { threadId?: string };
+  message?: {
+    threadId?: string;
+    payload?: {
+      headers?: Array<{ name?: string; value?: string }>;
+    };
+  };
+};
+
+type GmailDraftListResponse = {
+  drafts?: Array<{ id?: string }>;
+  nextPageToken?: string;
 };
 
 type GmailMessageResponse = {
@@ -149,6 +159,52 @@ export async function deleteGmailDraft(draftId: string): Promise<void> {
   );
 }
 
+export async function findGmailDraftsByCorrelation(input: {
+  to: string;
+  subject: string;
+}): Promise<Array<{ draftId: string; threadId: string }>> {
+  const maximumPages = 5;
+  const matches: Array<{ draftId: string; threadId: string }> = [];
+  let pageToken: string | undefined;
+  for (let pageNumber = 0; pageNumber < maximumPages; pageNumber += 1) {
+    const page = await gmailRequest<GmailDraftListResponse>(
+      `/gmail/v1/users/me/drafts?maxResults=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
+      "GET",
+    );
+    for (const candidate of page?.drafts ?? []) {
+      if (!candidate.id) continue;
+      const draft = await gmailRequest<GmailDraftResponse>(
+        `/gmail/v1/users/me/drafts/${encodeURIComponent(candidate.id)}?format=full`,
+        "GET",
+      );
+      const message = draft?.message;
+      const subject = message?.payload?.headers
+        ?.find((header) => header.name?.toLowerCase() === "subject")
+        ?.value?.trim();
+      const recipient = message?.payload?.headers
+        ?.find((header) => header.name?.toLowerCase() === "to")
+        ?.value?.trim() ?? null;
+      if (
+        draft?.id &&
+        message?.threadId &&
+        subject === input.subject &&
+        isExactRecipient(recipient, input.to)
+      ) {
+        matches.push({ draftId: draft.id, threadId: message.threadId });
+      }
+    }
+    pageToken = page?.nextPageToken;
+    if (!pageToken) return matches;
+  }
+  if (pageToken) {
+    throw new GmailDraftError(
+      "Gmail draft reconciliation exceeded the bounded scan.",
+      409,
+    );
+  }
+  return matches;
+}
+
 function gmailHeader(
   message: GmailMessageResponse,
   name: string,
@@ -166,6 +222,15 @@ function includesRecipient(value: string | null, recipient: string): boolean {
   return addresses.some(
     (address) => address.toLowerCase() === recipient.toLowerCase(),
   );
+}
+
+function isExactRecipient(value: string | null, recipient: string): boolean {
+  if (!value) return false;
+  const addresses = value.match(
+    /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)*/gi,
+  ) ?? [];
+  return addresses.length === 1 &&
+    addresses[0]!.toLowerCase() === recipient.trim().toLowerCase();
 }
 
 function confirmedSentMessage(
@@ -237,6 +302,7 @@ export interface GmailDraftOperations {
   delete: typeof deleteGmailDraft;
   findSent: typeof findSentGmailMessage;
   send: typeof sendGmailDraft;
+  findDraftByCorrelation: typeof findGmailDraftsByCorrelation;
 }
 
 export const gmailDraftOperations: GmailDraftOperations = {
@@ -245,4 +311,5 @@ export const gmailDraftOperations: GmailDraftOperations = {
   delete: deleteGmailDraft,
   findSent: findSentGmailMessage,
   send: sendGmailDraft,
+  findDraftByCorrelation: findGmailDraftsByCorrelation,
 };

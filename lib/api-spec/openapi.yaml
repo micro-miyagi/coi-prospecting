@@ -461,6 +461,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /records-requests/stage-1-automatic:
+    post:
+      operationId: startAutomaticStage1RecordsRequests
+      tags: [records-requests]
+      summary: Start automatic Stage 1 for selected Custodians
+      description: Creates or resumes only automation-owned selected Stage 1 requests, prepares and refreshes Gmail drafts, and queues ready drafts without changing queue settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Stage1RecordsRequestBatchCreateInput"
+      responses:
+        "201":
+          description: Automatic Stage 1 result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomaticStage1RecordsRequestBatchResult"
+        "400":
+          description: Invalid or unconfirmed selection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /records-requests/stage-1-automatic/preview:
+    post:
+      operationId: previewAutomaticStage1RecordsRequests
+      tags: [records-requests]
+      summary: Preview automatic Stage 1 for selected Custodians
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Stage1RecordsRequestBatchPreviewInput"
+      responses:
+        "200":
+          description: Automatic Stage 1 preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomaticStage1RecordsRequestBatchPreview"
+        "400":
+          description: Invalid selection or dates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /records-requests/{id}:
     parameters:
       - name: id
@@ -3582,6 +3631,83 @@ components:
         - skippedCount
         - createdRequestIds
         - skippedPublicEntityIds
+    AutomaticStage1RecordsRequestBatchEntity:
+      type: object
+      properties:
+        publicEntityId: { type: string }
+        officialName: { type: string }
+        recipientEmail:
+          type: ["string", "null"]
+        portalUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [ready, already_exists, blocked]
+        existingRequestId:
+          type: ["string", "null"]
+        blockReason:
+          type: ["string", "null"]
+        requestText: { type: string }
+      required: [publicEntityId, officialName, recipientEmail, portalUrl, status, existingRequestId, blockReason, requestText]
+    AutomaticStage1RecordsRequestBatchPreview:
+      type: object
+      properties:
+        selectedCount: { type: number }
+        readyCount: { type: number }
+        skippedCount: { type: number }
+        recordsStartDate: { type: string }
+        recordsEndDate: { type: string }
+        entities:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutomaticStage1RecordsRequestBatchEntity"
+        exampleRequestText: { type: string }
+      required: [selectedCount, readyCount, skippedCount, recordsStartDate, recordsEndDate, entities, exampleRequestText]
+    AutomaticStage1RecordsRequestBatchResult:
+      allOf:
+        - $ref: "#/components/schemas/Stage1RecordsRequestBatchResult"
+        - type: object
+          properties:
+            preparedCount: { type: number }
+            queuedCount: { type: number }
+            blockedCount: { type: number }
+            failedCount: { type: number }
+            queuePaused: { type: boolean }
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/AutomaticStage1RecordsRequestBatchResultItem"
+          required: [preparedCount, queuedCount, blockedCount, failedCount, queuePaused, items]
+    AutomaticStage1RecordsRequestBatchResultItem:
+      type: object
+      properties:
+        publicEntityId:
+          type: string
+        officialName:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - already_exists
+            - blocked
+            - failed
+        reason:
+          type: ["string", "null"]
+        requestId:
+          type: ["string", "null"]
+        gmailDraftId:
+          type: ["string", "null"]
+        jobId:
+          type: ["string", "null"]
+      required:
+        - publicEntityId
+        - officialName
+        - status
+        - reason
+        - requestId
+        - gmailDraftId
+        - jobId
     RecordsRequestStage:
       type: string
       enum:

@@ -1,3 +1,16 @@
+## Stage 1 Gmail worker activation
+
+The repository does not configure a production schedule. After publishing, use
+the Replit Publishing UI to create and activate a Scheduled Deployment with:
+
+- Build: `pnpm --filter @workspace/api-server run build`
+- Run: `pnpm --filter @workspace/api-server run worker`
+- Recommended cadence: every 10 minutes
+- Connections: the same production database and Gmail connection as the API
+
+Activation requires Publish/Publishing UI work and is unverified until a
+production pass completes. Keep the Stage 1 queue paused until an operator
+intentionally resumes it.
 # [Project name]
 
 _Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
