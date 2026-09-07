@@ -10,11 +10,6 @@ Stage 1 background worker. The API artifact builds and runs
 - Passes are serialized and use the existing processing queue.
 - If the settings row is absent, startup creates it with the safe paused defaults;
   an established settings row is never overwritten.
-- During first production database verification only,
-  `STAGE_ONE_WORKER_ACTIVATION_FORCE_PAUSE=true` uses the existing pause operation
-  to update only `paused`, confirms the persisted value, and logs the sanitized
-  database fingerprint before any pass. Remove this temporary production flag
-  after verified paused recurring runs.
 - The supervisor runs while paused or resumed. The send worker enforces pause,
   limits, sending days/window/spacing, recipient eligibility, approvals,
   idempotency, and uncertain-outcome handling on every pass.

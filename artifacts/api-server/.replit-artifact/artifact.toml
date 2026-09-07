@@ -27,8 +27,6 @@ args = ["node", "--enable-source-maps", "artifacts/api-server/dist/reserved-vm.m
 [services.production.run.env]
 PORT = "8080"
 NODE_ENV = "production"
-# TEMPORARY: remove after production pause and recurring runs are verified.
-STAGE_ONE_WORKER_ACTIVATION_FORCE_PAUSE = "true"
 
 [services.production.health.startup]
 path = "/api/healthz"

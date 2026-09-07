@@ -6,12 +6,9 @@ import { stageOneGmailSendRouteOperations } from "./stage-one-gmail-send";
 
 test("pause route delegates to the supported pause operation", async (context) => {
   const originalPause = stageOneGmailSendRouteOperations.pauseSettings;
-  const originalGate =
-    stageOneGmailSendRouteOperations.activationForcePauseEnabled;
   const server = app.listen(0);
   context.after(() => {
     stageOneGmailSendRouteOperations.pauseSettings = originalPause;
-    stageOneGmailSendRouteOperations.activationForcePauseEnabled = originalGate;
     server.close();
   });
 
@@ -56,15 +53,29 @@ test("pause route delegates to the supported pause operation", async (context) =
   });
 });
 
-test("resume route rejects while temporary activation pause is enabled", async (context) => {
-  const originalGate =
-    stageOneGmailSendRouteOperations.activationForcePauseEnabled;
+test("resume route delegates after explicit confirmation", async (context) => {
+  const originalResume = stageOneGmailSendRouteOperations.resumeSettings;
   const server = app.listen(0);
   context.after(() => {
-    stageOneGmailSendRouteOperations.activationForcePauseEnabled = originalGate;
+    stageOneGmailSendRouteOperations.resumeSettings = originalResume;
     server.close();
   });
-  stageOneGmailSendRouteOperations.activationForcePauseEnabled = () => true;
+  let calls = 0;
+  stageOneGmailSendRouteOperations.resumeSettings = async () => {
+    calls += 1;
+    return {
+      id: "stage-1-gmail",
+      paused: false,
+      dailyLimit: 19,
+      sendingDays: ["Tuesday", "Thursday"],
+      windowStart: "10:00",
+      windowEnd: "15:00",
+      timeZone: "America/New_York",
+      minimumSpacingMinutes: 13,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-03T00:00:00.000Z"),
+    };
+  };
 
   const address = server.address() as AddressInfo;
   const response = await fetch(
@@ -76,8 +87,16 @@ test("resume route rejects while temporary activation pause is enabled", async (
     },
   );
 
-  assert.equal(response.status, 409);
+  assert.equal(response.status, 200);
+  assert.equal(calls, 1);
   assert.deepEqual(await response.json(), {
-    error: "Stage 1 Gmail sending cannot be resumed while the temporary activation safety pause is enabled.",
+    paused: false,
+    dailyLimit: 19,
+    sendingDays: ["Tuesday", "Thursday"],
+    windowStart: "10:00",
+    windowEnd: "15:00",
+    timeZone: "America/New_York",
+    minimumSpacingMinutes: 13,
+    updatedAt: "2026-01-03T00:00:00.000Z",
   });
 });
