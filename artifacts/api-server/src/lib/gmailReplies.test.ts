@@ -43,3 +43,19 @@ test("thread replies do not need a correlation token", () => {
     "plain-reply-without-request-id",
   ]);
 });
+
+test("thread chunks continue newest-to-oldest without dropping older IDs", () => {
+  const messages = Array.from({ length: 120 }, (_, index) => ({
+    id: `message-${index + 1}`,
+  }));
+  const newest = selectThreadMessageIds(messages, 50, 0);
+  const middle = selectThreadMessageIds(messages, 50, 50);
+  const oldest = selectThreadMessageIds(messages, 50, 100);
+
+  assert.deepEqual(newest, Array.from(
+    { length: 50 },
+    (_, index) => `message-${120 - index}`,
+  ));
+  assert.equal(new Set([...newest, ...middle, ...oldest]).size, 120);
+  assert.equal(oldest.at(-1), "message-1");
+});

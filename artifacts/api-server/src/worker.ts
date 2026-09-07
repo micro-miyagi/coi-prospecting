@@ -11,6 +11,7 @@ import {
   claimNextJob,
   completeClaimedJob,
   deferClaimedJob,
+  enqueueJob,
   failClaimedJob,
 } from "./jobs/queue";
 import type { ProcessingJob } from "@workspace/db";
@@ -192,6 +193,7 @@ export async function runWorkerOnce(
           workerId,
           runAt: error.runAt,
           result: { deferred: true, reason: message },
+          payload: error.payload,
         });
         workerLogger.info(
           { jobId: job.id, jobType: job.jobType, runAt: error.runAt },
@@ -262,7 +264,11 @@ class AutomaticStageOnePreparationJobError extends Error {
 }
 
 class WorkerJobDeferred extends Error {
-  constructor(readonly runAt: Date, message: string) {
+  constructor(
+    readonly runAt: Date,
+    message: string,
+    readonly payload?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = "WorkerJobDeferred";
   }
@@ -450,8 +456,22 @@ export async function runStageOneGmailReplyScanWorkerOnce(
       jobType: STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
       maxJobs: 1,
       handlers: {
-        [STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE]: (job) =>
-          scanStageOneGmailReplies(job.id, undefined, options.requestIds),
+        [STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE]: async (job) => {
+          const result = await scanStageOneGmailReplies(
+            job.id,
+            undefined,
+            options.requestIds,
+            job.payload,
+          );
+          if (result.continuationPayload) {
+            throw new WorkerJobDeferred(
+              new Date(),
+              "Gmail reply scan has bounded continuation work.",
+              result.continuationPayload,
+            );
+          }
+          return result;
+        },
       },
     });
   } finally {
@@ -553,7 +573,16 @@ export async function runDefaultStageOneBackgroundPass(
   if (options.testIsolation && !options.testRequestIds?.length) {
     throw new Error("Default background pass tests require explicit request IDs.");
   }
-  const scanJob = await enqueueStageOneGmailReplyScan();
+  const scanJob = options.testIsolation
+    ? await enqueueJob({
+        jobType: STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
+        idempotencyKey: `test-scan:${randomUUID()}`,
+        relatedRecordType: "records_request",
+        relatedRecordId: options.testRequestIds![0],
+        payload: { testRequestIds: [...options.testRequestIds!] },
+        maxAttempts: 3,
+      })
+    : await enqueueStageOneGmailReplyScan();
   const scanIds = scanJob ? [scanJob.id] : options.jobIds;
   const scan = await runStageOneGmailReplyScanWorkerOnce({
     ...options,

@@ -12,6 +12,7 @@ import {
   publicEntitiesTable,
   recordsRequestsTable,
   reviewItemsTable,
+  stageOneGmailSendSettingsTable,
 } from "@workspace/db";
 import app from "./app";
 import { claimNextJob, enqueueJob } from "./jobs/queue";
@@ -21,6 +22,7 @@ import {
 } from "./lib/gmailReplies";
 import {
   scanStageOneGmailReplies,
+  enqueueStageOneGmailReplyScan,
   stageOneGmailReplyScanDependencies,
   STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE,
   STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
@@ -35,9 +37,11 @@ import {
 import {
   requireWorkerTestIsolation,
   runStageOneGmailReplyScanWorkerOnce,
+  runDefaultStageOneBackgroundPass,
   type WorkerTestIsolation,
 } from "./worker";
 import { gmailReplyRouteDependencies } from "./routes/gmail-replies";
+import { gmailReplyImportDependencies } from "./lib/gmail-reply-import";
 
 const server = app.listen(0);
 const address = server.address() as AddressInfo;
@@ -46,6 +50,7 @@ let sequence = 1_800_000_000;
 
 const originalScanDependencies = { ...stageOneGmailReplyScanDependencies };
 const originalRouteDependencies = { ...gmailReplyRouteDependencies };
+const originalImportDependencies = { ...gmailReplyImportDependencies };
 
 requireWorkerTestIsolation();
 
@@ -137,6 +142,8 @@ async function cleanup(f: Fixture) {
     eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
     eq(processingJobsTable.relatedRecordId, f.requestId),
   ));
+  await db.delete(processingJobsTable)
+    .where(eq(processingJobsTable.relatedRecordId, f.requestId));
   await db
     .delete(recordsRequestsTable)
     .where(eq(recordsRequestsTable.id, f.requestId));
@@ -215,15 +222,64 @@ function installFake(
   return counters;
 }
 
+/**
+ * Installs only the production paging seams.  In particular, the legacy
+ * aggregate readers remain their production implementations so these tests
+ * cannot accidentally exercise the compatibility path.
+ */
+function installPagedFake(options: {
+  pages: (query: string, labelId: string | undefined, token: string | undefined) =>
+    Promise<{ ids: string[]; nextPageToken: string | null }>;
+  messages: Map<string, ParsedGmailMessage>;
+  thread?: (threadId: string, offset: number, limit: number) =>
+    Promise<{ ids: string[]; nextOffset: number | null }>;
+  labelId?: string | null;
+}) {
+  const calls: { query: string; labelId: string | undefined; token: string | undefined }[] = [];
+  Object.assign(stageOneGmailReplyScanDependencies, {
+    ...originalScanDependencies,
+    getConnectedAddress: async () => "operator@example.com",
+    listMessagesPage: async (
+      query: string,
+      labelId?: string,
+      pageToken?: string | null,
+    ) => {
+      calls.push({ query, labelId, token: pageToken ?? undefined });
+      return options.pages(query, labelId, pageToken ?? undefined);
+    },
+    getMessage: async (id: string) => options.messages.get(id) ?? null,
+    getThreadMessageIds: options.thread ?? (async (
+      _threadId: string,
+      _offset: number,
+      _limit: number,
+    ) => ({ ids: [], nextOffset: null })),
+    findPublicRecordsLabel: async () => options.labelId ?? null,
+  });
+  return calls;
+}
+
 function verifyFakeGmailReplyScanInstalled() {
-  if (
+  const legacyFake = (
     stageOneGmailReplyScanDependencies.getConnectedAddress
-      === originalScanDependencies.getConnectedAddress ||
+      !== originalScanDependencies.getConnectedAddress &&
     stageOneGmailReplyScanDependencies.readStrongCandidates
-      === originalScanDependencies.readStrongCandidates ||
+      !== originalScanDependencies.readStrongCandidates &&
     stageOneGmailReplyScanDependencies.readFallbackCandidates
-      === originalScanDependencies.readFallbackCandidates
-  ) {
+      !== originalScanDependencies.readFallbackCandidates
+  );
+  const pagedFake = (
+    stageOneGmailReplyScanDependencies.getConnectedAddress
+      !== originalScanDependencies.getConnectedAddress &&
+    stageOneGmailReplyScanDependencies.listMessagesPage
+      !== originalScanDependencies.listMessagesPage &&
+    stageOneGmailReplyScanDependencies.getThreadMessageIds
+      !== originalScanDependencies.getThreadMessageIds &&
+    stageOneGmailReplyScanDependencies.getMessage
+      !== originalScanDependencies.getMessage &&
+    stageOneGmailReplyScanDependencies.findPublicRecordsLabel
+      !== originalScanDependencies.findPublicRecordsLabel
+  );
+  if (!legacyFake && !pagedFake) {
     throw new Error("Gmail reply tests require complete fake Gmail dependencies.");
   }
 }
@@ -260,6 +316,7 @@ async function insertJob(
 after(async () => {
   Object.assign(stageOneGmailReplyScanDependencies, originalScanDependencies);
   Object.assign(gmailReplyRouteDependencies, originalRouteDependencies);
+  Object.assign(gmailReplyImportDependencies, originalImportDependencies);
   await new Promise<void>((resolve, reject) =>
     server.close((error) => (error ? reject(error) : resolve())),
   );
@@ -1141,5 +1198,494 @@ test("review APIs redact Gmail identifiers and matching internals", async () => 
     }
   } finally {
     await cleanup(f);
+  }
+});
+
+test("production paged scan persists a request query token without charging an attempt and reaches page two", async () => {
+  const f = await fixture();
+  const pageTwoId = `TEST-PAGED-PAGE-TWO-${randomUUID()}`;
+  try {
+    const firstPage = Array.from({ length: 25 }, (_, index) => `TEST-PAGED-NOOP-${index}`);
+    const calls = installPagedFake({
+      pages: async (query, _label, token) => {
+        if (query.includes(`"${f.requestId}"`)) {
+          return token === "request-page-2"
+            ? { ids: [pageTwoId], nextPageToken: null }
+            : { ids: firstPage, nextPageToken: "request-page-2" };
+        }
+        return { ids: [], nextPageToken: null };
+      },
+      messages: new Map([[pageTwoId, message(f, pageTwoId)]]),
+    });
+    const job = await insertJob(f);
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`,
+      jobIds: [job!.id],
+      requestIds: [f.requestId],
+      testIsolation: workerTestIsolation,
+    });
+    let [saved] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(saved!.status, "Pending");
+    assert.equal(saved!.attemptCount, 0);
+    assert.equal(
+      (saved!.payload.gmailReplyScanCursor as { requestIdPageToken?: string })
+        .requestIdPageToken,
+      "request-page-2",
+    );
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`,
+      jobIds: [job!.id],
+      requestIds: [f.requestId],
+      testIsolation: workerTestIsolation,
+    });
+    [saved] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(saved!.status, "Completed");
+    assert.equal(calls.some((call) =>
+      call.query.includes(`"${f.requestId}"`) &&
+      call.token === "request-page-2"
+    ), true);
+    const intake = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      eq(processingJobsTable.idempotencyKey, `${pageTwoId}:${f.requestId}`),
+    ));
+    assert.equal(intake.length, 1);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("production paged scan advances all >50 thread chunks newest-to-oldest", async () => {
+  const f = await fixture();
+  const ids = Array.from({ length: 101 }, (_, index) => `TEST-PAGED-THREAD-${index}`);
+  const messages = new Map(ids.map((id) => [id, message(f, id, {
+    subject: "Thread reply",
+    bodyText: f.requestId,
+  })]));
+  const offsets: number[] = [];
+  try {
+    const calls = installPagedFake({
+      pages: async () => ({ ids: [], nextPageToken: null }),
+      messages,
+      thread: async (_threadId, offset, limit) => {
+        offsets.push(offset);
+        const newestFirst = [...ids].reverse();
+        const chunk = newestFirst.slice(offset, offset + limit);
+        return {
+          ids: chunk,
+          nextOffset: offset + limit < newestFirst.length ? offset + limit : null,
+        };
+      },
+    });
+    const job = await insertJob(f);
+    for (let pass = 0; pass < 3; pass += 1) {
+      await runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-PAGED-${randomUUID()}`,
+        jobIds: [job!.id],
+        requestIds: [f.requestId],
+        testIsolation: workerTestIsolation,
+      });
+    }
+    assert.deepEqual(offsets, [0, 50, 100]);
+    const [saved] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(saved!.status, "Completed");
+    const intake = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      eq(processingJobsTable.relatedRecordId, f.requestId),
+    ));
+    assert.equal(intake.length, 101);
+    assert.equal(
+      intake.some((item) => item.idempotencyKey === `${ids[0]}:${f.requestId}`),
+      true,
+    );
+    assert.equal(calls.length > 0, true);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("production paging keeps independent request and case cursors and never truncates an overlapping >50 union", async () => {
+  const f = await fixture();
+  const ids = Array.from({ length: 60 }, (_, index) => `TEST-PAGED-UNION-${index}`);
+  const pages = (token: string | undefined) => {
+    const offset = token === "two" ? 25 : token === "three" ? 50 : 0;
+    return {
+      ids: ids.slice(offset, offset + 25),
+      nextPageToken: offset + 25 < ids.length
+        ? offset === 0 ? "two" : "three"
+        : null,
+    };
+  };
+  try {
+    const calls = installPagedFake({
+      pages: async (query, _label, token) => pages(
+        query.includes(`"${f.requestId}"`) || query.includes("CASE-")
+          ? token
+          : undefined,
+      ),
+      messages: new Map(ids.map((id) => [id, message(f, id)])),
+    });
+    const job = await insertJob(f);
+    for (let pass = 0; pass < 3; pass += 1) {
+      await runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-PAGED-${randomUUID()}`,
+        jobIds: [job!.id],
+        requestIds: [f.requestId],
+        testIsolation: workerTestIsolation,
+      });
+    }
+    const intake = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      eq(processingJobsTable.relatedRecordId, f.requestId),
+    ));
+    assert.equal(intake.length, 60);
+    assert.equal(new Set(intake.map((item) => item.idempotencyKey)).size, 60);
+    const requestTokens = calls
+      .filter((call) => call.query.includes(`"${f.requestId}"`))
+      .map((call) => call.token);
+    const caseTokens = calls
+      .filter((call) => call.query.includes("CASE-"))
+      .map((call) => call.token);
+    assert.deepEqual(requestTokens, [undefined, "two", "three"]);
+    assert.deepEqual(caseTokens, [undefined, "two", "three"]);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("production paged candidate failures never advance a cursor before durable handling and replay idempotently", async () => {
+  const f = await fixture();
+  const firstId = `TEST-PAGED-FAIL-FIRST-${randomUUID()}`;
+  const secondId = `TEST-PAGED-FAIL-SECOND-${randomUUID()}`;
+  let failOn: string | undefined = firstId;
+  try {
+    installPagedFake({
+      pages: async (query) => query.includes(`"${f.requestId}"`)
+        ? { ids: [firstId, secondId], nextPageToken: "later" }
+        : { ids: [], nextPageToken: null },
+      messages: new Map([
+        [firstId, message(f, firstId)],
+        [secondId, message(f, secondId)],
+      ]),
+    });
+    stageOneGmailReplyScanDependencies.beforeCandidateLock = async (id) => {
+      if (id === failOn) throw new Error(`Injected candidate failure: ${id}`);
+    };
+    const job = await insertJob(f);
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+      requestIds: [f.requestId], testIsolation: workerTestIsolation, retryDelayMs: 0,
+    });
+    let [saved] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(saved!.status, "Pending");
+    assert.equal(saved!.payload.gmailReplyScanCursor, undefined);
+
+    // The first candidate commits, then the second fails.  Replay must retain
+    // the same page and only create the missing second intake.
+    failOn = secondId;
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+      requestIds: [f.requestId], testIsolation: workerTestIsolation, retryDelayMs: 0,
+    });
+    [saved] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(saved!.status, "Pending");
+    assert.equal(saved!.payload.gmailReplyScanCursor, undefined);
+    failOn = undefined;
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+      requestIds: [f.requestId], testIsolation: workerTestIsolation,
+    });
+    const intake = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      eq(processingJobsTable.relatedRecordId, f.requestId),
+    ));
+    assert.deepEqual(
+      intake.map((item) => item.idempotencyKey).sort(),
+      [`${firstId}:${f.requestId}`, `${secondId}:${f.requestId}`].sort(),
+    );
+  } finally {
+    delete stageOneGmailReplyScanDependencies.beforeCandidateLock;
+    await cleanup(f);
+  }
+});
+
+test("an expired claimed production-paged continuation keeps its token and resumes safely", async () => {
+  const f = await fixture();
+  const pageTwo = `TEST-PAGED-EXPIRED-${randomUUID()}`;
+  try {
+    const calls = installPagedFake({
+      pages: async (query, _label, token) => query.includes(`"${f.requestId}"`)
+        ? token === "next" ? { ids: [pageTwo], nextPageToken: null }
+          : { ids: [], nextPageToken: "next" }
+        : { ids: [], nextPageToken: null },
+      messages: new Map([[pageTwo, message(f, pageTwo)]]),
+    });
+    const job = await insertJob(f);
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+      requestIds: [f.requestId], testIsolation: workerTestIsolation,
+    });
+    const [deferred] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    const cursor = deferred!.payload.gmailReplyScanCursor;
+    const claimed = await claimNextJob(`TEST-PAGED-${randomUUID()}`, {
+      jobType: STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE, jobIds: [job!.id],
+      now: new Date(Date.now() + 1_000),
+    });
+    assert.equal(claimed?.id, job!.id);
+    await db.update(processingJobsTable).set({
+      claimExpiresAt: new Date(Date.now() - 1),
+    }).where(eq(processingJobsTable.id, job!.id));
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+      requestIds: [f.requestId], testIsolation: workerTestIsolation,
+    });
+    const [completed] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(completed!.status, "Completed");
+    assert.deepEqual(cursor, { requestId: f.requestId, requestIdPageToken: "next", requestIdDone: false, externalCaseDone: true, fallbackDone: true, threadDone: true });
+    assert.equal(calls.some((call) => call.token === "next"), true);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("production paged scan advances sorted Requests and a fresh completed cycle starts over without duplicates", async () => {
+  const f = await fixture();
+  const secondId = await insertSecondRequest(f);
+  const firstMessage = `TEST-PAGED-CYCLE-A-${randomUUID()}`;
+  const secondMessage = `TEST-PAGED-CYCLE-B-${randomUUID()}`;
+  try {
+    installPagedFake({
+      pages: async (query) => {
+        if (query.includes(`"${secondId}"`)) {
+          return { ids: [secondMessage], nextPageToken: null };
+        }
+        if (query.includes(`"${f.requestId}"`)) {
+          return { ids: [firstMessage], nextPageToken: null };
+        }
+        return { ids: [], nextPageToken: null };
+      },
+      messages: new Map([
+        [firstMessage, message(f, firstMessage)],
+        [secondMessage, message(f, secondMessage, {
+          subject: `Re: ${secondId}`, bodyText: secondId,
+        })],
+      ]),
+    });
+    const job = await insertJob(f);
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+      requestIds: [f.requestId, secondId], testIsolation: workerTestIsolation,
+    });
+    let [saved] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(saved!.status, "Pending");
+    assert.equal(
+      (saved!.payload.gmailReplyScanCursor as { afterRequestId?: string })
+        .afterRequestId,
+      secondId,
+    );
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+      requestIds: [f.requestId, secondId], testIsolation: workerTestIsolation,
+    });
+    [saved] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(saved!.status, "Completed");
+    const fresh = await enqueueStageOneGmailReplyScan();
+    assert.ok(fresh);
+    assert.notEqual(fresh!.id, job!.id);
+    f.jobIds.add(fresh!.id);
+    await runStageOneGmailReplyScanWorkerOnce({
+      workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [fresh!.id],
+      requestIds: [f.requestId, secondId], testIsolation: workerTestIsolation,
+    });
+    const intake = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      inArray(processingJobsTable.idempotencyKey, [
+        `${firstMessage}:${f.requestId}`, `${secondMessage}:${secondId}`,
+      ]),
+    ));
+    assert.equal(intake.length, 2);
+  } finally {
+    await db.delete(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      eq(processingJobsTable.relatedRecordId, secondId),
+    ));
+    await db.delete(recordsRequestsTable).where(eq(recordsRequestsTable.id, secondId));
+    await cleanup(f);
+  }
+});
+
+test("production paged qualification preserves exact, ambiguous, fallback, exclusions, prior decisions, and manual imports", async () => {
+  const f = await fixture();
+  const other = await insertSecondRequest(f);
+  const ids = Object.fromEntries([
+    "exact", "ambiguous", "fallback", "sent", "draft", "spam", "trash",
+    "self", "resolved", "rejected", "manual",
+  ].map((kind) => [kind, `TEST-PAGED-${kind}-${randomUUID()}`])) as Record<string, string>;
+  const parsed = new Map<string, ParsedGmailMessage>();
+  parsed.set(ids.exact!, message(f, ids.exact!));
+  parsed.set(ids.ambiguous!, message(f, ids.ambiguous!, {
+    subject: `${f.requestId} ${other}`, bodyText: `${f.requestId} ${other}`,
+  }));
+  parsed.set(ids.fallback!, message(f, ids.fallback!, { subject: "Fallback", bodyText: "" }));
+  for (const label of ["SENT", "DRAFT", "SPAM", "TRASH"]) {
+    parsed.set(ids[label.toLowerCase()]!, message(f, ids[label.toLowerCase()]!, { labelIds: [label] }));
+  }
+  parsed.set(ids.self!, message(f, ids.self!, { senderEmail: "operator@example.com" }));
+  parsed.set(ids.resolved!, message(f, ids.resolved!));
+  parsed.set(ids.rejected!, message(f, ids.rejected!));
+  parsed.set(ids.manual!, message(f, ids.manual!));
+  try {
+    for (const status of ["Resolved", "Rejected"] as const) {
+      const key = status.toLowerCase();
+      const prior = await createReviewItem({
+        reviewType: STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE,
+        idempotencyKey: ids[key]!, relatedRecordType: "records_request",
+        relatedRecordId: f.requestId, summary: `TEST ${status}`,
+      });
+      await db.update(reviewItemsTable).set({ status, resolvedAt: new Date() })
+        .where(eq(reviewItemsTable.id, prior.id));
+    }
+    const deliveryId = `TEST-PAGED-DLV-${randomUUID()}`;
+    f.deliveryIds.add(deliveryId);
+    await db.insert(deliveriesTable).values({
+      id: deliveryId, recordsRequestId: f.requestId, dateReceived: "2026-01-11",
+      deliveryType: "Acknowledgment", deliveryMethod: "Email",
+      shortSummary: "TEST manual", gmailMessageId: ids.manual!,
+    });
+    const strongIds = Object.entries(ids)
+      .filter(([kind]) => kind !== "fallback")
+      .map(([, id]) => id);
+    installPagedFake({
+      labelId: "TEST-PUBLIC",
+      pages: async (query, label) => label
+        ? { ids: [ids.fallback!], nextPageToken: null }
+        : query.includes(`"${f.requestId}"`) || query.includes(`"${other}"`)
+          ? { ids: strongIds, nextPageToken: null }
+          : { ids: [], nextPageToken: null },
+      messages: parsed,
+    });
+    const job = await insertJob(f);
+    for (let pass = 0; pass < 2; pass++) {
+      await runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-PAGED-${randomUUID()}`, jobIds: [job!.id],
+        requestIds: [f.requestId, other], testIsolation: workerTestIsolation,
+      });
+    }
+    const allIntake = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      inArray(processingJobsTable.relatedRecordId, [f.requestId, other]),
+    ));
+    assert.equal(allIntake.filter((j) => j.payload.gmailMessageId === ids.exact).length, 1);
+    assert.equal(allIntake.filter((j) => j.payload.gmailMessageId === ids.ambiguous).length, 0);
+    assert.equal(allIntake.filter((j) => j.payload.gmailMessageId === ids.fallback).length, 0);
+    for (const kind of ["sent", "draft", "spam", "trash", "self", "resolved", "rejected", "manual"]) {
+      assert.equal(allIntake.filter((j) => j.payload.gmailMessageId === ids[kind]).length, 0);
+    }
+    const reviews = await db.select().from(reviewItemsTable)
+      .where(inArray(reviewItemsTable.idempotencyKey, Object.values(ids)));
+    assert.equal(reviews.filter((r) => r.idempotencyKey === ids.ambiguous && r.status === "Open").length, 1);
+    assert.equal(reviews.filter((r) => r.idempotencyKey === ids.fallback && r.status === "Open").length, 1);
+    for (const kind of ["sent", "draft", "spam", "trash", "self", "manual"]) {
+      assert.equal(reviews.filter((r) => r.idempotencyKey === ids[kind]).length, 0);
+    }
+    assert.equal(reviews.find((r) => r.idempotencyKey === ids.resolved)?.status, "Resolved");
+    assert.equal(reviews.find((r) => r.idempotencyKey === ids.rejected)?.status, "Rejected");
+    const manual = await db.select().from(deliveriesTable)
+      .where(eq(deliveriesTable.gmailMessageId, ids.manual!));
+    assert.equal(manual.length, 1);
+  } finally {
+    await db.delete(reviewItemsTable).where(inArray(reviewItemsTable.idempotencyKey, Object.values(ids)));
+    await db.delete(processingJobsTable).where(and(eq(processingJobsTable.jobType, "stage-one-gmail-intake"), eq(processingJobsTable.relatedRecordId, other)));
+    await db.delete(recordsRequestsTable).where(eq(recordsRequestsTable.id, other));
+    await cleanup(f);
+  }
+});
+
+test("production paged default pass advances inbound while paused and preserves unrelated state", async () => {
+  const allowed = await fixture();
+  const unrelated = await fixture();
+  const inbound = `TEST-PAGED-DEFAULT-${randomUUID()}`;
+  const reviewId = `TEST-PAGED-UNRELATED-REV-${randomUUID()}`;
+  const unrelatedJobIds: string[] = [];
+  try {
+    installPagedFake({
+      pages: async (query) => query.includes(`"${allowed.requestId}"`)
+        ? { ids: [inbound], nextPageToken: "continue" }
+        : { ids: [], nextPageToken: null },
+      messages: new Map([[inbound, message(allowed, inbound)]]),
+    });
+    Object.assign(gmailReplyImportDependencies, {
+      ...originalImportDependencies,
+      getConnectedAddress: async () => "operator@example.com",
+      getMessage: async (id: string) =>
+        id === inbound ? message(allowed, inbound) : null,
+      findPublicRecordsLabel: async () => null,
+    });
+    await db.insert(reviewItemsTable).values({
+      id: reviewId, reviewType: "TEST-unrelated", idempotencyKey: reviewId,
+      relatedRecordType: "records_request", relatedRecordId: unrelated.requestId,
+      summary: "TEST unrelated",
+    });
+    for (const [index, jobType] of [
+      "stage-one-gmail-preparation", "vendor-list", "stage-one-gmail-intake",
+    ].entries()) {
+      const id = `JOB-${randomUUID().toUpperCase()}`;
+      unrelatedJobIds.push(id);
+      unrelated.jobIds.add(id);
+      await db.insert(processingJobsTable).values({
+        id, jobType, idempotencyKey: `test-unrelated:${id}`,
+        relatedRecordType: "records_request",
+        relatedRecordId: unrelated.requestId,
+        status: index === 1 ? "Running" : "Pending",
+        attemptCount: index === 1 ? 1 : 0,
+        claimedBy: index === 1 ? "TEST-EXPIRED" : null,
+        claimedAt: index === 1 ? new Date("2025-01-01") : null,
+        claimExpiresAt: index === 1 ? new Date("2025-01-02") : null,
+        payload: { unrelated: true, index },
+      });
+    }
+    const [settings] = await db.select().from(stageOneGmailSendSettingsTable)
+      .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+    const [jobsBefore, requestBefore, reviewBefore] = await Promise.all([
+      db.select().from(processingJobsTable).where(inArray(processingJobsTable.id, unrelatedJobIds)),
+      db.select().from(recordsRequestsTable).where(eq(recordsRequestsTable.id, unrelated.requestId)),
+      db.select().from(reviewItemsTable).where(eq(reviewItemsTable.id, reviewId)),
+    ]);
+    let sends = 0;
+    await runDefaultStageOneBackgroundPass({
+      testIsolation: workerTestIsolation,
+      testRequestIds: [allowed.requestId],
+      settingsOverride: { ...settings!, paused: true },
+      pauseQueue: async () => { sends += 1; },
+    });
+    const [settingsAfter, jobsAfter, requestAfter, reviewAfter, intake] = await Promise.all([
+      db.select().from(stageOneGmailSendSettingsTable).where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail")),
+      db.select().from(processingJobsTable).where(inArray(processingJobsTable.id, unrelatedJobIds)),
+      db.select().from(recordsRequestsTable).where(eq(recordsRequestsTable.id, unrelated.requestId)),
+      db.select().from(reviewItemsTable).where(eq(reviewItemsTable.id, reviewId)),
+      db.select().from(processingJobsTable).where(and(
+        eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+        eq(processingJobsTable.idempotencyKey, `${inbound}:${allowed.requestId}`),
+      )),
+    ]);
+    assert.equal(sends, 0);
+    assert.deepEqual(settingsAfter[0], settings);
+    assert.deepEqual(jobsAfter, jobsBefore);
+    assert.deepEqual(requestAfter, requestBefore);
+    assert.deepEqual(reviewAfter, reviewBefore);
+    assert.equal(intake.length, 1);
+  } finally {
+    Object.assign(gmailReplyImportDependencies, originalImportDependencies);
+    await db.delete(reviewItemsTable).where(eq(reviewItemsTable.id, reviewId));
+    await cleanup(allowed);
+    await cleanup(unrelated);
   }
 });

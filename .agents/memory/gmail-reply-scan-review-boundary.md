@@ -10,3 +10,9 @@ Review creation plus manual and automatic import for the same Gmail message must
 **Why:** Strong deterministic matches can remove routine Gmail work, but guessing a Request or silently losing a partial object write would corrupt evidence. Import/review races can also leave duplicate or stale work.
 
 **How to apply:** Revalidate inbound eligibility and a single strong match at execution time, preserve message/attachment idempotency, resume only noncommitted staged files, expose review-safe metadata, and keep recurring execution in Replit Scheduled Deployments.
+
+Mailbox and thread scans must persist their independent continuation tokens or offsets in the claimed processing job. Advance that cursor only after candidate intake/review work is durable, and defer continuation without consuming a retry attempt.
+
+**Why:** Fixed Gmail result limits repeatedly revisit the newest messages and can permanently skip older eligible replies; advancing before durable handling loses candidates after a crash.
+
+**How to apply:** Bound each worker pass, resume the same job payload across runs and expired claims, replay safely through existing idempotency, and start a fresh cycle only after every eligible Request and cursor is exhausted.

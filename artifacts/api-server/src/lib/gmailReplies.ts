@@ -137,28 +137,66 @@ export async function getGmailMessage(id: string): Promise<ParsedGmailMessage | 
   return parseGmailMessage(message);
 }
 
-export async function listGmailMessages(query: string, labelId?: string): Promise<string[]> {
+export type GmailMessagePage = {
+  ids: string[];
+  nextPageToken: string | null;
+};
+
+export async function listGmailMessagesPage(
+  query: string,
+  labelId?: string,
+  pageToken?: string | null,
+): Promise<GmailMessagePage> {
   const params = new URLSearchParams({ q: query, maxResults: "25" });
   if (labelId) params.append("labelIds", labelId);
-  const result = await gmailGet<{ messages?: { id?: string }[] }>(
+  if (pageToken) params.append("pageToken", pageToken);
+  const result = await gmailGet<{
+    messages?: { id?: string }[];
+    nextPageToken?: string;
+  }>(
     `/gmail/v1/users/me/messages?${params}`,
   );
-  return result.messages?.flatMap((message) => message.id ? [message.id] : []) ?? [];
+  return {
+    ids: result.messages?.flatMap((message) => message.id ? [message.id] : []) ?? [],
+    nextPageToken: result.nextPageToken ?? null,
+  };
+}
+
+export async function listGmailMessages(query: string, labelId?: string): Promise<string[]> {
+  return (await listGmailMessagesPage(query, labelId)).ids;
 }
 
 export function selectThreadMessageIds(
   messages: { id?: string }[] | undefined,
   limit = 50,
+  offset = 0,
 ): string[] {
-  return (messages?.flatMap((message) => (message.id ? [message.id] : [])) ?? [])
-    .slice(-limit);
+  const ids = messages?.flatMap((message) => (message.id ? [message.id] : [])) ?? [];
+  return ids.slice().reverse().slice(offset, offset + limit);
 }
 
-export async function getGmailThreadMessageIds(threadId: string): Promise<string[]> {
+export type GmailThreadMessageChunk = {
+  ids: string[];
+  nextOffset: number | null;
+};
+
+export async function getGmailThreadMessageIdsChunk(
+  threadId: string,
+  offset = 0,
+  limit = 50,
+): Promise<GmailThreadMessageChunk> {
   const thread = await gmailGet<{ messages?: { id?: string }[] }>(
     `/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}?format=minimal`,
   );
-  return selectThreadMessageIds(thread.messages);
+  const total = thread.messages?.filter((message) => message.id).length ?? 0;
+  return {
+    ids: selectThreadMessageIds(thread.messages, limit, offset),
+    nextOffset: offset + limit < total ? offset + limit : null,
+  };
+}
+
+export async function getGmailThreadMessageIds(threadId: string): Promise<string[]> {
+  return (await getGmailThreadMessageIdsChunk(threadId)).ids;
 }
 
 export async function downloadGmailAttachment(messageId: string, attachmentId: string): Promise<Buffer> {

@@ -47,6 +47,7 @@ export interface ClaimedJobUpdate {
   retryDelayMs?: number;
   retryable?: boolean;
   now?: Date;
+  payload?: Record<string, unknown>;
 }
 
 export class JobClaimError extends Error {
@@ -273,6 +274,7 @@ async function updateClaimedJob(
     lastError?: string | null;
     result?: Record<string, unknown> | null;
     runAt?: Date;
+    payload?: Record<string, unknown>;
   },
 ) {
   const now = update.now ?? new Date();
@@ -284,6 +286,7 @@ async function updateClaimedJob(
       lastError: values.lastError,
       result: values.result,
       runAt: values.runAt,
+      payload: values.payload,
       claimedBy: null,
       claimedAt: null,
       claimExpiresAt: null,
@@ -321,6 +324,7 @@ export async function deferClaimedJob(
   job: ProcessingJob,
   update: Pick<ClaimedJobUpdate, "workerId" | "now" | "result"> & {
     runAt: Date;
+    payload?: Record<string, unknown>;
   },
 ) {
   if (job.status !== "Running") throw new JobClaimError();
@@ -334,6 +338,7 @@ export async function deferClaimedJob(
       runAt: update.runAt,
       completedAt: null,
       result: update.result ?? null,
+      payload: update.payload,
       lastError: null,
       claimedBy: null,
       claimedAt: null,

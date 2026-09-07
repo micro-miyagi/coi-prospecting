@@ -71,7 +71,7 @@ export async function readStrongGmailReplyCandidates(
       ids.add(id),
     );
   }
-  const messages = await Promise.all([...ids].slice(0, 50).map(getGmailMessage));
+  const messages = await Promise.all([...ids].map(getGmailMessage));
   return messages.filter(
     (message): message is ParsedGmailMessage =>
       Boolean(message && isInboundEligible(message, connectedEmail)),
@@ -99,7 +99,7 @@ export async function readFallbackGmailReplyCandidates(
     `after:${after} -label:SENT -label:DRAFT -label:SPAM -label:TRASH -from:${connectedEmail}`,
     labelId,
   );
-  const messages = await Promise.all(ids.slice(0, 50).map(getGmailMessage));
+  const messages = await Promise.all(ids.map(getGmailMessage));
   return messages
     .filter(
       (message): message is ParsedGmailMessage =>
