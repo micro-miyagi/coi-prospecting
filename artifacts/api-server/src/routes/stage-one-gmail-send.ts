@@ -8,9 +8,14 @@ import {
 } from "@workspace/api-zod";
 import { db, processingJobsTable, publicEntitiesTable, recordsRequestsTable, reviewItemsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
 import { enqueueJob } from "../jobs/queue";
-import { getStageOneGmailSendSettings, isValidStageOneRecipient, newYorkCalendarDate, stageOneGmailInput, STAGE_ONE_GMAIL_SEND_JOB_TYPE } from "../lib/stage-one-gmail-send";
+import { getStageOneGmailSendSettings, isValidStageOneRecipient, newYorkCalendarDate, pauseStageOneGmailSendSettings, stageOneGmailInput, STAGE_ONE_GMAIL_SEND_JOB_TYPE } from "../lib/stage-one-gmail-send";
+import { isStageOneWorkerActivationForcePauseEnabled } from "../worker";
 
 const router: IRouter = Router();
+export const stageOneGmailSendRouteOperations = {
+  pauseSettings: pauseStageOneGmailSendSettings,
+  activationForcePauseEnabled: isStageOneWorkerActivationForcePauseEnabled,
+};
 const isEligible = (r: typeof recordsRequestsTable.$inferSelect) => r.stage === "Stage 1" && r.status === "Ready to send" && !r.dateSent && !r.gmailSentMessageId && !r.gmailSentAt && !!r.gmailDraftId && !!r.gmailThreadId && isValidStageOneRecipient(r.recipientEmail);
 const settingsResponse = (s: Awaited<ReturnType<typeof getStageOneGmailSendSettings>>) => ({ paused: s.paused, dailyLimit: s.dailyLimit, sendingDays: s.sendingDays, windowStart: s.windowStart, windowEnd: s.windowEnd, timeZone: s.timeZone, minimumSpacingMinutes: s.minimumSpacingMinutes, updatedAt: s.updatedAt });
 
@@ -67,8 +72,23 @@ router.patch("/stage-one-gmail-send-settings", async (req, res) => {
   const [settings] = await db.update(stageOneGmailSendSettingsTable).set(body.data).where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail")).returning();
   res.json(UpdateStageOneGmailSendSettingsResponse.parse(settingsResponse(settings!)));
 });
-for (const [path, parser, paused, response] of [
-  ["/stage-one-gmail-send-queue/pause", PauseStageOneGmailSendQueueBody, true, PauseStageOneGmailSendQueueResponse],
-  ["/stage-one-gmail-send-queue/resume", ResumeStageOneGmailSendQueueBody, false, ResumeStageOneGmailSendQueueResponse],
-] as const) router.post(path, async (req, res) => { const b = parser.safeParse(req.body); if (!b.success || b.data.confirmed !== true) { res.status(400).json({ error: "Valid confirmation is required." }); return; } await getStageOneGmailSendSettings(); const [s] = await db.update(stageOneGmailSendSettingsTable).set({ paused }).where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail")).returning(); res.json(response.parse(settingsResponse(s!))); });
+router.post("/stage-one-gmail-send-queue/pause", async (req, res) => {
+  const body = PauseStageOneGmailSendQueueBody.safeParse(req.body);
+  if (!body.success || body.data.confirmed !== true) { res.status(400).json({ error: "Valid confirmation is required." }); return; }
+  const settings = await stageOneGmailSendRouteOperations.pauseSettings();
+  res.json(PauseStageOneGmailSendQueueResponse.parse(settingsResponse(settings)));
+});
+router.post("/stage-one-gmail-send-queue/resume", async (req, res) => {
+  const body = ResumeStageOneGmailSendQueueBody.safeParse(req.body);
+  if (!body.success || body.data.confirmed !== true) { res.status(400).json({ error: "Valid confirmation is required." }); return; }
+  if (stageOneGmailSendRouteOperations.activationForcePauseEnabled()) {
+    res.status(409).json({
+      error: "Stage 1 Gmail sending cannot be resumed while the temporary activation safety pause is enabled.",
+    });
+    return;
+  }
+  await getStageOneGmailSendSettings();
+  const [settings] = await db.update(stageOneGmailSendSettingsTable).set({ paused: false }).where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail")).returning();
+  res.json(ResumeStageOneGmailSendQueueResponse.parse(settingsResponse(settings!)));
+});
 export default router;

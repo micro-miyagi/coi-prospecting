@@ -476,6 +476,26 @@ test("confirmed accepted batch is prepared and starts sending in a full isolated
   assert.equal(pausedPass.processed, 0);
   assert.equal(fakeSendCount - sendCountBefore, 1);
    for (const job of sendJobs.filter((job) => job.jobType !== "stage-one.gmail.prepare")) {
+    const sendsBeforeGate = fakeSendCount;
+    const gated = await runStageOneGmailWorkerOnce({
+      jobIds: [job.id],
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+      settingsOverride: {
+        paused: false,
+        dailyLimit: 1000,
+        sendingDays: [
+          "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+        ],
+        windowStart: "00:00",
+        windowEnd: "23:59",
+        minimumSpacingMinutes: 0,
+      },
+      pauseQueue: async () => {},
+      forceActivationPause: true,
+    });
+    assert.equal(gated.processed, 0);
+    assert.equal(fakeSendCount, sendsBeforeGate);
+
     await runStageOneGmailWorkerOnce({
       jobIds: [job.id],
       testIsolation: {

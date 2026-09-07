@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { StageOneGmailSendSettings } from "@workspace/db";
+import {
+  databaseConnectionMetadata,
+  type StageOneGmailSendSettings,
+} from "@workspace/db";
 import { logStageOneGmailSendSettingsAtStartup } from "./stage-one-gmail-send-settings-startup";
 
 function captureLogger() {
@@ -53,6 +56,7 @@ test("logs every persisted Stage 1 Gmail send setting", async () => {
       windowEnd: "14:45",
       timeZone: "America/New_York",
       minimumSpacingMinutes: 23,
+      ...databaseConnectionMetadata,
     },
     message: "Loaded Stage 1 Gmail send settings from the database",
   }]);
@@ -68,7 +72,7 @@ test("logs an explicit absent state", async () => {
 
   assert.deepEqual(captured.entries, [{
     level: "info",
-    data: { settingsState: "absent" },
+    data: { settingsState: "absent", ...databaseConnectionMetadata },
     message: "Stage 1 Gmail send settings are absent from the database",
   }]);
 });
@@ -87,7 +91,7 @@ test("logs query failure without rejecting startup", async () => {
   );
   assert.deepEqual(captured.entries, [{
     level: "error",
-    data: { err: queryError },
+    data: { err: queryError, ...databaseConnectionMetadata },
     message: "Failed to read Stage 1 Gmail send settings at startup",
   }]);
 });

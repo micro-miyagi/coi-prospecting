@@ -1,13 +1,20 @@
 import { once } from "node:events";
 import type { Server } from "node:http";
 import { fileURLToPath } from "node:url";
-import { pool, type StageOneGmailSendSettings } from "@workspace/db";
+import {
+  databaseConnectionMetadata,
+  pool,
+  type StageOneGmailSendSettings,
+} from "@workspace/db";
 import { startApiServer } from "./server";
 import { logger } from "./lib/logger";
 import {
   readStageOneGmailSendSettings,
 } from "./lib/stage-one-gmail-send-settings-startup";
-import { getStageOneGmailSendSettings } from "./lib/stage-one-gmail-send";
+import {
+  getStageOneGmailSendSettings,
+  pauseStageOneGmailSendSettings,
+} from "./lib/stage-one-gmail-send";
 import { runDefaultStageOneBackgroundPass } from "./worker";
 
 export const STAGE_ONE_PASS_INTERVAL_MS = 10 * 60 * 1000;
@@ -21,6 +28,8 @@ interface SupervisorLogger {
 export interface StageOneSupervisorOptions {
   readSettings?: () => Promise<StageOneGmailSendSettings | null>;
   initializeSettings?: () => Promise<StageOneGmailSendSettings>;
+  pauseSettings?: () => Promise<StageOneGmailSendSettings>;
+  forceActivationPause?: boolean;
   runPass?: () => Promise<{ processed: number }>;
   wait?: (milliseconds: number) => Promise<void>;
   now?: () => Date;
@@ -84,6 +93,10 @@ export async function runStageOneSupervisor(
   const initializeSettings =
     options.initializeSettings ?? getStageOneGmailSendSettings;
   const runPass = options.runPass ?? runDefaultStageOneBackgroundPass;
+  const pauseSettings = options.pauseSettings ?? pauseStageOneGmailSendSettings;
+  const forceActivationPause =
+    process.env.STAGE_ONE_WORKER_ACTIVATION_FORCE_PAUSE === "true" ||
+    options.forceActivationPause === true;
   const wait = options.wait ?? ((milliseconds: number) =>
     defaultWait(milliseconds, options.signal));
   const now = options.now ?? (() => new Date());
@@ -92,6 +105,31 @@ export async function runStageOneSupervisor(
   const settingsPreflightTimeoutMs =
     options.settingsPreflightTimeoutMs ?? STAGE_ONE_SETTINGS_PREFLIGHT_TIMEOUT_MS;
   const isStopping = options.isStopping ?? (() => options.signal?.aborted === true);
+
+  const confirmActivationPause = async () => {
+    await withTimeout(pauseSettings(), settingsPreflightTimeoutMs);
+    const confirmed = await withTimeout(
+      readSettings(),
+      settingsPreflightTimeoutMs,
+    );
+    if (!confirmed?.paused) {
+      throw new Error("Stage 1 activation pause could not be confirmed.");
+    }
+    supervisorLogger.info(
+      {
+        event: "activation-pause-confirmed",
+        paused: confirmed.paused,
+        dailyLimit: confirmed.dailyLimit,
+        sendingDays: confirmed.sendingDays,
+        windowStart: confirmed.windowStart,
+        windowEnd: confirmed.windowEnd,
+        timeZone: confirmed.timeZone,
+        minimumSpacingMinutes: confirmed.minimumSpacingMinutes,
+        ...databaseConnectionMetadata,
+      },
+      "Reserved VM Stage 1 activation pause confirmed",
+    );
+  };
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     throw new Error("intervalMs must be a positive finite number.");
@@ -124,6 +162,22 @@ export async function runStageOneSupervisor(
   }
 
   while (!isStopping()) {
+    if (forceActivationPause) {
+      try {
+        await confirmActivationPause();
+      } catch (error) {
+        supervisorLogger.error(
+          {
+            event: "activation-pause-failed",
+            error: errorMessage(error),
+            timeoutMs: settingsPreflightTimeoutMs,
+          },
+          "Reserved VM Stage 1 activation pause failed; pass skipped",
+        );
+        if (!isStopping()) await wait(intervalMs);
+        continue;
+      }
+    }
     const startedAt = now();
     const startedMs = startedAt.getTime();
     supervisorLogger.info(

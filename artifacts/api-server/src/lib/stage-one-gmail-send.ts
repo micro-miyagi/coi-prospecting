@@ -39,6 +39,21 @@ export async function getStageOneGmailSendSettings() {
   return settings;
 }
 
+/** Initialize safe defaults when absent, then change only the pause control. */
+export async function pauseStageOneGmailSendSettings() {
+  await getStageOneGmailSendSettings();
+  const [settings] = await db
+    .update(stageOneGmailSendSettingsTable)
+    .set({ paused: true })
+    .where(eq(
+      stageOneGmailSendSettingsTable.id,
+      STAGE_ONE_GMAIL_SEND_SETTINGS_ID,
+    ))
+    .returning();
+  if (!settings) throw new Error("Stage 1 Gmail send settings could not be paused.");
+  return settings;
+}
+
 export function newYorkCalendarDate(date: Date): string {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
   const part = (type: string) => p.find((item) => item.type === type)?.value;

@@ -253,6 +253,13 @@ interface StageOneGmailWorkerOptions
   extends Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> {
   settingsOverride?: StageOneGmailWorkerSettings;
   pauseQueue?: () => Promise<void>;
+  forceActivationPause?: boolean;
+}
+
+export function isStageOneWorkerActivationForcePauseEnabled(
+  value: string | undefined = process.env.STAGE_ONE_WORKER_ACTIVATION_FORCE_PAUSE,
+): boolean {
+  return value === "true";
 }
 
 class AutomaticStageOnePreparationJobError extends Error {
@@ -361,6 +368,7 @@ export async function runStageOneGmailWorkerOnce(
   enforceRequiredTestIsolation(options);
   const {
     settingsOverride,
+    forceActivationPause: forceActivationPauseOverride,
     pauseQueue = async () => {
       await db.update(stageOneGmailSendSettingsTable)
         .set({ paused: true })
@@ -368,6 +376,9 @@ export async function runStageOneGmailWorkerOnce(
     },
     ...runOnceOptions
   } = options;
+  const forceActivationPause =
+    isStageOneWorkerActivationForcePauseEnabled() ||
+    forceActivationPauseOverride === true;
   if (runOnceOptions.testIsolation) {
     if (!runOnceOptions.jobIds?.length) {
       throw new Error("Test Gmail worker isolation requires explicit job IDs.");
@@ -378,6 +389,11 @@ export async function runStageOneGmailWorkerOnce(
       );
     }
     runOnceOptions.testIsolation.verifyExternalServicesIsolated();
+  }
+  // This process-level gate is independent of mutable persisted settings. It
+  // closes the confirmation-to-send race while the temporary flag is enabled.
+  if (forceActivationPause) {
+    return { workerId: options.workerId ?? "activation-paused", processed: 0 };
   }
   const client = await pool.connect();
   try {
@@ -578,6 +594,7 @@ export interface DefaultStageOneBackgroundPassOptions extends RunOnceOptions {
   testRequestIds?: readonly string[];
   settingsOverride?: StageOneGmailWorkerSettings;
   pauseQueue?: () => Promise<void>;
+  forceActivationPause?: boolean;
 }
 
 /**
@@ -627,6 +644,7 @@ export async function runDefaultStageOneBackgroundPass(
     ...scoped,
     settingsOverride: options.settingsOverride,
     pauseQueue: options.pauseQueue,
+    forceActivationPause: options.forceActivationPause,
   });
   return {
     workerId: scan.workerId,

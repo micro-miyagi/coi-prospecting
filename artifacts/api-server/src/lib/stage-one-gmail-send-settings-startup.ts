@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import {
   db,
+  databaseConnectionMetadata,
   stageOneGmailSendSettingsTable,
   STAGE_ONE_GMAIL_SEND_SETTINGS_ID,
   type StageOneGmailSendSettings,
@@ -50,7 +51,7 @@ export async function logStageOneGmailSendSettingsAtStartup(
     const settings = await readSettings();
     if (!settings) {
       startupLogger.info(
-        { settingsState: "absent" },
+        { settingsState: "absent", ...databaseConnectionMetadata },
         "Stage 1 Gmail send settings are absent from the database",
       );
       return;
@@ -66,12 +67,13 @@ export async function logStageOneGmailSendSettingsAtStartup(
         windowEnd: settings.windowEnd,
         timeZone: settings.timeZone,
         minimumSpacingMinutes: settings.minimumSpacingMinutes,
+        ...databaseConnectionMetadata,
       },
       "Loaded Stage 1 Gmail send settings from the database",
     );
   } catch (err) {
     startupLogger.error(
-      { err },
+      { err, ...databaseConnectionMetadata },
       "Failed to read Stage 1 Gmail send settings at startup",
     );
   }
