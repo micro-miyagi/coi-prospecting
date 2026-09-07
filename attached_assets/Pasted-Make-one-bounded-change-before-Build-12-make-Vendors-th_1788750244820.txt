@@ -1,0 +1,67 @@
+Make one bounded change before Build 12: **make Vendors the single working list of businesses received from Custodians.**
+
+Inspect the current code and GitHub sync state first. Reuse what exists. Do not overbuild.
+
+**1. One Vendors page**
+
+Keep one **Vendors** item in the flat left navigation. Remove **Vendor Lists** from the main navigation.
+
+The Vendors page should show:
+
+* Existing Vendor records.
+* Entries extracted from approved vendor lists, including previously imported lists.
+
+An imported entry must appear without requiring me to create or link a Vendor manually first. Pending or rejected extraction results must stay outside this list.
+
+Use one list with the existing search and design. Do not introduce Directory and List Entries tabs.
+
+**2. Handle business records behind the scenes**
+
+Keep the existing Vendor records, returned list entries, and their relationships.
+
+When several entries are already connected to the same Vendor, show that Vendor once. Keep all its district connections underneath it.
+
+Unlinked entries should remain visible. Do not automatically combine businesses because their names look similar. Reuse the existing create/link actions from the detail view when a business needs to be connected to a Vendor record.
+
+Do not build automatic matching, scoring, or a bulk data migration for this task.
+
+**3. Keep the detail view useful**
+
+Clicking an item should open its available business information and provide access to its related Custodians, Requests, COIs, and Risk Profile.
+
+Reuse existing detail pages and controls where practical. Make creating or connecting a Vendor possible from that flow, without sending me through a separate Vendor Lists section.
+
+Keep original files, returned names, district vendor numbers, and source connections intact. They should remain accessible when needed without dominating the page.
+
+**4. Let me hide irrelevant entries**
+
+Provide a simple manual way to exclude an item from the normal Vendors view and restore it later.
+
+Reuse an existing field if suitable. If none exists, add only the minimum visibility field needed. Do not add automatic business classification or lead scoring.
+
+Excluding an item must not delete its records or remove it from the approved list used for Stage 2. Missing insurance information or an unresolved business match must not automatically hide an item.
+
+**5. Preserve the rest of the application**
+
+Keep existing routes and links working. Retain access to returned lists through the relevant Custodian or Request, making only the small navigation changes needed.
+
+Preserve existing records, review requirements, COI and Risk Profile relationships, and Gmail safeguards. Do not globally rename technical identifiers or redesign other pages.
+
+Do not send live email. Keep the Stage 1 send queue paused and the application private. Do not publish or begin Build 12.
+
+**6. Verify and sync**
+
+Use isolated test data to verify:
+
+* Existing and newly approved entries appear.
+* Repeated approval does not create duplicates.
+* Linked entries appear under one Vendor.
+* Unlinked entries remain accessible.
+* Excluding and restoring items preserves their records and Stage 2 eligibility.
+* Existing detail links and review gates still work.
+
+Visually inspect the Vendors list and detail flow. Run focused affected tests, `pnpm run typecheck`, `PORT=4173 BASE_PATH=/ NODE_ENV=production pnpm run build`, and check `/api/healthz`.
+
+Commit and push the completed work. Confirm Replit and GitHub synchronization by comparing tracked file trees. Do not create an empty commit to match commit counts.
+
+Report what changed, tests passed, final commit SHA, sync state, and any remaining limitations.
