@@ -7,22 +7,26 @@ import { logger } from "./lib/logger";
 import {
   readStageOneGmailSendSettings,
 } from "./lib/stage-one-gmail-send-settings-startup";
-import { runStageOneInboundReplyPass } from "./worker";
+import { getStageOneGmailSendSettings } from "./lib/stage-one-gmail-send";
+import { runDefaultStageOneBackgroundPass } from "./worker";
 
-export const INBOUND_REPLY_PASS_INTERVAL_MS = 10 * 60 * 1000;
+export const STAGE_ONE_PASS_INTERVAL_MS = 10 * 60 * 1000;
+export const STAGE_ONE_SETTINGS_PREFLIGHT_TIMEOUT_MS = 30 * 1000;
 
 interface SupervisorLogger {
   info(data: object, message: string): void;
   error(data: object, message: string): void;
 }
 
-export interface InboundReplySupervisorOptions {
+export interface StageOneSupervisorOptions {
   readSettings?: () => Promise<StageOneGmailSendSettings | null>;
+  initializeSettings?: () => Promise<StageOneGmailSendSettings>;
   runPass?: () => Promise<{ processed: number }>;
   wait?: (milliseconds: number) => Promise<void>;
   now?: () => Date;
   logger?: SupervisorLogger;
   intervalMs?: number;
+  settingsPreflightTimeoutMs?: number;
   isStopping?: () => boolean;
   signal?: AbortSignal;
 }
@@ -44,33 +48,79 @@ function defaultWait(milliseconds: number, signal?: AbortSignal) {
   });
 }
 
+class SettingsPreflightTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Stage 1 settings preflight timed out after ${timeoutMs}ms.`);
+    this.name = "SettingsPreflightTimeoutError";
+  }
+}
+
+async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new SettingsPreflightTimeoutError(timeoutMs)),
+          timeoutMs,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
- * Serially schedules inbound work. The remaining interval is applied after
- * every pass, so starts cannot overlap and are at least intervalMs apart.
- * Settings are read
- * only and must explicitly leave outgoing Gmail sending paused.
+ * Serially schedules the full Stage 1 background pass. The remaining interval
+ * is applied after every pass, so starts cannot overlap and are at least
+ * intervalMs apart. Send policy is enforced by the existing send worker.
  */
-export async function runInboundReplySupervisor(
-  options: InboundReplySupervisorOptions = {},
+export async function runStageOneSupervisor(
+  options: StageOneSupervisorOptions = {},
 ) {
   const readSettings = options.readSettings ?? readStageOneGmailSendSettings;
-  const runPass = options.runPass ?? runStageOneInboundReplyPass;
+  const initializeSettings =
+    options.initializeSettings ?? getStageOneGmailSendSettings;
+  const runPass = options.runPass ?? runDefaultStageOneBackgroundPass;
   const wait = options.wait ?? ((milliseconds: number) =>
     defaultWait(milliseconds, options.signal));
   const now = options.now ?? (() => new Date());
   const supervisorLogger = options.logger ?? logger;
-  const intervalMs = options.intervalMs ?? INBOUND_REPLY_PASS_INTERVAL_MS;
+  const intervalMs = options.intervalMs ?? STAGE_ONE_PASS_INTERVAL_MS;
+  const settingsPreflightTimeoutMs =
+    options.settingsPreflightTimeoutMs ?? STAGE_ONE_SETTINGS_PREFLIGHT_TIMEOUT_MS;
   const isStopping = options.isStopping ?? (() => options.signal?.aborted === true);
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     throw new Error("intervalMs must be a positive finite number.");
   }
+  if (!Number.isFinite(settingsPreflightTimeoutMs) ||
+    settingsPreflightTimeoutMs <= 0) {
+    throw new Error("settingsPreflightTimeoutMs must be a positive finite number.");
+  }
 
-  const settings = await readSettings();
-  if (!settings || settings.paused !== true) {
-    throw new Error(
-      "Inbound reply supervisor requires an existing Stage 1 Gmail send settings row with paused=true.",
-    );
+  // Do not start a pass until settings have been read (and safely initialized
+  // when absent). Timed-out work is abandoned before the next serial retry.
+  while (!isStopping()) {
+    try {
+      const settings = await withTimeout(readSettings(), settingsPreflightTimeoutMs);
+      if (!settings) {
+        await withTimeout(initializeSettings(), settingsPreflightTimeoutMs);
+      }
+      break;
+    } catch (error) {
+      supervisorLogger.error(
+        {
+          event: "settings-preflight-failed",
+          error: errorMessage(error),
+          timeoutMs: settingsPreflightTimeoutMs,
+        },
+        "Reserved VM Stage 1 settings preflight failed",
+      );
+      if (!isStopping()) await wait(intervalMs);
+    }
   }
 
   while (!isStopping()) {
@@ -78,7 +128,7 @@ export async function runInboundReplySupervisor(
     const startedMs = startedAt.getTime();
     supervisorLogger.info(
       { event: "pass-start", timestamp: startedAt.toISOString() },
-      "Reserved VM inbound reply pass started",
+      "Reserved VM Stage 1 background pass started",
     );
     let finishedAt: Date;
     try {
@@ -93,7 +143,7 @@ export async function runInboundReplySupervisor(
           outcome: "completed",
           processed: result.processed,
         },
-        "Reserved VM inbound reply pass completed",
+        "Reserved VM Stage 1 background pass completed",
       );
     } catch (error) {
       const failedAt = now();
@@ -106,7 +156,7 @@ export async function runInboundReplySupervisor(
           outcome: "failed",
           error: errorMessage(error),
         },
-        "Reserved VM inbound reply pass failed",
+        "Reserved VM Stage 1 background pass failed",
       );
     }
     if (!isStopping()) {
@@ -143,14 +193,14 @@ async function main() {
 
   server = startApiServer();
   try {
-    await runInboundReplySupervisor({
+    await runStageOneSupervisor({
       isStopping: () => stopping,
       signal: controller.signal,
     });
   } catch (error) {
     logger.error(
       { err: error, event: "supervisor-refused" },
-      "Reserved VM inbound reply supervisor refused to start",
+      "Reserved VM Stage 1 supervisor refused to start",
     );
   }
   if (stopping) {

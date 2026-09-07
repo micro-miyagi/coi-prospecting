@@ -614,9 +614,15 @@ export async function runDefaultStageOneBackgroundPass(
       .where(inArray(processingJobsTable.relatedRecordId, [...options.testRequestIds!]));
     scopedIds = jobs.map((job) => job.id);
   }
-  const scoped = { ...options, jobIds: scopedIds };
+  let scoped = { ...options, jobIds: scopedIds };
   const intake = await runStageOneGmailIntakeWorkerOnce(scoped);
   const preparation = await runStageOneGmailPreparationWorkerOnce(scoped);
+  if (options.testIsolation) {
+    const jobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, [...options.testRequestIds!]));
+    scoped = { ...options, jobIds: jobs.map((job) => job.id) };
+  }
   const sending = await runStageOneGmailWorkerOnce({
     ...scoped,
     settingsOverride: options.settingsOverride,

@@ -26,6 +26,7 @@ import {
 } from "../lib/stage-one-records-requests";
 import { GmailDraftError, gmailDraftOperations } from "../lib/gmailDrafts";
 import {
+  runDefaultStageOneBackgroundPass,
   runStageOneGmailPreparationWorkerOnce,
   runStageOneGmailWorkerOnce,
 } from "../worker";
@@ -340,7 +341,7 @@ test("individual editing returns 409 and leaves the existing request unchanged",
   });
 });
 
-test("preview writes nothing and one confirmed start durably schedules fixed Stage 1 requests", async () => {
+test("confirmed accepted batch is prepared and starts sending in a full isolated pass", async () => {
   const emailOnly = await createEntity();
   const bothChannels = await createEntity({
     email: "finance@example.gov",
@@ -425,21 +426,38 @@ test("preview writes nothing and one confirmed start durably schedules fixed Sta
   assert.ok(jobs.every((job) => job.jobType === "stage-one.gmail.prepare"));
   assert.ok(result.items.every((item) => item.status === "scheduled"));
   const indexBuildsBeforePreparation = fakeIndexBuildCount;
-  const preparationPass = await runStageOneGmailPreparationWorkerOnce({
-    jobIds: jobs.map((job) => job.id),
+  const sendCountBefore = fakeSendCount;
+  const isolatedSettings = {
+    paused: false,
+    dailyLimit: 1000,
+    sendingDays: [
+      "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+    ],
+    windowStart: "00:00",
+    windowEnd: "23:59",
+    minimumSpacingMinutes: 0,
+  };
+  const fullPass = await runDefaultStageOneBackgroundPass({
+    testRequestIds: result.createdRequestIds,
     testIsolation: { verifyExternalServicesIsolated: () => {} },
+    settingsOverride: isolatedSettings,
+    pauseQueue: async () => {},
   });
-  assert.equal(preparationPass.processed, 2);
+  assert.equal(fullPass.processed, 4);
   assert.equal(fakeIndexBuildCount - indexBuildsBeforePreparation, 1);
   assert.equal(observedCommittedAutomationRequest, true);
+  assert.equal(fakeSendCount - sendCountBefore, 1);
   created = await db.select().from(recordsRequestsTable)
     .where(inArray(recordsRequestsTable.publicEntityId, input.publicEntityIds));
-  assert.ok(created.every((request) => request.status === "Ready to send"));
+  assert.equal(created.filter((request) => request.status === "Sent").length, 1);
+  assert.equal(
+    created.filter((request) => request.status === "Ready to send").length,
+    1,
+  );
   const sendJobs = await db.select().from(processingJobsTable).where(
     inArray(processingJobsTable.relatedRecordId, result.createdRequestIds),
   );
   assert.equal(result.queuePaused, true);
-  const sendCountBefore = fakeSendCount;
   const pausedPass = await runStageOneGmailWorkerOnce({
      jobIds: sendJobs.map((job) => job.id),
     testIsolation: { verifyExternalServicesIsolated: () => {} },
@@ -456,7 +474,7 @@ test("preview writes nothing and one confirmed start durably schedules fixed Sta
     pauseQueue: async () => {},
   });
   assert.equal(pausedPass.processed, 0);
-  assert.equal(fakeSendCount, sendCountBefore);
+  assert.equal(fakeSendCount - sendCountBefore, 1);
    for (const job of sendJobs.filter((job) => job.jobType !== "stage-one.gmail.prepare")) {
     await runStageOneGmailWorkerOnce({
       jobIds: [job.id],

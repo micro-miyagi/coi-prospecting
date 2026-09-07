@@ -1,17 +1,19 @@
 ## Stage 1 Gmail worker activation
 
 Production uses one private Reserved VM process for the API and the recurring
-Stage 1 inbound worker. The API artifact builds and runs
+Stage 1 background worker. The API artifact builds and runs
 `artifacts/api-server/dist/reserved-vm.mjs`.
 
 - The API remains available on port 8080.
-- One bounded inbound reply scan/intake pass starts every 10 minutes.
+- One bounded full Stage 1 pass starts every 10 minutes: reply scan/intake,
+  accepted-batch preparation, then controlled sending.
 - Passes are serialized and use the existing processing queue.
-- The supervisor reads the database bound to the deployment and starts recurrence
-  only when the persisted Stage 1 Gmail send settings row exists with
-  `paused = true`.
-- The recurring path excludes preparation, sending, Vendor Lists, and unrelated
-  job types. It does not send outgoing Gmail.
+- If the settings row is absent, startup creates it with the safe paused defaults;
+  an established settings row is never overwritten.
+- The supervisor runs while paused or resumed. The send worker enforces pause,
+  limits, sending days/window/spacing, recipient eligibility, approvals,
+  idempotency, and uncertain-outcome handling on every pass.
+- The recurring path excludes Vendor Lists and unrelated job types.
 
 Keep the Stage 1 queue paused until an operator intentionally changes the
 production sending policy.

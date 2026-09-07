@@ -1,26 +1,121 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  runInboundReplySupervisor,
-  type InboundReplySupervisorOptions,
+  runStageOneSupervisor,
+  type StageOneSupervisorOptions,
 } from "./reserved-vm";
 
 function pausedSettings() {
-  return { paused: true } as Awaited<ReturnType<NonNullable<InboundReplySupervisorOptions["readSettings"]>>>;
+  return { paused: true } as Awaited<ReturnType<NonNullable<StageOneSupervisorOptions["readSettings"]>>>;
 }
 
-test("supervisor refuses absent or unpaused settings before any pass", async () => {
-  for (const settings of [null, { paused: false }]) {
-    let passCount = 0;
-    await assert.rejects(
-      runInboundReplySupervisor({
-        readSettings: async () => settings as never,
-        runPass: async () => ({ processed: ++passCount }),
-      }),
-      /settings row with paused=true/,
-    );
-    assert.equal(passCount, 0);
-  }
+test("supervisor initializes only absent settings and runs when resumed", async () => {
+  let stopping = false;
+  let initializes = 0;
+  let passes = 0;
+  await runStageOneSupervisor({
+    readSettings: async () => null,
+    initializeSettings: async () => {
+      initializes += 1;
+      return pausedSettings()!;
+    },
+    runPass: async () => ({ processed: ++passes }),
+    wait: async () => { stopping = true; },
+    isStopping: () => stopping,
+  });
+  assert.equal(initializes, 1);
+  assert.equal(passes, 1);
+
+  stopping = false;
+  await runStageOneSupervisor({
+    readSettings: async () => ({ paused: false }) as never,
+    initializeSettings: async () => {
+      initializes += 1;
+      return pausedSettings()!;
+    },
+    runPass: async () => ({ processed: ++passes }),
+    wait: async () => { stopping = true; },
+    isStopping: () => stopping,
+  });
+  assert.equal(initializes, 1);
+  assert.equal(passes, 2);
+});
+
+test("timed-out settings preflight skips a pass and retries successfully", async () => {
+  let stopping = false;
+  let reads = 0;
+  let passes = 0;
+  let waits = 0;
+  const events: object[] = [];
+
+  await runStageOneSupervisor({
+    readSettings: async () => {
+      reads += 1;
+      if (reads === 1) return await new Promise<never>(() => {});
+      return pausedSettings();
+    },
+    runPass: async () => ({ processed: ++passes }),
+    settingsPreflightTimeoutMs: 1,
+    intervalMs: 10,
+    wait: async () => {
+      waits += 1;
+      if (waits === 2) stopping = true;
+    },
+    isStopping: () => stopping,
+    logger: {
+      info: (data) => events.push(data),
+      error: (data) => events.push(data),
+    },
+  });
+
+  assert.equal(reads, 2);
+  assert.equal(passes, 1);
+  assert.equal(waits, 2);
+  assert.deepEqual(
+    events.filter((event) =>
+      (event as { event: string }).event === "settings-preflight-failed",
+    ).length,
+    1,
+  );
+});
+
+test("timed-out absent-settings initialization retries before running", async () => {
+  let stopping = false;
+  let initializations = 0;
+  let passes = 0;
+  let waits = 0;
+  const events: object[] = [];
+
+  await runStageOneSupervisor({
+    readSettings: async () => null,
+    initializeSettings: async () => {
+      initializations += 1;
+      if (initializations === 1) return await new Promise<never>(() => {});
+      return pausedSettings()!;
+    },
+    runPass: async () => ({ processed: ++passes }),
+    settingsPreflightTimeoutMs: 1,
+    intervalMs: 10,
+    wait: async () => {
+      waits += 1;
+      if (waits === 2) stopping = true;
+    },
+    isStopping: () => stopping,
+    logger: {
+      info: (data) => events.push(data),
+      error: (data) => events.push(data),
+    },
+  });
+
+  assert.equal(initializations, 2);
+  assert.equal(passes, 1);
+  assert.equal(waits, 2);
+  assert.equal(
+    events.filter((event) =>
+      (event as { event: string }).event === "settings-preflight-failed",
+    ).length,
+    1,
+  );
 });
 
 test("supervisor serializes passes and waits between starts", async () => {
@@ -36,7 +131,7 @@ test("supervisor serializes passes and waits between starts", async () => {
     new Date("2026-01-01T00:10:00.000Z"),
     new Date("2026-01-01T00:10:01.000Z"),
   ];
-  await runInboundReplySupervisor({
+  await runStageOneSupervisor({
     readSettings: async () => pausedSettings(),
     now: () => clock.shift()!,
     runPass: async () => {
@@ -69,7 +164,7 @@ test("supervisor logs failed passes and continues scheduling", async () => {
   let stopping = false;
   let attempts = 0;
   const events: object[] = [];
-  await runInboundReplySupervisor({
+  await runStageOneSupervisor({
     readSettings: async () => pausedSettings(),
     now: () => new Date("2026-01-01T00:00:00.000Z"),
     runPass: async () => {
