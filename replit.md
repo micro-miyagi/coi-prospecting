@@ -1,19 +1,20 @@
 ## Stage 1 Gmail worker activation
 
-The repository does not configure a production schedule. After publishing, use
-the Replit Publishing UI to create and activate a Scheduled Deployment with:
+Production uses one private Reserved VM process for the API and the recurring
+Stage 1 inbound worker. The API artifact builds and runs
+`artifacts/api-server/dist/reserved-vm.mjs`.
 
-- Build: `pnpm --filter @workspace/api-server run build`
-- Run: `pnpm --filter @workspace/api-server run worker`
-- Recommended cadence: every 10 minutes
-- Connections: the same production database and Gmail connection as the API
-- Default pass: scan/import eligible inbound Stage 1 replies first, then prepare
-  and process controlled outbound jobs. Inbound intake continues while outbound
-  sending is paused.
+- The API remains available on port 8080.
+- One bounded inbound reply scan/intake pass starts every 10 minutes.
+- Passes are serialized and use the existing processing queue.
+- The supervisor reads the database bound to the deployment and starts recurrence
+  only when the persisted Stage 1 Gmail send settings row exists with
+  `paused = true`.
+- The recurring path excludes preparation, sending, Vendor Lists, and unrelated
+  job types. It does not send outgoing Gmail.
 
-Activation requires Publish/Publishing UI work and is unverified until a
-production pass completes. Keep the Stage 1 queue paused until an operator
-intentionally resumes it.
+Keep the Stage 1 queue paused until an operator intentionally changes the
+production sending policy.
 # [Project name]
 
 _Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._

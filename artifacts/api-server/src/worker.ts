@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { db, pool, processingJobsTable, recordsRequestsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
 import { logger as defaultLogger } from "./lib/logger";
 import {
@@ -522,6 +521,31 @@ export async function runStageOneGmailIntakeWorkerOnce(
   });
 }
 
+/**
+ * Runs only the bounded inbound Stage 1 reply scan and intake queue drain.
+ * It intentionally excludes preparation, sending, vendor-list, and every
+ * other job type.
+ */
+export async function runStageOneInboundReplyPass(
+  options: Omit<RunOnceOptions, "jobType" | "handlers"> & {
+    requestIds?: readonly string[];
+  } = {},
+) {
+  const scanJob = await enqueueStageOneGmailReplyScan();
+  const scan = await runStageOneGmailReplyScanWorkerOnce({
+    ...options,
+    jobIds: scanJob ? [scanJob.id] : options.jobIds,
+    requestIds: options.requestIds,
+  });
+  const intake = await runStageOneGmailIntakeWorkerOnce(options);
+  return {
+    workerId: scan.workerId,
+    processed: scan.processed + intake.processed,
+    scanProcessed: scan.processed,
+    intakeProcessed: intake.processed,
+  };
+}
+
 /** Executes queued Vendor List parsing without creating authoritative records. */
 export async function runVendorListWorkerOnce(
   options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
@@ -538,13 +562,7 @@ export async function runVendorListWorkerOnce(
 export async function runWorkerProcess(options: RunOnceOptions = {}) {
   try {
     if (process.argv.includes("reply-scan")) {
-      await enqueueStageOneGmailReplyScan();
-      const scan = await runStageOneGmailReplyScanWorkerOnce(options);
-      const intake = await runStageOneGmailIntakeWorkerOnce(options);
-      return {
-        workerId: scan.workerId,
-        processed: scan.processed + intake.processed,
-      };
+      return await runStageOneInboundReplyPass(options);
     }
     if (process.argv.includes("vendor-list")) {
       return await runVendorListWorkerOnce(options);
@@ -609,19 +627,4 @@ export async function runDefaultStageOneBackgroundPass(
     processed:
       scan.processed + intake.processed + preparation.processed + sending.processed,
   };
-}
-
-const isMainModule =
-  process.argv[1] !== undefined &&
-  fileURLToPath(import.meta.url) === process.argv[1];
-
-if (isMainModule) {
-  runWorkerProcess()
-    .then((result) => {
-      defaultLogger.info(result, "Worker pass completed");
-    })
-    .catch((error: unknown) => {
-      defaultLogger.fatal({ err: error }, "Worker pass could not complete safely");
-      process.exitCode = 1;
-    });
 }

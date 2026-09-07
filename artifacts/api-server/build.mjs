@@ -17,7 +17,8 @@ async function buildAll() {
   await esbuild({
     entryPoints: {
       index: path.resolve(artifactDir, "src/index.ts"),
-      worker: path.resolve(artifactDir, "src/worker.ts"),
+      worker: path.resolve(artifactDir, "src/worker-cli.ts"),
+      "reserved-vm": path.resolve(artifactDir, "src/reserved-vm.ts"),
     },
     platform: "node",
     bundle: true,
