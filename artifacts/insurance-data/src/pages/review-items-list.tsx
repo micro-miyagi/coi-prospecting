@@ -19,6 +19,10 @@ import { formatGmailReplyPreview } from '@/lib/gmail-reply-preview';
 import { HelpTooltip } from "@/components/help-tooltip";
 
 const statusOptions = ['Open', 'Approved', 'Rejected', 'Resolved'] as const;
+const reviewTypeLabel = (value: string) => ({
+  'stage-one-gmail-reply': 'Gmail reply needs matching',
+  'stage-one-gmail-intake-problem': 'Gmail intake problem',
+}[value] ?? value.replaceAll('-', ' '));
 type StatusFilter = (typeof statusOptions)[number];
 
 function dateLabel(value: string | null | undefined) {
@@ -264,7 +268,7 @@ export default function ReviewItemsList() {
               <option value="all">All review types</option>
               {reviewTypes.map((reviewType) => (
                 <option value={reviewType} key={reviewType}>
-                  {reviewType}
+                  {reviewTypeLabel(reviewType)}
                 </option>
               ))}
             </select>
@@ -364,7 +368,7 @@ export default function ReviewItemsList() {
                         className="mt-1 truncate font-sans text-[10px] text-[#666666]"
                         data-testid={`text-review-meta-${item.id}`}
                       >
-                        {item.reviewType} · {item.id} · created{' '}
+                        {reviewTypeLabel(item.reviewType)} · {item.id} · created{' '}
                         {dateLabel(item.createdAt)}
                       </p>
                     </div>

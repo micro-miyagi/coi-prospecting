@@ -15,7 +15,10 @@ import {
 } from "@workspace/db";
 import app from "./app";
 import { claimNextJob, enqueueJob } from "./jobs/queue";
-import type { ParsedGmailMessage } from "./lib/gmailReplies";
+import {
+  isInboundEligible,
+  type ParsedGmailMessage,
+} from "./lib/gmailReplies";
 import {
   scanStageOneGmailReplies,
   stageOneGmailReplyScanDependencies,
@@ -89,6 +92,24 @@ async function fixture(): Promise<Fixture> {
   };
 }
 
+async function insertSecondRequest(f: Fixture) {
+  const requestId = `TEST-B13-RR-${randomUUID()}`;
+  await db.insert(recordsRequestsTable).values({
+    id: requestId,
+    publicEntityId: f.entityId,
+    state: "OH",
+    sequenceNumber: sequence++,
+    shortTitle: "Build 13 second reply target",
+    stage: "Stage 1",
+    status: "Sent",
+    requestText: "Provide responsive records.",
+    dateSent: "2026-01-10",
+    externalCaseNumber: `TEST-B13-CASE-${randomUUID()}`,
+    gmailThreadId: `TEST-B13-THREAD-${randomUUID()}`,
+  });
+  return requestId;
+}
+
 async function cleanup(f: Fixture) {
   if (f.deliveryIds.size) {
     await db
@@ -97,12 +118,7 @@ async function cleanup(f: Fixture) {
   }
   await db
     .delete(reviewItemsTable)
-    .where(
-      and(
-        eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
-        eq(reviewItemsTable.relatedRecordId, f.requestId),
-      ),
-    );
+    .where(eq(reviewItemsTable.relatedRecordId, f.requestId));
   if (f.deliveryIds.size) {
     await db
       .delete(deliveriesTable)
@@ -117,6 +133,10 @@ async function cleanup(f: Fixture) {
       .delete(processingJobsTable)
       .where(inArray(processingJobsTable.id, [...f.jobIds]));
   }
+  await db.delete(processingJobsTable).where(and(
+    eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+    eq(processingJobsTable.relatedRecordId, f.requestId),
+  ));
   await db
     .delete(recordsRequestsTable)
     .where(eq(recordsRequestsTable.id, f.requestId));
@@ -317,13 +337,14 @@ test("worker uses thread, request ID, and external case matching rules", async (
       testIsolation: workerTestIsolation,
     });
     assert.equal(result.processed, 1);
-    const reviews = await db
+    const intakeJobs = await db
       .select()
-      .from(reviewItemsTable)
-      .where(eq(reviewItemsTable.relatedRecordId, f.requestId));
-    assert.equal(reviews.length, 3);
+      .from(processingJobsTable)
+      .where(eq(processingJobsTable.jobType, "stage-one-gmail-intake"));
+    assert.equal(intakeJobs.filter((item) => item.relatedRecordId === f.requestId).length, 3);
     assert.equal(
-      reviews.every((review) => review.processingJobId === job!.id),
+      intakeJobs.filter((item) => item.relatedRecordId === f.requestId)
+        .every((intake) => intake.payload.gmailMessageId),
       true,
     );
   } finally {
@@ -535,10 +556,11 @@ test("imported messages and existing review items are ignored idempotently", asy
   }
 });
 
-test("concurrent scans create one review and do not import attachments or send email", async () => {
+test("concurrent scans create one idempotent intake job and do not import attachments or send email", async () => {
   const f = await fixture();
+  const concurrentMessageId = `MSG-CONCURRENT-${randomUUID()}`;
   const counters = installFake([
-    message(f, `MSG-CONCURRENT-${randomUUID()}`, {
+    message(f, concurrentMessageId, {
       attachments: [
         {
           attachmentId: "fake-attachment",
@@ -564,15 +586,303 @@ test("concurrent scans create one review and do not import attachments or send e
       .select()
       .from(deliveriesTable)
       .where(eq(deliveriesTable.recordsRequestId, f.requestId));
-    assert.equal(reviews.length, 1);
+    assert.equal(reviews.length, 0);
     assert.equal(deliveries.length, 0);
     assert.equal(counters.outbound, 0);
     const sourceFiles = await db
       .select()
       .from(deliverySourceFilesTable)
-      .where(eq(deliverySourceFilesTable.gmailMessageId, reviews[0]!.idempotencyKey));
+      .where(eq(deliverySourceFilesTable.gmailMessageId, concurrentMessageId));
     assert.equal(sourceFiles.length, 0);
   } finally {
+    await cleanup(f);
+  }
+});
+
+test("ambiguous strong message matching two Requests creates exactly one open review and no intake or Delivery", async () => {
+  const f = await fixture();
+  const secondRequestId = await insertSecondRequest(f);
+  const messageId = `TEST-B13-MSG-AMBIGUOUS-${randomUUID()}`;
+  const ambiguous = message(f, messageId, {
+    subject: `Re: ${f.requestId} and ${secondRequestId}`,
+    bodyText: `${f.requestId}\n${secondRequestId}`,
+  });
+  try {
+    installFake([ambiguous]);
+    const scanJob = await insertJob(f);
+    await scanStageOneGmailReplies(scanJob!.id);
+    const [reviews, intakeJobs, deliveries] = await Promise.all([
+      db.select().from(reviewItemsTable).where(and(
+        eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+        eq(reviewItemsTable.idempotencyKey, messageId),
+        eq(reviewItemsTable.status, "Open"),
+      )),
+      db.select().from(processingJobsTable).where(and(
+        eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+        inArray(processingJobsTable.relatedRecordId, [f.requestId, secondRequestId]),
+      )),
+      db.select().from(deliveriesTable)
+        .where(eq(deliveriesTable.gmailMessageId, messageId)),
+    ]);
+    assert.equal(reviews.length, 1);
+    assert.equal(reviews[0]!.idempotencyKey, messageId);
+    assert.equal(intakeJobs.length, 0);
+    assert.equal(deliveries.length, 0);
+  } finally {
+    await db.delete(reviewItemsTable)
+      .where(eq(reviewItemsTable.idempotencyKey, messageId));
+    await db.delete(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, secondRequestId));
+    await cleanup(f);
+  }
+});
+
+test("fallback-label-only message creates exactly one review and no intake or Delivery", async () => {
+  const f = await fixture();
+  const messageId = `TEST-B13-MSG-FALLBACK-${randomUUID()}`;
+  const fallback = message(f, messageId, {
+    subject: "Public records response",
+    bodyText: "Responsive material is available.",
+    labelIds: ["INBOX", "TEST-PUBLIC-RECORDS"],
+  });
+  try {
+    Object.assign(stageOneGmailReplyScanDependencies, {
+      getConnectedAddress: async () => "operator@example.com",
+      readStrongCandidates: async () => [],
+      readFallbackCandidates: async (
+        request: GmailReplyRequestMatch,
+        _connected: string,
+        requests: GmailReplyRequestMatch[],
+      ) => request.id === f.requestId
+        ? [toGmailReplyCandidate(
+            fallback,
+            messageMatches(fallback, requests),
+            true,
+          )]
+        : [],
+    });
+    const scanJob = await insertJob(f);
+    await scanStageOneGmailReplies(scanJob!.id);
+    const [reviews, intakeJobs, deliveries] = await Promise.all([
+      db.select().from(reviewItemsTable).where(and(
+        eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+        eq(reviewItemsTable.idempotencyKey, messageId),
+        eq(reviewItemsTable.status, "Open"),
+      )),
+      db.select().from(processingJobsTable).where(and(
+        eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+        eq(processingJobsTable.relatedRecordId, f.requestId),
+      )),
+      db.select().from(deliveriesTable)
+        .where(eq(deliveriesTable.gmailMessageId, messageId)),
+    ]);
+    assert.equal(reviews.length, 1);
+    assert.equal(reviews[0]!.idempotencyKey, messageId);
+    assert.equal(intakeJobs.length, 0);
+    assert.equal(deliveries.length, 0);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("outgoing SENT, Gmail DRAFT, SPAM, TRASH, and self-sent messages are ignored with no review intake or Delivery", async () => {
+  const f = await fixture();
+  const connected = "operator@example.com";
+  const excluded = [
+    message(f, `TEST-B13-MSG-SENT-${randomUUID()}`, { labelIds: ["SENT"] }),
+    message(f, `TEST-B13-MSG-DRAFT-${randomUUID()}`, { labelIds: ["DRAFT"] }),
+    message(f, `TEST-B13-MSG-SPAM-${randomUUID()}`, { labelIds: ["SPAM"] }),
+    message(f, `TEST-B13-MSG-TRASH-${randomUUID()}`, { labelIds: ["TRASH"] }),
+    message(f, `TEST-B13-MSG-SELF-${randomUUID()}`, {
+      senderEmail: connected,
+    }),
+  ];
+  const messageIds = excluded.map((item) => item.id);
+  try {
+    Object.assign(stageOneGmailReplyScanDependencies, {
+      getConnectedAddress: async () => connected,
+      readStrongCandidates: async () =>
+        excluded.filter((item) => isInboundEligible(item, connected)),
+      readFallbackCandidates: async () => [],
+    });
+    const scanJob = await insertJob(f);
+    const result = await scanStageOneGmailReplies(scanJob!.id);
+    const [reviews, intakeJobs, deliveries] = await Promise.all([
+      db.select().from(reviewItemsTable)
+        .where(inArray(reviewItemsTable.idempotencyKey, messageIds)),
+      db.select().from(processingJobsTable).where(and(
+        eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+        eq(processingJobsTable.relatedRecordId, f.requestId),
+      )),
+      db.select().from(deliveriesTable)
+        .where(inArray(deliveriesTable.gmailMessageId, messageIds)),
+    ]);
+    assert.equal(result.candidatesFound, 0);
+    assert.equal(reviews.length, 0);
+    assert.equal(intakeJobs.length, 0);
+    assert.equal(deliveries.length, 0);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+for (const priorStatus of ["Resolved", "Rejected"] as const) {
+  test(`existing ${priorStatus} reply review is not reopened and blocks automatic intake`, async () => {
+    const f = await fixture();
+    const messageId = `TEST-B13-MSG-${priorStatus.toUpperCase()}-${randomUUID()}`;
+    try {
+      const prior = await createReviewItem({
+        reviewType: STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE,
+        idempotencyKey: messageId,
+        relatedRecordType: "records_request",
+        relatedRecordId: f.requestId,
+        summary: `TEST prior ${priorStatus} decision`,
+      });
+      await db.update(reviewItemsTable).set({
+        status: priorStatus,
+        resolvedAt: new Date(),
+        resolutionNotes: `TEST ${priorStatus} decision`,
+      }).where(eq(reviewItemsTable.id, prior.id));
+      installFake([message(f, messageId)]);
+      const scanJob = await insertJob(f);
+      await scanStageOneGmailReplies(scanJob!.id);
+      const [reviews, intakeJobs, deliveries] = await Promise.all([
+        db.select().from(reviewItemsTable).where(and(
+          eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+          eq(reviewItemsTable.idempotencyKey, messageId),
+        )),
+        db.select().from(processingJobsTable).where(and(
+          eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+          eq(processingJobsTable.relatedRecordId, f.requestId),
+        )),
+        db.select().from(deliveriesTable)
+          .where(eq(deliveriesTable.gmailMessageId, messageId)),
+      ]);
+      assert.equal(reviews.length, 1);
+      assert.equal(reviews[0]!.id, prior.id);
+      assert.equal(reviews[0]!.status, priorStatus);
+      assert.equal(intakeJobs.length, 0);
+      assert.equal(deliveries.length, 0);
+    } finally {
+      await cleanup(f);
+    }
+  });
+}
+
+test("existing manually imported Delivery remains one and scanner creates no intake or review duplicate", async () => {
+  const f = await fixture();
+  const messageId = `TEST-B13-MSG-MANUAL-PRESERVED-${randomUUID()}`;
+  const deliveryId = `TEST-B13-DLV-MANUAL-${randomUUID()}`;
+  f.deliveryIds.add(deliveryId);
+  try {
+    await db.insert(deliveriesTable).values({
+      id: deliveryId,
+      recordsRequestId: f.requestId,
+      dateReceived: "2026-01-11",
+      deliveryType: "Records produced",
+      deliveryMethod: "Email",
+      shortSummary: "TEST manually imported delivery",
+      gmailMessageId: messageId,
+    });
+    installFake([message(f, messageId)]);
+    const scanJob = await insertJob(f);
+    await scanStageOneGmailReplies(scanJob!.id);
+    const [deliveries, reviews, intakeJobs] = await Promise.all([
+      db.select().from(deliveriesTable)
+        .where(eq(deliveriesTable.gmailMessageId, messageId)),
+      db.select().from(reviewItemsTable).where(and(
+        eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+        eq(reviewItemsTable.idempotencyKey, messageId),
+      )),
+      db.select().from(processingJobsTable).where(and(
+        eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+        eq(processingJobsTable.relatedRecordId, f.requestId),
+      )),
+    ]);
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0]!.id, deliveryId);
+    assert.equal(reviews.length, 0);
+    assert.equal(intakeJobs.length, 0);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("repeated scans and two concurrent scan workers create one exact intake idempotency key and one ambiguous review idempotency key", async () => {
+  const f = await fixture();
+  const secondRequestId = await insertSecondRequest(f);
+  const exactMessageId = `TEST-B13-MSG-EXACT-IDEMPOTENT-${randomUUID()}`;
+  const ambiguousMessageId = `TEST-B13-MSG-AMBIGUOUS-IDEMPOTENT-${randomUUID()}`;
+  const exact = message(f, exactMessageId);
+  const ambiguous = message(f, ambiguousMessageId, {
+    subject: `Re: ${f.requestId} and ${secondRequestId}`,
+    bodyText: `${f.requestId}\n${secondRequestId}`,
+  });
+  try {
+    installFake([exact, ambiguous]);
+    const first = await insertJob(f);
+    const second = await insertJob(f);
+    await Promise.all([
+      runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-B13-WRK-${randomUUID()}`,
+        jobIds: [first!.id],
+        requestIds: [f.requestId, secondRequestId],
+        testIsolation: workerTestIsolation,
+      }),
+      runStageOneGmailReplyScanWorkerOnce({
+        workerId: `TEST-B13-WRK-${randomUUID()}`,
+        jobIds: [second!.id],
+        requestIds: [f.requestId, secondRequestId],
+        testIsolation: workerTestIsolation,
+      }),
+    ]);
+    await scanStageOneGmailReplies(first!.id, undefined, [
+      f.requestId,
+      secondRequestId,
+    ]);
+    await scanStageOneGmailReplies(second!.id, undefined, [
+      f.requestId,
+      secondRequestId,
+    ]);
+    const intakeKey = `${exactMessageId}:${f.requestId}`;
+    const [exactIntake, ambiguousIntake, ambiguousReviews, exactReviews] =
+      await Promise.all([
+        db.select().from(processingJobsTable).where(and(
+          eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+          eq(processingJobsTable.idempotencyKey, intakeKey),
+        )),
+        db.select().from(processingJobsTable).where(and(
+          eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+          inArray(processingJobsTable.idempotencyKey, [
+            `${ambiguousMessageId}:${f.requestId}`,
+            `${ambiguousMessageId}:${secondRequestId}`,
+          ]),
+        )),
+        db.select().from(reviewItemsTable).where(and(
+          eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+          eq(reviewItemsTable.idempotencyKey, ambiguousMessageId),
+        )),
+        db.select().from(reviewItemsTable).where(and(
+          eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+          eq(reviewItemsTable.idempotencyKey, exactMessageId),
+        )),
+      ]);
+    assert.equal(exactIntake.length, 1);
+    assert.equal(exactIntake[0]!.idempotencyKey, intakeKey);
+    assert.equal(ambiguousIntake.length, 0);
+    assert.equal(ambiguousReviews.length, 1);
+    assert.equal(ambiguousReviews[0]!.idempotencyKey, ambiguousMessageId);
+    assert.equal(ambiguousReviews[0]!.status, "Open");
+    assert.equal(exactReviews.length, 0);
+  } finally {
+    await db.delete(reviewItemsTable)
+      .where(eq(reviewItemsTable.idempotencyKey, ambiguousMessageId));
+    await db.delete(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
+      inArray(processingJobsTable.relatedRecordId, [f.requestId, secondRequestId]),
+    ));
+    await db.delete(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, secondRequestId));
     await cleanup(f);
   }
 });

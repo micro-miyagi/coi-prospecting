@@ -3,6 +3,7 @@ export * from "./records-request-counters";
 export * from "./records-requests";
 export * from "./deliveries";
 export * from "./delivery-source-files";
+export * from "./gmail-attachment-intake-stages";
 export * from "./source-file-upload-intents";
 export * from "./companies";
 export * from "./company-alternate-names";

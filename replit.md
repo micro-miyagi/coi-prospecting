@@ -7,6 +7,9 @@ the Replit Publishing UI to create and activate a Scheduled Deployment with:
 - Run: `pnpm --filter @workspace/api-server run worker`
 - Recommended cadence: every 10 minutes
 - Connections: the same production database and Gmail connection as the API
+- Default pass: scan/import eligible inbound Stage 1 replies first, then prepare
+  and process controlled outbound jobs. Inbound intake continues while outbound
+  sending is paused.
 
 Activation requires Publish/Publishing UI work and is unverified until a
 production pass completes. Keep the Stage 1 queue paused until an operator

@@ -7,8 +7,11 @@ import {
   processingJobsTable,
   publicEntitiesTable,
   recordsRequestsTable,
+  reviewItemsTable,
 } from "@workspace/db";
 import { createReviewItem } from "./review-items";
+import { enqueueJob } from "../jobs/queue";
+import { STAGE_ONE_GMAIL_INTAKE_JOB_TYPE } from "./gmail-reply-import";
 import { getConnectedGmailAddress } from "./gmailReplies";
 import {
   messageMatches,
@@ -71,6 +74,7 @@ export const stageOneGmailReplyScanDependencies: GmailReplyScanDependencies = {
 export async function scanStageOneGmailReplies(
   processingJobId: string,
   dependencies: GmailReplyScanDependencies = stageOneGmailReplyScanDependencies,
+  requestIds?: readonly string[],
 ) {
   const rows = await db
     .select({
@@ -88,8 +92,18 @@ export async function scanStageOneGmailReplies(
     .where(
       and(
         eq(recordsRequestsTable.stage, "Stage 1"),
-        eq(recordsRequestsTable.status, "Sent"),
+        inArray(recordsRequestsTable.status, [
+          "Sent",
+          "Acknowledged",
+          "Action needed",
+          "Partial return",
+        ]),
         isNotNull(recordsRequestsTable.dateSent),
+        requestIds
+          ? requestIds.length
+            ? inArray(recordsRequestsTable.id, [...requestIds])
+            : sql`false`
+          : undefined,
       ),
     );
 
@@ -107,6 +121,7 @@ export async function scanStageOneGmailReplies(
     {
       candidate: ReturnType<typeof toGmailReplyCandidate>;
       fallbackRequestIds: Set<string>;
+      observedStrong: boolean;
     }
   >();
 
@@ -137,10 +152,16 @@ export async function scanStageOneGmailReplies(
     for (const candidate of found) {
       const existing = candidates.get(candidate.messageId);
       if (existing) {
-        if (!strongCandidates.length) existing.fallbackRequestIds.add(row.id);
+        if (!strongCandidates.length) {
+          existing.fallbackRequestIds.add(row.id);
+        } else {
+          existing.candidate = candidate;
+          existing.observedStrong = true;
+        }
       } else candidates.set(candidate.messageId, {
         candidate,
         fallbackRequestIds: new Set(strongCandidates.length ? [] : [row.id]),
+        observedStrong: strongCandidates.length > 0,
       });
     }
   }
@@ -150,13 +171,14 @@ export async function scanStageOneGmailReplies(
   }
 
   let created = 0;
+  let intakeJobsCreated = 0;
   const custodians = new Map(rows.map((row) => [row.id, row.custodian]));
   for (const [messageId, item] of candidates) {
     const requestId = [...item.candidate.matchedRequestIds].sort()[0] ??
       [...item.fallbackRequestIds].sort()[0];
     if (!requestId) continue;
     await dependencies.beforeCandidateLock?.(messageId);
-    const review = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${messageId}, 818202509))`,
       );
@@ -172,6 +194,34 @@ export async function scanStageOneGmailReplies(
         .where(eq(deliverySourceFilesTable.gmailMessageId, messageId))
         .limit(1);
       if (sourceFile) return null;
+      const [priorDecision] = await tx
+        .select({ status: reviewItemsTable.status })
+        .from(reviewItemsTable)
+        .where(and(
+          eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE),
+          eq(reviewItemsTable.idempotencyKey, messageId),
+        ))
+        .limit(1);
+      if (priorDecision && priorDecision.status !== "Open") return null;
+      const exactRequestIds = [...new Set(item.candidate.matchedRequestIds)];
+      const isSingleStrongMatch =
+        item.observedStrong &&
+        exactRequestIds.length === 1 &&
+        !item.candidate.requiresExplicitRequestSelection;
+      if (isSingleStrongMatch) {
+        const intake = await enqueueJob({
+          jobType: STAGE_ONE_GMAIL_INTAKE_JOB_TYPE,
+          idempotencyKey: `${messageId}:${exactRequestIds[0]}`,
+          relatedRecordType: "records_request",
+          relatedRecordId: exactRequestIds[0],
+          payload: {
+            gmailMessageId: messageId,
+            recordsRequestId: exactRequestIds[0],
+          },
+          maxAttempts: 5,
+        }, tx);
+        return { kind: "intake", processingJobId: intake.id };
+      }
       return createReviewItem({
         reviewType: STAGE_ONE_GMAIL_REPLY_REVIEW_TYPE,
         idempotencyKey: messageId,
@@ -200,7 +250,13 @@ export async function scanStageOneGmailReplies(
         },
       }, tx);
     });
-    if (review?.processingJobId === processingJobId) created += 1;
+    if (result && "kind" in result && result.kind === "intake") {
+      intakeJobsCreated += 1;
+    } else if (result?.processingJobId === processingJobId) created += 1;
   }
-  return { candidatesFound: candidates.size, reviewItemsCreated: created };
+  return {
+    candidatesFound: candidates.size,
+    reviewItemsCreated: created,
+    intakeJobsCreated,
+  };
 }

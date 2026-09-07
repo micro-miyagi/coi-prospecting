@@ -21,7 +21,10 @@ function responseReviewItem(
   reviewItem: typeof reviewItemsTable.$inferSelect,
 ) {
   if (
-    reviewItem.reviewType !== "stage-one-gmail-reply" ||
+    ![
+      "stage-one-gmail-reply",
+      "stage-one-gmail-intake-problem",
+    ].includes(reviewItem.reviewType) ||
     !reviewItem.proposedData
   ) {
     return reviewItem;

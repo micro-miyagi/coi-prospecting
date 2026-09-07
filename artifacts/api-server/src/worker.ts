@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { db, pool, recordsRequestsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
+import { db, pool, processingJobsTable, recordsRequestsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
 import { logger as defaultLogger } from "./lib/logger";
 import {
   prepareAutomaticStageOneRequest,
@@ -14,7 +14,7 @@ import {
   failClaimedJob,
 } from "./jobs/queue";
 import type { ProcessingJob } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createReviewItem } from "./lib/review-items";
 import {
   buildGmailDraftCorrelationIndex,
@@ -33,6 +33,11 @@ import {
   enqueueStageOneGmailReplyScan,
   STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE,
 } from "./lib/stage-one-gmail-reply-scan";
+import {
+  GmailReplyImportError,
+  importGmailReply,
+  STAGE_ONE_GMAIL_INTAKE_JOB_TYPE,
+} from "./lib/gmail-reply-import";
 import {
   processVendorListJob,
   VENDOR_LIST_JOB_TYPE,
@@ -202,6 +207,8 @@ export async function runWorkerOnce(
         retryable:
           error instanceof StageOneGmailSendError
             ? error.retryable
+            : error instanceof GmailReplyImportError
+              ? error.retryable
             : error instanceof AutomaticStageOnePreparationJobError
               ? error.retryable
             : !(error instanceof VendorListError),
@@ -417,7 +424,9 @@ export async function runStageOneGmailWorkerOnce(
 
 /** Executes at most one queued inbound reply scan and does not send email. */
 export async function runStageOneGmailReplyScanWorkerOnce(
-  options: Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> = {},
+  options: Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> & {
+    requestIds?: readonly string[];
+  } = {},
 ) {
   enforceRequiredTestIsolation(options);
   if (options.testIsolation) {
@@ -442,7 +451,7 @@ export async function runStageOneGmailReplyScanWorkerOnce(
       maxJobs: 1,
       handlers: {
         [STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE]: (job) =>
-          scanStageOneGmailReplies(job.id),
+          scanStageOneGmailReplies(job.id, undefined, options.requestIds),
       },
     });
   } finally {
@@ -451,6 +460,46 @@ export async function runStageOneGmailReplyScanWorkerOnce(
       .catch(() => undefined);
     client.release();
   }
+}
+
+/** Resumes a bounded batch of idempotent inbound Gmail imports. */
+export async function runStageOneGmailIntakeWorkerOnce(
+  options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
+) {
+  enforceRequiredTestIsolation(options);
+  if (options.testIsolation) {
+    if (!options.jobIds?.length) {
+      throw new Error(
+        "Test Gmail intake worker isolation requires explicit job IDs.",
+      );
+    }
+    options.testIsolation.verifyExternalServicesIsolated();
+  }
+  return runWorkerOnce({
+    ...options,
+    jobType: STAGE_ONE_GMAIL_INTAKE_JOB_TYPE,
+    maxJobs: options.maxJobs ?? 10,
+    maxRuntimeMs: options.maxRuntimeMs ?? 10 * 60 * 1000,
+    claimLengthMs: options.claimLengthMs ?? 15 * 60 * 1000,
+    handlers: {
+      [STAGE_ONE_GMAIL_INTAKE_JOB_TYPE]: async (job) => {
+        const messageId = job.payload.gmailMessageId;
+        const requestId = job.relatedRecordId ?? job.payload.recordsRequestId;
+        if (typeof messageId !== "string" || typeof requestId !== "string") {
+          throw new GmailReplyImportError(
+            "Gmail intake job lacks a message or request ID.",
+            false,
+          );
+        }
+        return importGmailReply({
+          messageId,
+          recordsRequestId: requestId,
+          processingJobId: job.id,
+          requireSingleExactMatch: true,
+        });
+      },
+    },
+  });
 }
 
 /** Executes queued Vendor List parsing without creating authoritative records. */
@@ -470,20 +519,67 @@ export async function runWorkerProcess(options: RunOnceOptions = {}) {
   try {
     if (process.argv.includes("reply-scan")) {
       await enqueueStageOneGmailReplyScan();
-      return await runStageOneGmailReplyScanWorkerOnce(options);
+      const scan = await runStageOneGmailReplyScanWorkerOnce(options);
+      const intake = await runStageOneGmailIntakeWorkerOnce(options);
+      return {
+        workerId: scan.workerId,
+        processed: scan.processed + intake.processed,
+      };
     }
     if (process.argv.includes("vendor-list")) {
       return await runVendorListWorkerOnce(options);
     }
-    const preparation = await runStageOneGmailPreparationWorkerOnce(options);
-    const sending = await runStageOneGmailWorkerOnce(options);
-    return {
-      workerId: preparation.workerId,
-      processed: preparation.processed + sending.processed,
-    };
+    return await runDefaultStageOneBackgroundPass(options);
   } finally {
     await pool.end();
   }
+}
+
+export interface DefaultStageOneBackgroundPassOptions extends RunOnceOptions {
+  /** Required in tests; prevents scan and every drain from seeing non-TEST work. */
+  testRequestIds?: readonly string[];
+  settingsOverride?: StageOneGmailWorkerSettings;
+  pauseQueue?: () => Promise<void>;
+}
+
+/**
+ * One scheduled Stage 1 pass. Incoming work always precedes preparation/send.
+ * Test isolation requires an explicit Request allowlist and scopes every claim.
+ */
+export async function runDefaultStageOneBackgroundPass(
+  options: DefaultStageOneBackgroundPassOptions = {},
+) {
+  enforceRequiredTestIsolation(options);
+  if (options.testIsolation && !options.testRequestIds?.length) {
+    throw new Error("Default background pass tests require explicit request IDs.");
+  }
+  const scanJob = await enqueueStageOneGmailReplyScan();
+  const scanIds = scanJob ? [scanJob.id] : options.jobIds;
+  const scan = await runStageOneGmailReplyScanWorkerOnce({
+    ...options,
+    jobIds: options.testIsolation ? scanIds : options.jobIds,
+    requestIds: options.testRequestIds,
+  });
+  let scopedIds = options.jobIds;
+  if (options.testIsolation) {
+    const jobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, [...options.testRequestIds!]));
+    scopedIds = jobs.map((job) => job.id);
+  }
+  const scoped = { ...options, jobIds: scopedIds };
+  const intake = await runStageOneGmailIntakeWorkerOnce(scoped);
+  const preparation = await runStageOneGmailPreparationWorkerOnce(scoped);
+  const sending = await runStageOneGmailWorkerOnce({
+    ...scoped,
+    settingsOverride: options.settingsOverride,
+    pauseQueue: options.pauseQueue,
+  });
+  return {
+    workerId: scan.workerId,
+    processed:
+      scan.processed + intake.processed + preparation.processed + sending.processed,
+  };
 }
 
 const isMainModule =

@@ -10,7 +10,7 @@
 - [TypeScript test execution](typescript-test-execution.md) — run monorepo TypeScript tests through the scripts package; direct Node stripping cannot resolve workspace directory imports.
 - [Approved interface direction](approved-interface-direction.md) — grayscale Play/Inter shell; parent-only group highlighting and Home at `/` are deliberate product choices.
 - [Controlled Gmail send queue](controlled-gmail-send-queue.md) — Stage 1 Gmail sends remain paused-by-default and worker-only, with reconciliation and review safeguards.
-- [Stage 1 Gmail reply review boundary](gmail-reply-scan-review-boundary.md) — reply scans are explicit worker passes that create reviews only; imports and attachment downloads stay manual.
+- [Stage 1 Gmail reply intake boundary](gmail-reply-scan-review-boundary.md) — clear single matches auto-import; ambiguity, decisions, and file problems remain operator reviews.
 - [Vendor List review granularity](vendor-list-review-granularity.md) — review a complete CSV Vendor List as one item; invalid rows block atomic approval of the whole list.
 - [Gmail worker test claim scope](gmail-worker-test-claim-scope.md) — fake Gmail is insufficient; tests must scope claim and expiry recovery to owned jobs and isolate settings.
 - [Gmail draft creation recovery](gmail-draft-creation-recovery.md) — correlate drafts locally and fence preparation leases so crashes/retries cannot create duplicates.

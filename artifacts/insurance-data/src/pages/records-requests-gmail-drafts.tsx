@@ -374,7 +374,7 @@ export default function RecordsRequestsGmailDrafts() {
                 : 'Never'}
             </p>
             <HelpTooltip ariaLabel="More info about checking replies">
-              Check Gmail for new Stage 1 replies. Candidates go to the Review Queue; nothing is imported and no email is sent.
+              Check Gmail for new Stage 1 replies. Exact matches are imported automatically; ambiguous replies and intake problems go to the Review Queue. No email is sent.
             </HelpTooltip>
             {replyScanMutation.isError && (
               <p className="w-full text-xs text-destructive" data-testid="error-queue-reply-scan">
@@ -642,7 +642,7 @@ export default function RecordsRequestsGmailDrafts() {
           <AlertDialogHeader>
             <AlertDialogTitle>Check Gmail for new Stage 1 replies?</AlertDialogTitle>
             <AlertDialogDescription>
-              This queues one background scan. New candidates will be added to the Review Queue. Nothing will be imported and no email will be sent.
+              This queues one recovery scan. Exact matches are imported automatically; ambiguous replies and intake problems are added to the Review Queue. No email is sent.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

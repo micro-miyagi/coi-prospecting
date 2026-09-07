@@ -140,12 +140,65 @@ export class ObjectStorageService {
     }
   }
 
+  /** Stores/reconciles a source object at a caller-owned stable identity. */
+  async storeImmutableSourceFileBytesAtId(input: {
+    bytes: Buffer;
+    contentType: string;
+    objectId: string;
+  }): Promise<{ objectPath: string; storageGeneration: string; sizeBytes: number }> {
+    if (!/^[a-f0-9]{64}$/i.test(input.objectId)) {
+      throw new Error("Source object ID must be a SHA-256 hex digest.");
+    }
+    const objectPath = `/objects/source-files/${input.objectId}`;
+    let entityDir = this.getPrivateObjectDir();
+    if (!entityDir.endsWith("/")) entityDir += "/";
+    const { bucketName, objectName } = parseObjectPath(`${entityDir}source-files/${input.objectId}`);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    try {
+      await file.save(input.bytes, {
+        contentType: input.contentType || "application/octet-stream",
+        resumable: false,
+        preconditionOpts: { ifGenerationMatch: 0 },
+      });
+    } catch (error) {
+      // A retry owns this deterministic path; reuse it only if it already exists.
+      const [exists] = await file.exists();
+      if (!exists) throw error;
+    }
+    const [metadata] = await file.getMetadata();
+    const storageGeneration = String(metadata.generation ?? "");
+    if (!storageGeneration) throw new Error("Stored object has no generation");
+    return { objectPath, storageGeneration, sizeBytes: input.bytes.byteLength };
+  }
+
   async deleteObjectEntity(objectPath: string): Promise<void> {
     try {
       const objectFile = await this.getObjectEntityFile(objectPath);
       await objectFile.delete({ ignoreNotFound: true });
     } catch (error) {
       if (!(error instanceof ObjectNotFoundError)) throw error;
+    }
+  }
+
+  async verifyObjectEntity(
+    objectPath: string,
+    expectedGeneration?: string | null,
+  ): Promise<{ exists: boolean; storageGeneration?: string; sizeBytes?: number }> {
+    try {
+      const file = await this.getObjectEntityFile(objectPath);
+      const [metadata] = await file.getMetadata();
+      const generation = String(metadata.generation ?? "");
+      if (expectedGeneration && generation !== expectedGeneration) {
+        return { exists: false };
+      }
+      return {
+        exists: true,
+        storageGeneration: generation,
+        sizeBytes: Number(metadata.size ?? 0),
+      };
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) return { exists: false };
+      throw error;
     }
   }
 
