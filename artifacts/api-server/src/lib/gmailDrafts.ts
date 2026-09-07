@@ -58,6 +58,23 @@ export type ConfirmedSentGmailMessage = {
   sentAt: Date;
 };
 
+export type GmailDraftCorrelation = {
+  draftId: string;
+  threadId: string;
+};
+
+export interface GmailDraftCorrelationIndex {
+  find(input: { to: string; subject: string }): GmailDraftCorrelation[];
+  add(
+    input: { to: string; subject: string },
+    draft: GmailDraftCorrelation,
+  ): void;
+}
+
+function correlationKey(input: { to: string; subject: string }) {
+  return `${input.to.trim().toLowerCase()}\0${input.subject.trim()}`;
+}
+
 function encodedHeader(value: string): string {
   if (/^[\x20-\x7e]*$/.test(value)) return value;
   return `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
@@ -163,46 +180,98 @@ export async function findGmailDraftsByCorrelation(input: {
   to: string;
   subject: string;
 }): Promise<Array<{ draftId: string; threadId: string }>> {
-  const maximumPages = 5;
-  const matches: Array<{ draftId: string; threadId: string }> = [];
+  const index = await buildGmailDraftCorrelationIndex();
+  return index.find(input);
+}
+
+/**
+ * Builds one exact-recipient/subject index for a preparation pass. Pagination is
+ * followed to completion; the generous guards fail closed instead of proving
+ * absence from a partial mailbox scan.
+ */
+export async function buildGmailDraftCorrelationIndex(): Promise<GmailDraftCorrelationIndex> {
+  const maximumPages = 10_000;
+  const maximumDrafts = 100_000;
+  const maximumDurationMs = 10 * 60 * 1000;
+  const detailConcurrency = 15;
+  const startedAt = Date.now();
+  const byCorrelation = new Map<string, GmailDraftCorrelation[]>();
+  let inspectedDrafts = 0;
   let pageToken: string | undefined;
   for (let pageNumber = 0; pageNumber < maximumPages; pageNumber += 1) {
+    if (Date.now() - startedAt > maximumDurationMs) {
+      throw new GmailDraftError(
+        "Gmail draft reconciliation exceeded its time safety limit.",
+        409,
+      );
+    }
     const page = await gmailRequest<GmailDraftListResponse>(
       `/gmail/v1/users/me/drafts?maxResults=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
       "GET",
     );
-    for (const candidate of page?.drafts ?? []) {
-      if (!candidate.id) continue;
-      const draft = await gmailRequest<GmailDraftResponse>(
-        `/gmail/v1/users/me/drafts/${encodeURIComponent(candidate.id)}?format=full`,
-        "GET",
+    const candidateIds = (page?.drafts ?? []).flatMap((candidate) =>
+      candidate.id ? [candidate.id] : [],
+    );
+    inspectedDrafts += candidateIds.length;
+    if (inspectedDrafts > maximumDrafts) {
+      throw new GmailDraftError(
+        "Gmail draft reconciliation exceeded its mailbox safety limit.",
+        409,
       );
-      const message = draft?.message;
-      const subject = message?.payload?.headers
-        ?.find((header) => header.name?.toLowerCase() === "subject")
-        ?.value?.trim();
-      const recipient = message?.payload?.headers
-        ?.find((header) => header.name?.toLowerCase() === "to")
-        ?.value?.trim() ?? null;
-      if (
-        draft?.id &&
-        message?.threadId &&
-        subject === input.subject &&
-        isExactRecipient(recipient, input.to)
-      ) {
-        matches.push({ draftId: draft.id, threadId: message.threadId });
+    }
+    for (let offset = 0; offset < candidateIds.length; offset += detailConcurrency) {
+      if (Date.now() - startedAt > maximumDurationMs) {
+        throw new GmailDraftError(
+          "Gmail draft reconciliation exceeded its time safety limit.",
+          409,
+        );
+      }
+      const drafts = await Promise.all(candidateIds
+        .slice(offset, offset + detailConcurrency)
+        .map((id) => gmailRequest<GmailDraftResponse>(
+          `/gmail/v1/users/me/drafts/${encodeURIComponent(id)}?format=full`,
+          "GET",
+        )));
+      for (const draft of drafts) {
+        const message = draft?.message;
+        const subject = message?.payload?.headers
+          ?.find((header) => header.name?.toLowerCase() === "subject")
+          ?.value?.trim();
+        const recipient = message?.payload?.headers
+          ?.find((header) => header.name?.toLowerCase() === "to")
+          ?.value?.trim() ?? null;
+        if (draft?.id && message?.threadId && subject && recipient) {
+          const addresses = extractAddresses(recipient);
+          if (addresses.length === 1) {
+            const key = correlationKey({ to: addresses[0]!, subject });
+            const matches = byCorrelation.get(key) ?? [];
+            matches.push({ draftId: draft.id, threadId: message.threadId });
+            byCorrelation.set(key, matches);
+          }
+        }
       }
     }
     pageToken = page?.nextPageToken;
-    if (!pageToken) return matches;
+    if (!pageToken) {
+      return {
+        find(input) {
+          return [...(byCorrelation.get(correlationKey(input)) ?? [])];
+        },
+        add(input, draft) {
+          const key = correlationKey(input);
+          const matches = byCorrelation.get(key) ?? [];
+          if (!matches.some((match) => match.draftId === draft.draftId)) {
+            matches.push(draft);
+            byCorrelation.set(key, matches);
+          }
+        },
+      };
+    }
   }
-  if (pageToken) {
-    throw new GmailDraftError(
-      "Gmail draft reconciliation exceeded the bounded scan.",
-      409,
-    );
-  }
-  return matches;
+  throw new GmailDraftError(
+    "Gmail draft reconciliation exceeded its page safety limit.",
+    409,
+  );
 }
 
 function gmailHeader(
@@ -225,12 +294,16 @@ function includesRecipient(value: string | null, recipient: string): boolean {
 }
 
 function isExactRecipient(value: string | null, recipient: string): boolean {
-  if (!value) return false;
-  const addresses = value.match(
-    /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)*/gi,
-  ) ?? [];
+  const addresses = extractAddresses(value);
   return addresses.length === 1 &&
     addresses[0]!.toLowerCase() === recipient.trim().toLowerCase();
+}
+
+function extractAddresses(value: string | null): string[] {
+  if (!value) return [];
+  return value.match(
+    /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)*/gi,
+  ) ?? [];
 }
 
 function confirmedSentMessage(
@@ -303,6 +376,7 @@ export interface GmailDraftOperations {
   findSent: typeof findSentGmailMessage;
   send: typeof sendGmailDraft;
   findDraftByCorrelation: typeof findGmailDraftsByCorrelation;
+  buildCorrelationIndex?: typeof buildGmailDraftCorrelationIndex;
 }
 
 export const gmailDraftOperations: GmailDraftOperations = {
@@ -312,4 +386,5 @@ export const gmailDraftOperations: GmailDraftOperations = {
   findSent: findSentGmailMessage,
   send: sendGmailDraft,
   findDraftByCorrelation: findGmailDraftsByCorrelation,
+  buildCorrelationIndex: buildGmailDraftCorrelationIndex,
 };

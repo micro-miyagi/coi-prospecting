@@ -316,6 +316,43 @@ export async function completeClaimedJob(
   });
 }
 
+/** Releases a currently owned claim for a known future condition without charging an attempt. */
+export async function deferClaimedJob(
+  job: ProcessingJob,
+  update: Pick<ClaimedJobUpdate, "workerId" | "now" | "result"> & {
+    runAt: Date;
+  },
+) {
+  if (job.status !== "Running") throw new JobClaimError();
+  if (job.claimedBy !== update.workerId) throw new JobClaimError();
+  const now = update.now ?? new Date();
+  const [deferred] = await db
+    .update(processingJobsTable)
+    .set({
+      status: "Pending",
+      attemptCount: sql`${processingJobsTable.attemptCount} - 1`,
+      runAt: update.runAt,
+      completedAt: null,
+      result: update.result ?? null,
+      lastError: null,
+      claimedBy: null,
+      claimedAt: null,
+      claimExpiresAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(processingJobsTable.id, job.id),
+        eq(processingJobsTable.status, "Running"),
+        eq(processingJobsTable.claimedBy, update.workerId),
+        gt(processingJobsTable.claimExpiresAt, now),
+      ),
+    )
+    .returning();
+  if (!deferred) throw new JobClaimError();
+  return deferred;
+}
+
 export async function failClaimedJob(
   job: ProcessingJob,
   update: ClaimedJobUpdate,

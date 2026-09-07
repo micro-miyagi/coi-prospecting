@@ -466,7 +466,7 @@ paths:
       operationId: startAutomaticStage1RecordsRequests
       tags: [records-requests]
       summary: Start automatic Stage 1 for selected Custodians
-      description: Creates or resumes only automation-owned selected Stage 1 requests, prepares and refreshes Gmail drafts, and queues ready drafts without changing queue settings.
+      description: Creates or resumes only automation-owned selected Stage 1 requests and durably schedules Gmail draft preparation without changing queue settings. The background worker later prepares, refreshes, and queues ready drafts.
       requestBody:
         required: true
         content:
@@ -3670,6 +3670,7 @@ components:
           properties:
             preparedCount: { type: number }
             queuedCount: { type: number }
+            scheduledCount: { type: number }
             blockedCount: { type: number }
             failedCount: { type: number }
             queuePaused: { type: boolean }
@@ -3677,7 +3678,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/AutomaticStage1RecordsRequestBatchResultItem"
-          required: [preparedCount, queuedCount, blockedCount, failedCount, queuePaused, items]
+          required: [preparedCount, queuedCount, scheduledCount, blockedCount, failedCount, queuePaused, items]
     AutomaticStage1RecordsRequestBatchResultItem:
       type: object
       properties:
@@ -3688,9 +3689,11 @@ components:
         status:
           type: string
           enum:
+            - scheduled
             - queued
             - already_exists
             - blocked
+            - attention
             - failed
         reason:
           type: ["string", "null"]

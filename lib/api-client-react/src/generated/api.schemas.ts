@@ -341,9 +341,11 @@ export type AutomaticStage1RecordsRequestBatchResultItemStatus = typeof Automati
 
 
 export const AutomaticStage1RecordsRequestBatchResultItemStatus = {
+  scheduled: 'scheduled',
   queued: 'queued',
   already_exists: 'already_exists',
   blocked: 'blocked',
+  attention: 'attention',
   failed: 'failed',
 } as const;
 
@@ -364,6 +366,7 @@ export interface AutomaticStage1RecordsRequestBatchResultItem {
 export type AutomaticStage1RecordsRequestBatchResult = Stage1RecordsRequestBatchResult & {
   preparedCount: number;
   queuedCount: number;
+  scheduledCount: number;
   blockedCount: number;
   failedCount: number;
   queuePaused: boolean;

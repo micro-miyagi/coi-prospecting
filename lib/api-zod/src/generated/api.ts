@@ -483,7 +483,7 @@ export const CreateStage1RecordsRequestBatchResponse = zod.object({
 
 
 /**
- * Creates or resumes only automation-owned selected Stage 1 requests, prepares and refreshes Gmail drafts, and queues ready drafts without changing queue settings.
+ * Creates or resumes only automation-owned selected Stage 1 requests and durably schedules Gmail draft preparation without changing queue settings. The background worker later prepares, refreshes, and queues ready drafts.
  * @summary Start automatic Stage 1 for selected Custodians
  */
 
@@ -506,13 +506,14 @@ export const StartAutomaticStage1RecordsRequestsResponse = zod.object({
 }).and(zod.object({
   "preparedCount": zod.number(),
   "queuedCount": zod.number(),
+  "scheduledCount": zod.number(),
   "blockedCount": zod.number(),
   "failedCount": zod.number(),
   "queuePaused": zod.boolean(),
   "items": zod.array(zod.object({
   "publicEntityId": zod.string(),
   "officialName": zod.string(),
-  "status": zod.enum(['queued', 'already_exists', 'blocked', 'failed']),
+  "status": zod.enum(['scheduled', 'queued', 'already_exists', 'blocked', 'attention', 'failed']),
   "reason": zod.string().nullable(),
   "requestId": zod.string().nullable(),
   "gmailDraftId": zod.string().nullable(),

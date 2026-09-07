@@ -3,13 +3,23 @@ import { fileURLToPath } from "node:url";
 import { db, pool, recordsRequestsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
 import { logger as defaultLogger } from "./lib/logger";
 import {
+  prepareAutomaticStageOneRequest,
+  AutomaticDraftPreparationDeferredError,
+  STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE,
+} from "./lib/stage-one-records-requests";
+import {
   claimNextJob,
   completeClaimedJob,
+  deferClaimedJob,
   failClaimedJob,
 } from "./jobs/queue";
 import type { ProcessingJob } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { createReviewItem } from "./lib/review-items";
+import {
+  buildGmailDraftCorrelationIndex,
+  gmailDraftOperations,
+} from "./lib/gmailDrafts";
 import {
   getStageOneGmailSendSettings,
   mostRecentConfirmedStageOneSend,
@@ -55,6 +65,7 @@ export interface RunOnceOptions {
   retryDelayMs?: number;
   workerId?: string;
   logger?: typeof defaultLogger;
+  maxRuntimeMs?: number;
 }
 
 export interface RunOnceResult {
@@ -122,6 +133,8 @@ export async function runWorkerOnce(
     nonnegativeNumberEnv("WORKER_RETRY_DELAY_MS", 60 * 1000);
   const handlers = options.handlers ?? {};
   const workerLogger = options.logger ?? defaultLogger;
+  const maxRuntimeMs = options.maxRuntimeMs ?? Number.POSITIVE_INFINITY;
+  const startedAt = Date.now();
 
   if (!Number.isInteger(maxJobs) || maxJobs <= 0) {
     throw new Error("maxJobs must be a positive integer.");
@@ -131,7 +144,7 @@ export async function runWorkerOnce(
   }
 
   let processed = 0;
-  while (processed < maxJobs) {
+  while (processed < maxJobs && Date.now() - startedAt < maxRuntimeMs) {
     const job = await claimNextJob(workerId, {
       claimLengthMs,
       jobType: options.jobType,
@@ -154,6 +167,14 @@ export async function runWorkerOnce(
 
     try {
       const result = await handler(job, { workerId, logger: workerLogger });
+      if (job.claimExpiresAt && job.claimExpiresAt.getTime() <= Date.now()) {
+        workerLogger.warn(
+          { jobId: job.id, jobType: job.jobType },
+          "Processing job claim expired before completion; leaving it for recovery",
+        );
+        processed += 1;
+        break;
+      }
       await completeClaimedJob(job.id, { workerId, result });
       workerLogger.info(
         { jobId: job.id, jobType: job.jobType },
@@ -161,6 +182,19 @@ export async function runWorkerOnce(
       );
     } catch (error) {
       const message = errorMessage(error);
+      if (error instanceof WorkerJobDeferred) {
+        await deferClaimedJob(job, {
+          workerId,
+          runAt: error.runAt,
+          result: { deferred: true, reason: message },
+        });
+        workerLogger.info(
+          { jobId: job.id, jobType: job.jobType, runAt: error.runAt },
+          "Processing job deferred",
+        );
+        processed += 1;
+        continue;
+      }
       const finalJob = await failClaimedJob(job, {
         workerId,
         error: message,
@@ -168,6 +202,8 @@ export async function runWorkerOnce(
         retryable:
           error instanceof StageOneGmailSendError
             ? error.retryable
+            : error instanceof AutomaticStageOnePreparationJobError
+              ? error.retryable
             : !(error instanceof VendorListError),
       });
       workerLogger.error(
@@ -209,6 +245,101 @@ interface StageOneGmailWorkerOptions
   extends Omit<RunOnceOptions, "jobType" | "maxJobs" | "handlers"> {
   settingsOverride?: StageOneGmailWorkerSettings;
   pauseQueue?: () => Promise<void>;
+}
+
+class AutomaticStageOnePreparationJobError extends Error {
+  constructor(message: string, readonly retryable: boolean) {
+    super(message);
+    this.name = "AutomaticStageOnePreparationJobError";
+  }
+}
+
+class WorkerJobDeferred extends Error {
+  constructor(readonly runAt: Date, message: string) {
+    super(message);
+    this.name = "WorkerJobDeferred";
+  }
+}
+
+/** Prepares a bounded batch using one complete mailbox correlation index. */
+export async function runStageOneGmailPreparationWorkerOnce(
+  options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
+) {
+  enforceRequiredTestIsolation(options);
+  if (options.testIsolation) {
+    if (!options.jobIds?.length) {
+      throw new Error(
+        "Test Gmail preparation worker isolation requires explicit job IDs.",
+      );
+    }
+    options.testIsolation.verifyExternalServicesIsolated();
+  }
+  const client = await pool.connect();
+  try {
+    const lock = await client.query<{ locked: boolean }>(
+      "select pg_try_advisory_lock(818202510) as locked",
+    );
+    if (!lock.rows[0]?.locked) {
+      return { workerId: options.workerId ?? "locked", processed: 0 };
+    }
+    let correlationIndex:
+      | Awaited<ReturnType<typeof buildGmailDraftCorrelationIndex>>
+      | undefined;
+    return runWorkerOnce({
+      ...options,
+      jobType: STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE,
+      maxJobs: options.maxJobs ?? 1000,
+      maxRuntimeMs: options.maxRuntimeMs ?? 12 * 60 * 1000,
+      claimLengthMs: options.claimLengthMs ?? 20 * 60 * 1000,
+      handlers: {
+        [STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE]: async (job) => {
+          const requestId = job.relatedRecordId;
+          if (!requestId) {
+            throw new AutomaticStageOnePreparationJobError(
+              "Gmail preparation job has no request ID.",
+              false,
+            );
+          }
+          try {
+            if (!correlationIndex) {
+              try {
+                correlationIndex = await (
+                  gmailDraftOperations.buildCorrelationIndex ??
+                  buildGmailDraftCorrelationIndex
+                )();
+              } catch (scanError) {
+                correlationIndex = {
+                  find: () => {
+                    throw scanError;
+                  },
+                  add: () => {},
+                };
+              }
+            }
+            return await prepareAutomaticStageOneRequest(
+              requestId,
+              correlationIndex,
+            );
+          } catch (error) {
+            if (error instanceof AutomaticDraftPreparationDeferredError) {
+              throw new WorkerJobDeferred(error.runAt, error.message);
+            }
+            const [request] = await db.select({
+              attentionAt: recordsRequestsTable.stageOneAutomationAttentionAt,
+            }).from(recordsRequestsTable)
+              .where(eq(recordsRequestsTable.id, requestId));
+            throw new AutomaticStageOnePreparationJobError(
+              errorMessage(error),
+              !request?.attentionAt,
+            );
+          }
+        },
+      },
+    });
+  } finally {
+    await client.query("select pg_advisory_unlock(818202510)").catch(() => undefined);
+    client.release();
+  }
 }
 
 /** Executes at most one controlled Gmail job, guarded across worker processes. */
@@ -344,7 +475,12 @@ export async function runWorkerProcess(options: RunOnceOptions = {}) {
     if (process.argv.includes("vendor-list")) {
       return await runVendorListWorkerOnce(options);
     }
-    return await runStageOneGmailWorkerOnce(options);
+    const preparation = await runStageOneGmailPreparationWorkerOnce(options);
+    const sending = await runStageOneGmailWorkerOnce(options);
+    return {
+      workerId: preparation.workerId,
+      processed: preparation.processed + sending.processed,
+    };
   } finally {
     await pool.end();
   }

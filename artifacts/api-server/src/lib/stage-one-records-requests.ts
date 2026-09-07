@@ -15,6 +15,7 @@ import type {
 import { enqueueJob } from "../jobs/queue";
 import { gmailDraftOperations } from "./gmailDrafts";
 import { GmailDraftError } from "./gmailDrafts";
+import type { GmailDraftCorrelationIndex } from "./gmailDrafts";
 import {
   getStageOneGmailSendSettings,
   stageOneGmailInput,
@@ -58,8 +59,17 @@ export class Stage1BatchValidationError extends Error {
 
 export class AutomaticDraftCrashSimulationError extends Error {}
 class AutomaticDraftPreparationLeaseLostError extends Error {}
+export class AutomaticDraftPreparationDeferredError extends Error {
+  constructor(readonly runAt: Date) {
+    super("Automatic Gmail preparation is already in progress.");
+    this.name = "AutomaticDraftPreparationDeferredError";
+  }
+}
+export const STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE =
+  "stage-one.gmail.prepare";
 export const automaticStageOneDependencies = {
   afterDraftCreateBeforePersistence: async () => {},
+  preparationLeaseTtlMs: 15 * 60 * 1000,
 };
 
 export const stageOneRequestConflictMessage =
@@ -393,6 +403,7 @@ export async function startAutomaticStage1RecordsRequests(
   const items: AutomaticStage1RecordsRequestBatchResult["items"] = [];
   const createdRequestIds: string[] = [];
 
+  await db.transaction(async (batchTx) => {
   for (const entity of entities) {
     const blockReason = entityBlockReason(entity);
     if (blockReason) {
@@ -411,7 +422,7 @@ export async function startAutomaticStage1RecordsRequests(
     const existingRequestId = existingByEntity.get(entity.id);
     let requestId = existingRequestId ?? null;
     if (existingRequestId) {
-      const [existingRequest] = await db
+      const [existingRequest] = await batchTx
         .select({
           id: recordsRequestsTable.id,
           stageOneAutomationStartedAt: recordsRequestsTable.stageOneAutomationStartedAt,
@@ -419,15 +430,27 @@ export async function startAutomaticStage1RecordsRequests(
           status: recordsRequestsTable.status,
           dateSent: recordsRequestsTable.dateSent,
           gmailSentMessageId: recordsRequestsTable.gmailSentMessageId,
+          gmailDraftId: recordsRequestsTable.gmailDraftId,
         })
         .from(recordsRequestsTable)
         .where(eq(recordsRequestsTable.id, existingRequestId));
-      if (
+      if (existingRequest?.stageOneAutomationAttentionAt) {
+        items.push({
+          publicEntityId: entity.id,
+          officialName: entity.officialName,
+          status: "attention",
+          reason: "This automatic request requires review and was not retried.",
+          requestId: existingRequest.id,
+          gmailDraftId: existingRequest.gmailDraftId,
+          jobId: null,
+        });
+        continue;
+      } else if (
         existingRequest?.stageOneAutomationStartedAt &&
-        !existingRequest.stageOneAutomationAttentionAt &&
         !existingRequest.dateSent &&
         !existingRequest.gmailSentMessageId &&
-        existingRequest.status !== "Sent"
+        existingRequest.status !== "Sent" &&
+        !existingRequest.gmailDraftId
       ) {
         requestId = existingRequest.id;
       } else {
@@ -445,7 +468,8 @@ export async function startAutomaticStage1RecordsRequests(
     }
 
     if (!requestId) {
-      const created = await db.transaction(async (tx) => {
+      const created = await (async () => {
+        const tx = batchTx;
         const identity = await allocateRecordsRequestIdentity(tx, "OH");
         const requestText = buildStage1RequestText(
           entity.officialName,
@@ -479,36 +503,74 @@ export async function startAutomaticStage1RecordsRequests(
           })
           .onConflictDoNothing()
           .returning({ id: recordsRequestsTable.id });
-        return created?.id ?? null;
-      });
+        if (!created) return null;
+        const job = await enqueueJob({
+          jobType: STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE,
+          idempotencyKey: created.id,
+          relatedRecordType: "records_request",
+          relatedRecordId: created.id,
+          payload: { requestId: created.id },
+          maxAttempts: 10,
+        }, tx);
+        return { requestId: created.id, jobId: job.id };
+      })();
       if (!created) {
+        const [raced] = await batchTx.select({
+          id: recordsRequestsTable.id,
+          stageOneAutomationStartedAt: recordsRequestsTable.stageOneAutomationStartedAt,
+          stageOneAutomationAttentionAt: recordsRequestsTable.stageOneAutomationAttentionAt,
+          gmailDraftId: recordsRequestsTable.gmailDraftId,
+        }).from(recordsRequestsTable).where(and(
+          eq(recordsRequestsTable.publicEntityId, entity.id),
+          eq(recordsRequestsTable.stage, "Stage 1"),
+          eq(recordsRequestsTable.recordsStartDate, input.recordsStartDate),
+          eq(recordsRequestsTable.recordsEndDate, input.recordsEndDate),
+        )).limit(1);
+        if (!raced?.stageOneAutomationStartedAt || raced.stageOneAutomationAttentionAt || raced.gmailDraftId) {
+          items.push({
+            publicEntityId: entity.id, officialName: entity.officialName,
+            status: raced?.stageOneAutomationAttentionAt ? "attention" : "already_exists",
+            reason: raced?.stageOneAutomationAttentionAt
+              ? "This automatic request requires review and was not retried."
+              : "A matching Stage 1 request already exists and was not changed.",
+            requestId: raced?.id ?? null, gmailDraftId: raced?.gmailDraftId ?? null, jobId: null,
+          });
+          continue;
+        }
+        requestId = raced.id;
+      } else {
+        requestId = created.requestId;
+        createdRequestIds.push(created.requestId);
         items.push({
           publicEntityId: entity.id,
           officialName: entity.officialName,
-          status: "already_exists",
-          reason: "A matching Stage 1 request already exists and was not changed.",
-          requestId: null,
+          status: "scheduled",
+          reason: "Scheduled for durable Gmail draft preparation. Nothing was sent.",
+          requestId,
           gmailDraftId: null,
-          jobId: null,
+          jobId: created.jobId,
         });
         continue;
       }
-      requestId = created;
-      createdRequestIds.push(created);
     }
 
     try {
-      const result = await prepareAutomaticStageOneRequest(requestId);
+      const job = await enqueueJob({
+        jobType: STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE,
+        idempotencyKey: requestId,
+        relatedRecordType: "records_request",
+        relatedRecordId: requestId,
+        payload: { requestId },
+        maxAttempts: 10,
+      }, batchTx);
       items.push({
         publicEntityId: entity.id,
         officialName: entity.officialName,
-        status: "queued",
-        reason: settings.paused
-          ? "Queued safely; it remains unsent while the queue is paused."
-          : null,
+        status: "scheduled",
+        reason: "Scheduled for durable Gmail draft preparation. Nothing was sent.",
         requestId,
-        gmailDraftId: result.draftId,
-        jobId: result.jobId,
+        gmailDraftId: null,
+        jobId: job.id,
       });
     } catch (error) {
       logger.error(
@@ -519,22 +581,25 @@ export async function startAutomaticStage1RecordsRequests(
         publicEntityId: entity.id,
         officialName: entity.officialName,
         status: "failed",
-        reason: error instanceof Error ? error.message : "Gmail preparation or queueing failed. Nothing was sent.",
+        reason: error instanceof Error ? error.message : "Preparation scheduling failed. Nothing was sent.",
         requestId,
         gmailDraftId: null,
         jobId: null,
       });
     }
   }
+  });
 
-  const skippedItems = items.filter((item) => item.status !== "queued");
+  const scheduledItems = items.filter((item) => item.status === "scheduled");
+  const skippedItems = items.filter((item) => item.status !== "scheduled");
   return {
     createdCount: createdRequestIds.length,
     skippedCount: skippedItems.length,
     createdRequestIds,
     skippedPublicEntityIds: skippedItems.map((item) => item.publicEntityId),
-    preparedCount: items.filter((item) => item.status === "queued").length,
-    queuedCount: items.filter((item) => item.status === "queued").length,
+    preparedCount: 0,
+    queuedCount: scheduledItems.length,
+    scheduledCount: scheduledItems.length,
     blockedCount: items.filter((item) => item.status === "blocked").length,
     failedCount: items.filter((item) => item.status === "failed").length,
     queuePaused: settings.paused,
@@ -542,8 +607,12 @@ export async function startAutomaticStage1RecordsRequests(
   };
 }
 
-async function prepareAutomaticStageOneRequest(requestId: string) {
-  const preparationLeaseTtlMs = 15 * 60 * 1000;
+export async function prepareAutomaticStageOneRequest(
+  requestId: string,
+  correlationIndex?: GmailDraftCorrelationIndex,
+) {
+  const preparationLeaseTtlMs =
+    automaticStageOneDependencies.preparationLeaseTtlMs;
   const now = new Date();
   const preparationOwner = randomUUID();
   const claimed = await db.transaction(async (tx) => {
@@ -558,7 +627,12 @@ async function prepareAutomaticStageOneRequest(requestId: string) {
       now.getTime() - request.stageOneAutomationPreparingAt.getTime() <
         preparationLeaseTtlMs
     ) {
-      throw new Error("Automatic Gmail preparation is already in progress.");
+      throw new AutomaticDraftPreparationDeferredError(
+        new Date(
+          request.stageOneAutomationPreparingAt.getTime() +
+            preparationLeaseTtlMs,
+        ),
+      );
     }
     await tx.update(recordsRequestsTable).set({
       stageOneAutomationPreparingAt: now,
@@ -578,7 +652,9 @@ async function prepareAutomaticStageOneRequest(requestId: string) {
       });
       let correlated;
       try {
-        correlated = await gmailDraftOperations.findDraftByCorrelation(input);
+        correlated = correlationIndex
+          ? correlationIndex.find(input)
+          : await gmailDraftOperations.findDraftByCorrelation(input);
       } catch (error) {
         await renewAutomaticPreparationLease(requestId, preparationOwner);
         await markAutomaticDraftAttention(
@@ -604,6 +680,7 @@ async function prepareAutomaticStageOneRequest(requestId: string) {
         draft = correlated[0];
       } else {
         draft = await gmailDraftOperations.create(input);
+        correlationIndex?.add(input, draft);
         await automaticStageOneDependencies.afterDraftCreateBeforePersistence();
       }
     }

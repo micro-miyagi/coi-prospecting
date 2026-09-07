@@ -25,7 +25,10 @@ import {
   validateStage1BatchInput,
 } from "../lib/stage-one-records-requests";
 import { GmailDraftError, gmailDraftOperations } from "../lib/gmailDrafts";
-import { runStageOneGmailWorkerOnce } from "../worker";
+import {
+  runStageOneGmailPreparationWorkerOnce,
+  runStageOneGmailWorkerOnce,
+} from "../worker";
 
 const entityIds = new Set<string>();
 const server = app.listen(0);
@@ -34,6 +37,7 @@ const baseUrl = `http://127.0.0.1:${address.port}/api`;
 const originalGmailOperations = { ...gmailDraftOperations };
 let draftNumber = 0;
 let fakeSendCount = 0;
+let fakeIndexBuildCount = 0;
 let observedCommittedAutomationRequest = false;
 const fakeThreadsByDraft = new Map<string, string>();
 
@@ -57,6 +61,18 @@ before(() => {
   });
   gmailDraftOperations.delete = async () => {};
   gmailDraftOperations.findDraftByCorrelation = async () => [];
+  gmailDraftOperations.buildCorrelationIndex = async () => {
+    fakeIndexBuildCount += 1;
+    const matches = new Map<string, Array<{ draftId: string; threadId: string }>>();
+    const key = (input: { to: string; subject: string }) =>
+      `${input.to.toLowerCase()}\0${input.subject}`;
+    return {
+      find: (input) => [...(matches.get(key(input)) ?? [])],
+      add: (input, draft) => {
+        matches.set(key(input), [...(matches.get(key(input)) ?? []), draft]);
+      },
+    };
+  };
   gmailDraftOperations.findSent = async () => null;
   gmailDraftOperations.send = async (draftId) => {
     fakeSendCount += 1;
@@ -324,7 +340,7 @@ test("individual editing returns 409 and leaves the existing request unchanged",
   });
 });
 
-test("preview writes nothing and one confirmed start prepares and queues fixed Stage 1 requests", async () => {
+test("preview writes nothing and one confirmed start durably schedules fixed Stage 1 requests", async () => {
   const emailOnly = await createEntity();
   const bothChannels = await createEntity({
     email: "finance@example.gov",
@@ -365,7 +381,7 @@ test("preview writes nothing and one confirmed start prepares and queues fixed S
   const result =
     (await createResponse.json()) as AutomaticStage1RecordsRequestBatchResult;
   assert.equal(result.createdCount, 2);
-  assert.equal(observedCommittedAutomationRequest, true);
+  assert.equal(observedCommittedAutomationRequest, false);
   assert.equal(result.skippedCount, 0);
   assert.equal(result.createdRequestIds.length, 2);
   assert.equal(new Set(result.createdRequestIds).size, 2);
@@ -373,7 +389,7 @@ test("preview writes nothing and one confirmed start prepares and queues fixed S
     assert.match(id, /^OH-PRR-\d{6}$/);
   }
 
-  const created = await db
+  let created = await db
     .select()
     .from(recordsRequestsTable)
     .where(inArray(recordsRequestsTable.publicEntityId, input.publicEntityIds));
@@ -382,15 +398,13 @@ test("preview writes nothing and one confirmed start prepares and queues fixed S
     assert.equal(request.state, "OH");
     assert.equal(request.shortTitle, "Vendor/payee list");
     assert.equal(request.stage, "Stage 1");
-    assert.equal(request.status, "Ready to send");
+    assert.equal(request.status, "Draft");
     assert.equal(request.recordsStartDate, input.recordsStartDate);
     assert.equal(request.recordsEndDate, input.recordsEndDate);
     assert.equal(request.dateSent, null);
-    assert.equal(request.nextAction, "Send Gmail draft");
+    assert.equal(request.nextAction, "Prepare automatic Gmail draft");
     assert.equal(request.followUpDate, null);
-    assert.match(request.gmailDraftId ?? "", /^TEST-DRAFT-/);
-    assert.match(request.gmailThreadId ?? "", /^TEST-THREAD-/);
-    assert.ok(request.gmailDraftCreatedAt);
+    assert.equal(request.gmailDraftId, null);
   }
   assert.equal(
     created.find((request) => request.publicEntityId === bothChannels.id)
@@ -408,10 +422,26 @@ test("preview writes nothing and one confirmed start prepares and queues fixed S
       ),
     );
   assert.equal(jobs.length, 2);
+  assert.ok(jobs.every((job) => job.jobType === "stage-one.gmail.prepare"));
+  assert.ok(result.items.every((item) => item.status === "scheduled"));
+  const indexBuildsBeforePreparation = fakeIndexBuildCount;
+  const preparationPass = await runStageOneGmailPreparationWorkerOnce({
+    jobIds: jobs.map((job) => job.id),
+    testIsolation: { verifyExternalServicesIsolated: () => {} },
+  });
+  assert.equal(preparationPass.processed, 2);
+  assert.equal(fakeIndexBuildCount - indexBuildsBeforePreparation, 1);
+  assert.equal(observedCommittedAutomationRequest, true);
+  created = await db.select().from(recordsRequestsTable)
+    .where(inArray(recordsRequestsTable.publicEntityId, input.publicEntityIds));
+  assert.ok(created.every((request) => request.status === "Ready to send"));
+  const sendJobs = await db.select().from(processingJobsTable).where(
+    inArray(processingJobsTable.relatedRecordId, result.createdRequestIds),
+  );
   assert.equal(result.queuePaused, true);
   const sendCountBefore = fakeSendCount;
   const pausedPass = await runStageOneGmailWorkerOnce({
-    jobIds: jobs.map((job) => job.id),
+     jobIds: sendJobs.map((job) => job.id),
     testIsolation: { verifyExternalServicesIsolated: () => {} },
     settingsOverride: {
       paused: true,
@@ -427,7 +457,7 @@ test("preview writes nothing and one confirmed start prepares and queues fixed S
   });
   assert.equal(pausedPass.processed, 0);
   assert.equal(fakeSendCount, sendCountBefore);
-  for (const job of jobs) {
+   for (const job of sendJobs.filter((job) => job.jobType !== "stage-one.gmail.prepare")) {
     await runStageOneGmailWorkerOnce({
       jobIds: [job.id],
       testIsolation: {
@@ -505,6 +535,97 @@ test("an ineligible selected entity is blocked while an eligible item continues"
   assert.equal(requests.length, 1);
 });
 
+test("an unexpired preparation lease defers without consuming attempts and resumes normally", async () => {
+  const entity = await createEntity();
+  const originalLeaseTtl = automaticStageOneDependencies.preparationLeaseTtlMs;
+  automaticStageOneDependencies.preparationLeaseTtlMs = 40;
+  try {
+    const response = await api("/records-requests/stage-1-automatic", {
+      publicEntityIds: [entity.id],
+      recordsStartDate: "2026-01-01",
+      recordsEndDate: "2026-12-31",
+      confirmed: true,
+    });
+    const result = await response.json() as AutomaticStage1RecordsRequestBatchResult;
+    const requestId = result.items[0]?.requestId;
+    assert.ok(requestId);
+    const [job] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, requestId!));
+    await db.update(recordsRequestsTable).set({
+      stageOneAutomationPreparingAt: new Date(),
+      stageOneAutomationPreparationOwner: "interrupted-worker",
+    }).where(eq(recordsRequestsTable.id, requestId!));
+
+    await runStageOneGmailPreparationWorkerOnce({
+      jobIds: [job!.id],
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+    });
+    const [deferred] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(deferred?.status, "Pending");
+    assert.equal(deferred?.attemptCount, 0);
+
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const resumed = await runStageOneGmailPreparationWorkerOnce({
+      jobIds: [job!.id],
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+    });
+    assert.equal(resumed.processed, 1);
+    const [request] = await db.select().from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, requestId!));
+    assert.match(request?.gmailDraftId ?? "", /^TEST-DRAFT-/);
+    const jobs = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, requestId!));
+    assert.equal(jobs.filter((item) => item.jobType === "stage-one.gmail.prepare").length, 1);
+    assert.equal(jobs.filter((item) => item.jobType === "stage-one.gmail.send").length, 1);
+  } finally {
+    automaticStageOneDependencies.preparationLeaseTtlMs = originalLeaseTtl;
+  }
+});
+
+test("an expired preparation claim is recovered safely after a delayed Gmail operation", async () => {
+  const entity = await createEntity();
+  const originalCreate = gmailDraftOperations.create;
+  gmailDraftOperations.create = async (input) => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    return originalCreate(input);
+  };
+  try {
+    const response = await api("/records-requests/stage-1-automatic", {
+      publicEntityIds: [entity.id],
+      recordsStartDate: "2027-01-01",
+      recordsEndDate: "2027-12-31",
+      confirmed: true,
+    });
+    const result = await response.json() as AutomaticStage1RecordsRequestBatchResult;
+    const requestId = result.items[0]?.requestId;
+    const [job] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, requestId!));
+    await runStageOneGmailPreparationWorkerOnce({
+      jobIds: [job!.id],
+      claimLengthMs: 10,
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+    });
+    const [expired] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(expired?.status, "Running");
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const recovered = await runStageOneGmailPreparationWorkerOnce({
+      jobIds: [job!.id],
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+    });
+    assert.equal(recovered.processed, 1);
+    const [completed] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, job!.id));
+    assert.equal(completed?.status, "Completed");
+    const jobs = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, requestId!));
+    assert.equal(jobs.filter((item) => item.jobType === "stage-one.gmail.send").length, 1);
+  } finally {
+    gmailDraftOperations.create = originalCreate;
+  }
+});
+
 test("an ambiguous fake Gmail create preserves the automation-owned request and creates one review item", async () => {
   const entity = await createEntity();
   const fakeCreate = gmailDraftOperations.create;
@@ -520,9 +641,16 @@ test("an ambiguous fake Gmail create preserves the automation-owned request and 
     });
     assert.equal(response.status, 201);
     const result = await response.json() as AutomaticStage1RecordsRequestBatchResult;
-    assert.equal(result.items[0]?.status, "failed");
+    assert.equal(result.items[0]?.status, "scheduled");
     const requestId = result.items[0]?.requestId;
     assert.ok(requestId);
+    const [preparationJob] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, requestId!));
+    await runStageOneGmailPreparationWorkerOnce({
+      jobIds: [preparationJob!.id],
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+      retryDelayMs: 1,
+    });
     const [request] = await db.select().from(recordsRequestsTable)
       .where(eq(recordsRequestsTable.id, requestId!));
     assert.ok(request?.stageOneAutomationStartedAt);
@@ -539,6 +667,7 @@ test("a stale crash lease reconciles an exact fake draft without a second create
   const entity = await createEntity();
   const fakeCreate = gmailDraftOperations.create;
   const fakeFind = gmailDraftOperations.findDraftByCorrelation;
+  const fakeBuild = gmailDraftOperations.buildCorrelationIndex;
   const originalCrashHook =
     automaticStageOneDependencies.afterDraftCreateBeforePersistence;
   const createdDuringCrash: Array<{ draftId: string; threadId: string }> = [];
@@ -560,6 +689,13 @@ test("a stale crash lease reconciles an exact fake draft without a second create
   const firstResult = await first.json() as AutomaticStage1RecordsRequestBatchResult;
   const requestId = firstResult.items[0]?.requestId;
   assert.ok(requestId);
+  const [preparationJob] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.relatedRecordId, requestId!));
+  await runStageOneGmailPreparationWorkerOnce({
+    jobIds: [preparationJob!.id],
+    testIsolation: { verifyExternalServicesIsolated: () => {} },
+    retryDelayMs: 60_000,
+  });
   assert.equal(createdDuringCrash.length, 1);
   const recoveredDraftId = createdDuringCrash[0]!.draftId;
   const recoveredThreadId = createdDuringCrash[0]!.threadId;
@@ -571,24 +707,36 @@ test("a stale crash lease reconciles an exact fake draft without a second create
     secondCreateCount += 1;
     return fakeCreate({ to: "", subject: "", body: "" });
   };
-  gmailDraftOperations.findDraftByCorrelation = async () => [{
-    draftId: recoveredDraftId,
-    threadId: recoveredThreadId,
-  }];
+  gmailDraftOperations.buildCorrelationIndex = async () => ({
+    find: () => [{ draftId: recoveredDraftId, threadId: recoveredThreadId }],
+    add: () => {},
+  });
   automaticStageOneDependencies.afterDraftCreateBeforePersistence =
     originalCrashHook;
   try {
-    const retry = await api("/records-requests/stage-1-automatic", body);
-    const retryResult = await retry.json() as AutomaticStage1RecordsRequestBatchResult;
-    assert.equal(retryResult.items[0]?.status, "queued");
-    assert.equal(retryResult.items[0]?.gmailDraftId, recoveredDraftId);
+    await db.update(processingJobsTable).set({ runAt: new Date(0) })
+      .where(eq(processingJobsTable.id, preparationJob!.id));
+    const retryResult = await runStageOneGmailPreparationWorkerOnce({
+      jobIds: [preparationJob!.id],
+      testIsolation: { verifyExternalServicesIsolated: () => {} },
+    });
+    assert.equal(retryResult.processed, 1);
     assert.equal(secondCreateCount, 0);
     const jobs = await db.select().from(processingJobsTable)
       .where(eq(processingJobsTable.relatedRecordId, requestId!));
-    assert.equal(jobs.length, 1);
+    assert.equal(jobs.length, 2);
+    assert.equal(
+      jobs.filter((job) => job.jobType === "stage-one.gmail.prepare").length,
+      1,
+    );
+    assert.equal(
+      jobs.filter((job) => job.jobType === "stage-one.gmail.send").length,
+      1,
+    );
   } finally {
     gmailDraftOperations.create = fakeCreate;
     gmailDraftOperations.findDraftByCorrelation = fakeFind;
+    gmailDraftOperations.buildCorrelationIndex = fakeBuild;
     automaticStageOneDependencies.afterDraftCreateBeforePersistence =
       originalCrashHook;
   }
@@ -620,7 +768,7 @@ test("a reconciliation that loses its lease ownership makes zero Gmail creates",
     });
     assert.equal(response.status, 201);
     const result = await response.json() as AutomaticStage1RecordsRequestBatchResult;
-    assert.equal(result.items[0]?.status, "failed");
+    assert.equal(result.items[0]?.status, "scheduled");
     assert.equal(createCount, 0);
   } finally {
     gmailDraftOperations.create = fakeCreate;
@@ -665,15 +813,17 @@ test("concurrent confirmed batches create one logical Stage 1 request", async ()
     secondResponse.json(),
   ])) as [AutomaticStage1RecordsRequestBatchResult, AutomaticStage1RecordsRequestBatchResult];
   assert.equal(first.createdCount + second.createdCount, 1);
-  assert.equal(first.skippedCount + second.skippedCount, 1);
+  assert.equal(first.skippedCount + second.skippedCount, 0);
+  assert.equal(first.scheduledCount + second.scheduledCount, 2);
 
   const requests = await db
     .select({ id: recordsRequestsTable.id })
     .from(recordsRequestsTable)
     .where(eq(recordsRequestsTable.publicEntityId, entity.id));
   assert.equal(requests.length, 1);
-  assert.equal(draftNumber - draftsBefore, 1);
+  assert.equal(draftNumber - draftsBefore, 0);
   const jobs = await db.select().from(processingJobsTable)
     .where(eq(processingJobsTable.relatedRecordId, requests[0]!.id));
   assert.equal(jobs.length, 1);
+  assert.equal(jobs[0]?.jobType, "stage-one.gmail.prepare");
 });

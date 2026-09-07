@@ -11,6 +11,7 @@ import type { Stage1RecordsRequestBatchResult } from './stage1RecordsRequestBatc
 export type AutomaticStage1RecordsRequestBatchResult = Stage1RecordsRequestBatchResult & {
   preparedCount: number;
   queuedCount: number;
+  scheduledCount: number;
   blockedCount: number;
   failedCount: number;
   queuePaused: boolean;

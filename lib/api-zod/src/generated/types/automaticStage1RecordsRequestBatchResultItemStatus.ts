@@ -10,8 +10,10 @@ export type AutomaticStage1RecordsRequestBatchResultItemStatus = typeof Automati
 
 
 export const AutomaticStage1RecordsRequestBatchResultItemStatus = {
+  scheduled: 'scheduled',
   queued: 'queued',
   already_exists: 'already_exists',
   blocked: 'blocked',
+  attention: 'attention',
   failed: 'failed',
 } as const;

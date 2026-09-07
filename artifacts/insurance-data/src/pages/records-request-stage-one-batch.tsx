@@ -43,17 +43,17 @@ function ResultView({ result }: { result: AutomaticStage1RecordsRequestBatchResu
   return (
     <section className="mt-8 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-6 shadow-none sm:p-8" data-testid="stage-one-batch-result">
       <CheckCircle2 size={25} className="text-chart-3" />
-      <p className="mt-4 font-sans text-[10px] uppercase tracking-[0.16em] text-chart-3">Start complete</p>
-      <h2 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]">Automatic Stage 1 is queued</h2>
+      <p className="mt-4 font-sans text-[10px] uppercase tracking-[0.16em] text-chart-3">Start scheduled</p>
+      <h2 className="mt-2 font-sans text-[24px] font-semibold text-[#111111]">Automatic Stage 1 preparation is scheduled</h2>
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Created</p><p className="mt-2 font-sans text-3xl" data-testid="text-stage-one-created-count">{result.createdCount}</p></div>
-        <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Queued</p><p className="mt-2 font-sans text-3xl">{result.queuedCount}</p></div>
+        <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Scheduled</p><p className="mt-2 font-sans text-3xl">{result.scheduledCount}</p></div>
         <div className="rounded-md border border-[#DDDDDD] bg-muted/25 p-4"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Blocked / skipped</p><p className="mt-2 font-sans text-3xl" data-testid="text-stage-one-skipped-count">{result.skippedCount}</p></div>
       </div>
       <p className="mt-5 text-sm font-medium text-[#111111]">
         {result.queuePaused
-          ? 'The controlled queue is paused. Queued work stays unsent until an operator separately resumes it; this start did not release unrelated work.'
-          : 'Queued work remains subject to the existing controls.'}
+          ? 'Draft preparation is scheduled durably. Sending remains paused until an operator separately resumes it; this start did not release unrelated work.'
+          : 'Draft preparation is scheduled durably. Any later sending remains subject to the existing controls.'}
         {' '}Production background execution requires the Scheduled Deployment to be activated after publishing.
       </p>
       <div className="mt-5 divide-y divide-border overflow-hidden rounded-md border border-[#DDDDDD]">
@@ -115,7 +115,7 @@ function PreviewView({
       </div>
 
       <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t border-[#DDDDDD] pt-5 sm:flex-row sm:items-center">
-        <p className="max-w-[600px] text-xs leading-5 text-[#666666]">One confirmation creates requests, prepares Gmail drafts, completes readiness checks, and queues only eligible selected Custodians. It never resumes the queue. If paused, all queued work stays unsent.</p>
+        <p className="max-w-[600px] text-xs leading-5 text-[#666666]">One confirmation creates requests and durably schedules draft preparation for eligible selected Custodians. A background worker later prepares drafts, completes readiness checks, and queues sends. It never resumes the sending queue.</p>
         <Button onClick={onConfirm} disabled={isCreating} className="gap-2" data-testid="button-confirm-stage-one-batch">
           {isCreating ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}
           {isCreating ? 'Starting Stage 1…' : 'Confirm and start Stage 1'}
@@ -256,7 +256,7 @@ export default function RecordsRequestStageOneBatch() {
           <div className="flex items-center gap-3"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Stage 1 batch</p></div>
           <div className="mt-3 flex items-center gap-2 flex-wrap min-w-0">
 <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-stage-one-batch">Start automatic Stage 1</h1>
-<HelpTooltip ariaLabel="More info about automatic stage 1">Choose one records date range and selected Ohio Custodians. Eligible items are drafted, approved, and queued with one confirmed start.</HelpTooltip>
+<HelpTooltip ariaLabel="More info about automatic stage 1">Choose one records date range and selected Ohio Custodians. One confirmed start durably schedules eligible items; the background worker later prepares, refreshes, and queues Gmail drafts.</HelpTooltip>
 </div>
 
         </div>

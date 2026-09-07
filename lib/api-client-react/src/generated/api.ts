@@ -1267,7 +1267,7 @@ export const getStartAutomaticStage1RecordsRequestsUrl = () => {
 }
 
 /**
- * Creates or resumes only automation-owned selected Stage 1 requests, prepares and refreshes Gmail drafts, and queues ready drafts without changing queue settings.
+ * Creates or resumes only automation-owned selected Stage 1 requests and durably schedules Gmail draft preparation without changing queue settings. The background worker later prepares, refreshes, and queues ready drafts.
  * @summary Start automatic Stage 1 for selected Custodians
  */
 export const startAutomaticStage1RecordsRequests = async (stage1RecordsRequestBatchCreateInput: Stage1RecordsRequestBatchCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<AutomaticStage1RecordsRequestBatchResult> => {

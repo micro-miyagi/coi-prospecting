@@ -207,21 +207,42 @@ test("returns every locally confirmed exact draft match", async () => {
   })).length, 2);
 });
 
-test("fails closed when the bounded draft scan still has another page", async () => {
+test("scans beyond 500 drafts and follows pagination to completion", async () => {
   let listCalls = 0;
-  gmailDraftDependencies.fetch = async () => {
-    listCalls += 1;
+  let inFlightDetails = 0;
+  let maximumInFlightDetails = 0;
+  gmailDraftDependencies.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/drafts?")) {
+      listCalls += 1;
+      return new Response(JSON.stringify({
+        drafts: Array.from({ length: 100 }, (_, index) => ({
+          id: `draft-${listCalls}-${index}`,
+        })),
+        ...(listCalls < 6 ? { nextPageToken: `page-${listCalls}` } : {}),
+      }), { status: 200 });
+    }
+    inFlightDetails += 1;
+    maximumInFlightDetails = Math.max(maximumInFlightDetails, inFlightDetails);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    inFlightDetails -= 1;
+    const id = url.match(/\/drafts\/([^?]+)/)?.[1];
     return new Response(JSON.stringify({
-      drafts: [],
-      nextPageToken: `page-${listCalls}`,
+      id,
+      message: {
+        threadId: `thread-${id}`,
+        payload: { headers: [
+          { name: "To", value: "other@example.gov" },
+          { name: "Subject", value: "Unrelated" },
+        ] },
+      },
     }), { status: 200 });
   };
-  await assert.rejects(
-    () => findGmailDraftsByCorrelation({
-      to: "records@example.gov",
-      subject: "Request REQ-BOUND",
-    }),
-    (error: unknown) => error instanceof GmailDraftError && error.status === 409,
-  );
-  assert.equal(listCalls, 5);
+  assert.deepEqual(await findGmailDraftsByCorrelation({
+    to: "records@example.gov",
+    subject: "Request REQ-BOUND",
+  }), []);
+  assert.equal(listCalls, 6);
+  assert.ok(maximumInFlightDetails > 1);
+  assert.ok(maximumInFlightDetails <= 15);
 });
