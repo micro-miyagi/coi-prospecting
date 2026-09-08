@@ -98,6 +98,7 @@ import type {
   StageOneGmailSendSelection,
   StageOneGmailSendSettings,
   StageOneGmailSendSettingsUpdate,
+  StageTwoReviewRecovery,
   UploadUrlRequest,
   UploadUrlResponse,
   VendorListDecision,
@@ -374,6 +375,79 @@ export function useGetReviewItem<TData = Awaited<ReturnType<typeof getReviewItem
 
 
 
+
+export const getRecoverStageTwoReviewUrl = (id: string,) => {
+
+
+
+
+  return `/api/review-items/${id}/stage-two/recover`
+}
+
+/**
+ * Explicitly authorizes Stage 2 when required or verifies the corrected Custodian email, resolves the existing review, and requeues the same Stage 2 creation job. It does not resume Gmail sending or change shared sending controls.
+ * @summary Continue blocked Stage 2 work
+ */
+export const recoverStageTwoReview = async (id: string,
+    stageTwoReviewRecovery: StageTwoReviewRecovery, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+
+  return customFetch<ReviewItem>(getRecoverStageTwoReviewUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stageTwoReviewRecovery)
+  }
+);}
+
+
+
+
+
+export const getRecoverStageTwoReviewMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverStageTwoReview>>, TError,{id: string;data: BodyType<StageTwoReviewRecovery>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recoverStageTwoReview>>, TError,{id: string;data: BodyType<StageTwoReviewRecovery>}, TContext> => {
+
+const mutationKey = ['recoverStageTwoReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverStageTwoReview>>, {id: string;data: BodyType<StageTwoReviewRecovery>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recoverStageTwoReview(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecoverStageTwoReviewMutationResult = NonNullable<Awaited<ReturnType<typeof recoverStageTwoReview>>>
+    export type RecoverStageTwoReviewMutationBody = BodyType<StageTwoReviewRecovery>
+    export type RecoverStageTwoReviewMutationError = ErrorType<Error>
+
+    /**
+ * @summary Continue blocked Stage 2 work
+ */
+export const useRecoverStageTwoReview = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverStageTwoReview>>, TError,{id: string;data: BodyType<StageTwoReviewRecovery>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recoverStageTwoReview>>,
+        TError,
+        {id: string;data: BodyType<StageTwoReviewRecovery>},
+        TContext
+      > => {
+      return useMutation(getRecoverStageTwoReviewMutationOptions(options));
+    }
 
 export const getApproveVendorListUrl = (id: string,) => {
 

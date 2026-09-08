@@ -165,7 +165,7 @@ test("App shell uses requested dimensions and active states", () => {
     themeSrc,
     /\.app-nav-item-inactive:hover[\s\S]*background-color:\s*#F5F5F5/,
   );
-  assert.match(shellSrc, /border-\[\#E5E5E5\]/);
+  assert.match(shellSrc, /border-\[\#DDDDDD\]/);
   assert.match(shellSrc, /whitespace-nowrap font-display text-\[24px\] font-bold/);
   assert.match(shellSrc, /data-testid="select-dashboard-period"/);
   assert.match(
@@ -197,9 +197,10 @@ test("App shell uses requested dimensions and active states", () => {
   assert.match(shellSrc, /button-apply-custom-range/);
   assert.doesNotMatch(shellSrc, /Dates use America\/New_York/);
   assert.doesNotMatch(shellSrc, />MC</);
-  assert.match(shellSrc, /navChildClass\s*=\s*\(isActive/);
-  assert.match(shellSrc, /navChildClass\(isCustodians\)/);
-  assert.match(shellSrc, /navChildClass\(isRequests\)/);
+  assert.match(shellSrc, /const NavContent/);
+  assert.match(shellSrc, /href="\/public-entities".*navItemClass\(isCustodians\)/);
+  assert.match(shellSrc, /href="\/records-requests".*navItemClass\(isRequests\)/);
+  assert.doesNotMatch(shellSrc, /navChildClass/);
 });
 
 test("App keeps Home and Custodian route mapping", () => {

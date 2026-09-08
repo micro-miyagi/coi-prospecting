@@ -3,9 +3,11 @@ import { and, eq, sql } from "drizzle-orm";
 import {
   db,
   deliverySourceFilesTable,
+  processingJobsTable,
   publicEntitiesTable,
   recordsRequestCountersTable,
   recordsRequestsTable,
+  reviewItemsTable,
   returnedBusinessRecordsTable,
   type RecordsRequest,
 } from "@workspace/db";
@@ -17,7 +19,7 @@ export const STAGE_TWO_ATTACHMENT_CONTENT_TYPE = "text/csv";
 export const STAGE_TWO_REVIEW_TYPE = "stage-two-authorization";
 export const STAGE_TWO_CREATE_JOB_TYPE = "stage-two.records.create";
 const GMAIL_PREPARATION_JOB_TYPE = "stage-one.gmail.prepare";
-function validRecipient(value: string | null | undefined): value is string {
+export function validStageTwoRecipient(value: string | null | undefined): value is string {
   return Boolean(value && value.length <= 320 && !/[\r\n]/.test(value) &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
 }
@@ -103,14 +105,19 @@ export async function createStageTwoForApprovedVendorList(proposal: Proposal) {
     authorizedAt: recordsRequestsTable.stageOneAutomationStartedAt,
     stageTwoAuthorizedAt: recordsRequestsTable.stageTwoAutomationAuthorizedAt,
   }).from(recordsRequestsTable).where(eq(recordsRequestsTable.id, proposal.recordsRequestId));
-  if (!origin?.authorizedAt || !origin.stageTwoAuthorizedAt) {
+  if (!origin?.stageTwoAuthorizedAt) {
     await createReviewItem({
       reviewType: STAGE_TWO_REVIEW_TYPE,
       idempotencyKey: `${proposal.recordsRequestId}:${proposal.sourceFileSha256}:authorization`,
       relatedRecordType: "records_request",
       relatedRecordId: proposal.recordsRequestId,
       summary: "Vendor List imported, but Stage 2 lacks automatic-start authorization.",
-      proposedData: { sourceFileId: proposal.sourceFileId, sourceSha256: proposal.sourceFileSha256 },
+      proposedData: {
+        blocker: "authorization",
+        recordsRequestId: proposal.recordsRequestId,
+        sourceFileId: proposal.sourceFileId,
+        sourceSha256: proposal.sourceFileSha256,
+      },
     });
     return null;
   }
@@ -131,13 +138,19 @@ export async function createStageTwoForApprovedVendorList(proposal: Proposal) {
     if (existing) return existing;
     const [entity] = await tx.select().from(publicEntitiesTable)
       .where(eq(publicEntitiesTable.id, origin.publicEntityId));
-    if (!validRecipient(entity?.publicRecordsEmail)) {
+    if (!validStageTwoRecipient(entity?.publicRecordsEmail)) {
       await createReviewItem({
         reviewType: STAGE_TWO_REVIEW_TYPE,
         idempotencyKey: `${proposal.recordsRequestId}:${proposal.sourceFileSha256}:recipient`,
         relatedRecordType: "records_request",
         relatedRecordId: proposal.recordsRequestId,
         summary: "Vendor List imported, but Stage 2 has no records-contact email.",
+        proposedData: {
+          blocker: "recipient",
+          recordsRequestId: proposal.recordsRequestId,
+          sourceFileId: proposal.sourceFileId,
+          sourceSha256: proposal.sourceFileSha256,
+        },
       }, tx);
       return null;
     }
@@ -159,7 +172,7 @@ export async function createStageTwoForApprovedVendorList(proposal: Proposal) {
       requestText: buildStageTwoRequestText(entity.officialName),
       recipientEmail: entity.publicRecordsEmail,
       nextAction: "Prepare automatic Gmail draft",
-      stageOneAutomationStartedAt: origin.authorizedAt,
+       stageOneAutomationStartedAt: origin.authorizedAt,
       stageTwoAutomationAuthorizedAt: origin.stageTwoAuthorizedAt,
       originatingStageOneRequestId: origin.id,
       vendorListSourceFileId: proposal.sourceFileId,
@@ -180,6 +193,164 @@ export async function createStageTwoForApprovedVendorList(proposal: Proposal) {
       maxAttempts: 10,
     }, tx);
     return created!;
+  });
+}
+
+type StageTwoRecoveryResult =
+  | { review: typeof reviewItemsTable.$inferSelect; reason?: undefined; status?: undefined }
+  | { review: typeof reviewItemsTable.$inferSelect; reason: string; status: 409 | 422 }
+  | { review: undefined; reason: string; status: 404 };
+
+function stageTwoJobKey(review: typeof reviewItemsTable.$inferSelect) {
+  return review.idempotencyKey.replace(/:(authorization|recipient)$/, "");
+}
+
+/**
+ * Resolves one Stage 2 blocker and, only when creation is still needed, resets
+ * the original creation job.  The review row lock makes retries idempotent.
+ */
+export async function recoverStageTwoReview(reviewId: string): Promise<StageTwoRecoveryResult> {
+  return db.transaction(async (tx) => {
+    const [review] = await tx.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.id, reviewId))
+      .for("update", { of: reviewItemsTable });
+    if (!review) return { review: undefined, reason: "Review item not found.", status: 404 };
+    if (review.reviewType !== STAGE_TWO_REVIEW_TYPE) {
+      return { review, reason: "Review item is not a Stage 2 blocker.", status: 409 };
+    }
+    if (review.status === "Resolved") return { review };
+    if (review.status !== "Open") {
+      return { review, reason: "Only an Open Stage 2 blocker can be recovered.", status: 409 };
+    }
+    if (!review.relatedRecordId || review.relatedRecordType !== "records_request") {
+      await tx.update(reviewItemsTable).set({
+        status: "Open",
+        resolutionNotes: "Stage 2 blocker has no linked records request.",
+      }).where(eq(reviewItemsTable.id, review.id));
+      return { review: { ...review, resolutionNotes: "Stage 2 blocker has no linked records request." }, reason: "Stage 2 blocker has no linked records request.", status: 409 };
+    }
+
+    // New reviews carry this identity.  Older reviews deterministically derive
+    // it from their original idempotency suffix and the original job key.
+    const [jobByKey] = await tx.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, STAGE_TWO_CREATE_JOB_TYPE),
+      eq(processingJobsTable.idempotencyKey, stageTwoJobKey(review)),
+    ));
+    if (!jobByKey) {
+      const reason = "The original Stage 2 creation job is unavailable.";
+      await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+        .where(eq(reviewItemsTable.id, review.id));
+      return { review: { ...review, resolutionNotes: reason }, reason, status: 409 };
+    }
+    const [job] = await tx.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, jobByKey.id))
+      .for("update", { of: processingJobsTable });
+    const requestId = job?.payload.recordsRequestId;
+    const sourceFileId = job?.payload.sourceFileId;
+    const sourceSha256 = job?.payload.sourceSha256;
+    if (!job || job.relatedRecordType !== "records_request" ||
+      job.relatedRecordId !== review.relatedRecordId ||
+      requestId !== review.relatedRecordId ||
+      typeof sourceFileId !== "string" || !sourceFileId ||
+      typeof sourceSha256 !== "string" || !sourceSha256) {
+      const reason = "The original Stage 2 creation job has invalid source identity.";
+      await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+        .where(eq(reviewItemsTable.id, review.id));
+      return { review: { ...review, resolutionNotes: reason }, reason, status: 409 };
+    }
+    const data = review.proposedData;
+    if (data && (
+      (typeof data.sourceFileId === "string" && data.sourceFileId !== sourceFileId) ||
+      (typeof data.sourceSha256 === "string" && data.sourceSha256 !== sourceSha256) ||
+      (typeof data.recordsRequestId === "string" && data.recordsRequestId !== requestId)
+    )) {
+      const reason = "Stage 2 blocker source identity no longer matches its creation job.";
+      await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+        .where(eq(reviewItemsTable.id, review.id));
+      return { review: { ...review, resolutionNotes: reason }, reason, status: 409 };
+    }
+    if (
+      job.status === "Running" &&
+      (!job.claimExpiresAt || job.claimExpiresAt.getTime() > Date.now())
+    ) {
+      const reason = "Stage 2 creation is currently running. Wait for its worker lease to finish, then try again.";
+      await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+        .where(eq(reviewItemsTable.id, review.id));
+      return { review: { ...review, resolutionNotes: reason }, reason, status: 409 };
+    }
+    const imported = await tx.select({ id: returnedBusinessRecordsTable.id })
+      .from(returnedBusinessRecordsTable)
+      .innerJoin(deliverySourceFilesTable,
+        eq(returnedBusinessRecordsTable.sourceFileId, deliverySourceFilesTable.id))
+      .where(and(
+        eq(returnedBusinessRecordsTable.recordsRequestId, requestId),
+        eq(returnedBusinessRecordsTable.sourceFileId, sourceFileId),
+        eq(deliverySourceFilesTable.sha256, sourceSha256),
+      )).limit(1);
+    if (!imported.length) {
+      const reason = "Approved Stage 2 vendor-list source is unavailable.";
+      await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+        .where(eq(reviewItemsTable.id, review.id));
+      return { review: { ...review, resolutionNotes: reason }, reason, status: 409 };
+    }
+    const [origin] = await tx.select().from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, requestId))
+      .for("update", { of: recordsRequestsTable });
+    if (!origin) {
+      const reason = "The linked Stage 1 records request is unavailable.";
+      await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+        .where(eq(reviewItemsTable.id, review.id));
+      return { review: { ...review, resolutionNotes: reason }, reason, status: 409 };
+    }
+    const [existingStageTwo] = await tx.select({ id: recordsRequestsTable.id })
+      .from(recordsRequestsTable).where(and(
+        eq(recordsRequestsTable.originatingStageOneRequestId, requestId),
+        eq(recordsRequestsTable.vendorListSourceSha256, sourceSha256),
+        eq(recordsRequestsTable.stage, "Stage 2"),
+      ));
+    if (existingStageTwo) {
+      const [resolved] = await tx.update(reviewItemsTable).set({
+        status: "Resolved",
+        resolutionNotes: "Stage 2 request already exists.",
+        resolvedAt: new Date(),
+      }).where(eq(reviewItemsTable.id, review.id)).returning();
+      return { review: resolved! };
+    }
+
+    const blocker = data?.blocker;
+    const authorizationBlocker = blocker === "authorization" ||
+      review.idempotencyKey.endsWith(":authorization");
+    if (authorizationBlocker) {
+      await tx.update(recordsRequestsTable).set({
+        stageTwoAutomationAuthorizedAt: new Date(),
+      }).where(eq(recordsRequestsTable.id, origin.id));
+    } else {
+      if (!origin.stageTwoAutomationAuthorizedAt) {
+        const reason = "Stage 2 automatic-start authorization is still required.";
+        await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+          .where(eq(reviewItemsTable.id, review.id));
+        return { review: { ...review, resolutionNotes: reason }, reason, status: 422 };
+      }
+      const [entity] = await tx.select().from(publicEntitiesTable)
+        .where(eq(publicEntitiesTable.id, origin.publicEntityId));
+      if (!validStageTwoRecipient(entity?.publicRecordsEmail)) {
+        const reason = "Custodian records-contact email is missing or invalid.";
+        await tx.update(reviewItemsTable).set({ status: "Open", resolutionNotes: reason })
+          .where(eq(reviewItemsTable.id, review.id));
+        return { review: { ...review, resolutionNotes: reason }, reason, status: 422 };
+      }
+    }
+    const [resolved] = await tx.update(reviewItemsTable).set({
+      status: "Resolved",
+      resolutionNotes: "Stage 2 recovery confirmed; original creation job requeued.",
+      resolvedAt: new Date(),
+    }).where(eq(reviewItemsTable.id, review.id)).returning();
+    await tx.update(processingJobsTable).set({
+      status: "Pending", runAt: new Date(), attemptCount: 0,
+      claimedBy: null, claimedAt: null, claimExpiresAt: null,
+      result: null, lastError: null, startedAt: null, completedAt: null,
+    }).where(eq(processingJobsTable.id, job.id));
+    return { review: resolved! };
   });
 }
 

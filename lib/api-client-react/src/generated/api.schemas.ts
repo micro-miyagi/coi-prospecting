@@ -47,6 +47,10 @@ export interface ReviewItem {
   resolvedAt: string | null;
 }
 
+export interface StageTwoReviewRecovery {
+  confirmed: boolean;
+}
+
 export interface VendorListDecision {
   confirmed: boolean;
   /**

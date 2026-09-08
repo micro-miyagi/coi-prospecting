@@ -21,6 +21,7 @@ import {
   vendorListProcessingDependencies,
   VENDOR_LIST_JOB_TYPE,
 } from "./lib/vendor-list-proposals";
+import { getStageOneGmailSendSettings } from "./lib/stage-one-gmail-send";
 
 const original = { ...gmailReplyImportDependencies };
 const originalScan = { ...stageOneGmailReplyScanDependencies };
@@ -624,6 +625,7 @@ test("default background pass paused outgoing imports scoped inbound and preserv
   gmailReplyImportDependencies.downloadAttachment = async () =>
     Buffer.from("Vendor Name,Vendor Number\n Same-cycle Vendor , 0009 \n");
   try {
+    await getStageOneGmailSendSettings();
     const [before] = await db.select().from(stageOneGmailSendSettingsTable)
       .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
     assert.ok(before);

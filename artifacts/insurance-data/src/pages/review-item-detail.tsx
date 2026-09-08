@@ -1,13 +1,145 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'wouter';
 import { AlertCircle, ArrowLeft, ClipboardCheck, FileJson } from 'lucide-react';
 import {
+  getGetPublicEntityQueryKey,
+  getGetRecordsRequestQueryKey,
   getGetReviewItemQueryKey,
+  getListPublicEntitiesQueryKey,
+  getListRecordsRequestsQueryKey,
+  getListReviewItemsQueryKey,
+  useGetRecordsRequest,
   useGetReviewItem,
+  useRecoverStageTwoReview,
 } from '@workspace/api-client-react';
 import type { ReviewItem } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { VendorListReview } from '@/components/vendor-list-review';
 import { HelpTooltip } from "@/components/help-tooltip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { serverErrorMessage } from '@/lib/server-error-message';
+
+type StageTwoRecoveryKind = 'authorization' | 'recipient' | null;
+
+function stageTwoRecoveryKind(item: ReviewItem): StageTwoRecoveryKind {
+  if (item.reviewType !== 'stage-two-authorization' || item.status !== 'Open') return null;
+  const blocker = typeof item.proposedData === 'object' && item.proposedData !== null
+    && 'blocker' in item.proposedData && typeof item.proposedData.blocker === 'string'
+    ? item.proposedData.blocker.toLowerCase()
+    : '';
+  if (blocker.includes('recipient') || item.idempotencyKey.endsWith(':recipient')) return 'recipient';
+  if (blocker.includes('authorization') || item.idempotencyKey.endsWith(':authorization')) return 'authorization';
+  return null;
+}
+
+function StageTwoRecoveryControls({ item, kind }: { item: ReviewItem; kind: Exclude<StageTwoRecoveryKind, null> }) {
+  const queryClient = useQueryClient();
+  const recover = useRecoverStageTwoReview();
+  const [confirming, setConfirming] = useState(false);
+  const { data: request } = useGetRecordsRequest(item.relatedRecordId ?? '', {
+    query: {
+      enabled: kind === 'recipient' && Boolean(item.relatedRecordId),
+      queryKey: getGetRecordsRequestQueryKey(item.relatedRecordId ?? ''),
+    },
+  });
+  const entityId = request?.publicEntityId;
+  const returnTo = `/review-items/${item.id}`;
+
+  const continueStageTwo = () => {
+    recover.mutate({ id: item.id, data: { confirmed: true } }, {
+      onSuccess: (updated) => {
+        queryClient.setQueryData(getGetReviewItemQueryKey(item.id), updated);
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: getGetReviewItemQueryKey(item.id) }),
+          queryClient.invalidateQueries({ queryKey: getListReviewItemsQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getListRecordsRequestsQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getGetRecordsRequestQueryKey(item.relatedRecordId ?? '') }),
+          queryClient.invalidateQueries({ queryKey: getListPublicEntitiesQueryKey() }),
+          ...(entityId ? [queryClient.invalidateQueries({ queryKey: getGetPublicEntityQueryKey(entityId) })] : []),
+        ]);
+        setConfirming(false);
+      },
+    });
+  };
+
+  if (kind === 'authorization') {
+    return (
+      <>
+        <section className="mt-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-5 sm:px-6" data-testid="stage-two-authorization-recovery">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Stage 2 recovery</p>
+          <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Authorization required</h2>
+          <p className="mt-4 text-sm leading-6 text-[#111111]/80">
+            Confirmation explicitly authorizes Stage 2 for this Request, resolves this review, and requeues preparation. It does not send email, resume sending, or change pause, limits, hours, or spacing.
+          </p>
+          {recover.isError && <p className="mt-3 text-sm text-destructive" data-testid="error-recover-stage-two">{serverErrorMessage(recover.error) ?? 'Stage 2 could not be continued. Please try again.'}</p>}
+          <Button className="mt-5" onClick={() => setConfirming(true)} data-testid="button-authorize-stage-two">Authorize Stage 2</Button>
+        </section>
+        <AlertDialog open={confirming} onOpenChange={setConfirming}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Authorize Stage 2 for this Request?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This resolves the review and requeues preparation only. It does not send email or alter any sending controls.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={(event) => { event.preventDefault(); continueStageTwo(); }} disabled={recover.isPending} data-testid="button-confirm-authorize-stage-two">
+                {recover.isPending ? 'Authorizing…' : 'Confirm authorization'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </>
+    );
+  }
+
+  const custodianHref = entityId
+    ? `/public-entities/${entityId}?edit=contact&returnTo=${encodeURIComponent(returnTo)}`
+    : null;
+  return (
+    <section className="mt-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-5 sm:px-6" data-testid="stage-two-recipient-recovery">
+      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Stage 2 recovery</p>
+      <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Records-contact email required</h2>
+      <p className="mt-4 text-sm leading-6 text-[#111111]/80">
+        Save a valid public-records email for this Custodian, then return here and click Continue Stage 2.
+      </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {custodianHref ? <Button asChild variant="outline"><Link href={custodianHref} data-testid="link-edit-stage-two-recipient">Edit Custodian contact</Link></Button> : <p className="text-sm text-destructive" data-testid="error-stage-two-recipient-custodian">The related Custodian could not be loaded.</p>}
+        <Button onClick={() => setConfirming(true)} disabled={recover.isPending} data-testid="button-continue-stage-two">
+          {recover.isPending ? 'Continuing…' : 'Continue Stage 2'}
+        </Button>
+      </div>
+      {recover.isError && <p className="mt-3 text-sm text-destructive" data-testid="error-recover-stage-two">{serverErrorMessage(recover.error) ?? 'Stage 2 could not be continued. Correct the email and try again.'}</p>}
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Continue Stage 2 with this Custodian email?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This validates the saved public-records email, resolves the review, and requeues preparation only. It does not send email, resume sending, or change pause, limits, hours, or spacing.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(event) => { event.preventDefault(); continueStageTwo(); }} disabled={recover.isPending} data-testid="button-confirm-continue-stage-two">
+              {recover.isPending ? 'Continuing…' : 'Confirm and continue'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return 'Not recorded';
@@ -288,6 +420,13 @@ export default function ReviewItemDetail() {
                 )}
               </section>
             </div>
+            )}
+
+            {stageTwoRecoveryKind(item) && (
+              <StageTwoRecoveryControls
+                item={item}
+                kind={stageTwoRecoveryKind(item) as Exclude<StageTwoRecoveryKind, null>}
+              />
             )}
 
             <section

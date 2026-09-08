@@ -116,10 +116,26 @@ async function insertSecondRequest(f: Fixture) {
 }
 
 async function cleanup(f: Fixture) {
+  const fixtureJobs = await db.select({
+    id: processingJobsTable.id,
+    relatedRecordId: processingJobsTable.relatedRecordId,
+    payload: processingJobsTable.payload,
+  }).from(processingJobsTable);
+  const fixtureJobIds = new Set([
+    ...f.jobIds,
+    ...fixtureJobs.filter((job) =>
+      job.relatedRecordId === f.requestId ||
+      job.payload.recordsRequestId === f.requestId
+    ).map((job) => job.id),
+  ]);
   if (f.deliveryIds.size) {
     await db
       .delete(deliverySourceFilesTable)
       .where(inArray(deliverySourceFilesTable.deliveryId, [...f.deliveryIds]));
+  }
+  if (fixtureJobIds.size) {
+    await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.processingJobId, [...fixtureJobIds]));
   }
   await db
     .delete(reviewItemsTable)
@@ -133,10 +149,10 @@ async function cleanup(f: Fixture) {
       .delete(deliveriesTable)
       .where(eq(deliveriesTable.recordsRequestId, f.requestId));
   }
-  if (f.jobIds.size) {
+  if (fixtureJobIds.size) {
     await db
       .delete(processingJobsTable)
-      .where(inArray(processingJobsTable.id, [...f.jobIds]));
+      .where(inArray(processingJobsTable.id, [...fixtureJobIds]));
   }
   await db.delete(processingJobsTable).where(and(
     eq(processingJobsTable.jobType, "stage-one-gmail-intake"),
@@ -171,13 +187,16 @@ async function cleanup(f: Fixture) {
   assert.equal(remainingEntity.length, 0);
   assert.equal(remainingReview.length, 0);
   assert.equal(remainingDelivery.length, 0);
-  if (f.jobIds.size) {
-    const remainingJobs = await db
-      .select({ id: processingJobsTable.id })
-      .from(processingJobsTable)
-      .where(inArray(processingJobsTable.id, [...f.jobIds]));
-    assert.equal(remainingJobs.length, 0);
-  }
+  const remainingJobs = await db.select({
+    id: processingJobsTable.id,
+    relatedRecordId: processingJobsTable.relatedRecordId,
+    payload: processingJobsTable.payload,
+  }).from(processingJobsTable);
+  assert.equal(remainingJobs.filter((job) =>
+    fixtureJobIds.has(job.id) ||
+    job.relatedRecordId === f.requestId ||
+    job.payload.recordsRequestId === f.requestId
+  ).length, 0, "reply-scan fixture cleanup removes downstream jobs");
 }
 
 function message(

@@ -15,3 +15,4 @@
 - [Gmail worker test claim scope](gmail-worker-test-claim-scope.md) — fake Gmail is insufficient; tests must scope claim and expiry recovery to owned jobs and isolate settings.
 - [Gmail draft creation recovery](gmail-draft-creation-recovery.md) — correlate drafts locally and fence preparation leases so crashes/retries cannot create duplicates.
 - [Production Stage 1 worker](production-stage-one-worker.md) — keep the private API and full Stage 1 recurrence together on one Reserved VM; initialize absent settings safely and let the send worker enforce policy.
+- [Operator recovery and worker leases](operator-recovery-worker-leases.md) — never requeue by clearing a live processing-job claim; wait for its lease to expire.

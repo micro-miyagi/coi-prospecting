@@ -75,6 +75,38 @@ export const GetReviewItemResponse = zod.object({
 
 
 /**
+ * Explicitly authorizes Stage 2 when required or verifies the corrected Custodian email, resolves the existing review, and requeues the same Stage 2 creation job. It does not resume Gmail sending or change shared sending controls.
+ * @summary Continue blocked Stage 2 work
+ */
+
+
+
+export const RecoverStageTwoReviewParams = zod.object({
+  "id": zod.coerce.string().min(1).describe('Permanent blocked Stage 2 review item ID')
+})
+
+export const RecoverStageTwoReviewBody = zod.object({
+  "confirmed": zod.boolean()
+})
+
+export const RecoverStageTwoReviewResponse = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+
+
+/**
  * Atomically creates Returned Business Records for every valid proposed row and resolves the review.
  * @summary Approve a proposed Vendor List
  */

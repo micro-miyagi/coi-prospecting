@@ -37,12 +37,14 @@ import {
 import {
   requireWorkerTestIsolation,
   runDefaultStageOneBackgroundPass,
+  runStageOneGmailWorkerOnce,
   type WorkerTestIsolation,
 } from "./worker";
 
 const prefix = `TEST-B15-WORKER-${randomUUID()}`;
 const objectBytes = new Map<string, Buffer>();
 const createdDrafts: Array<{ to: string; attachment?: Buffer }> = [];
+const sentMessages = new Map<string, { messageId: string; threadId: string; sentAt: Date }>();
 const original = {
   scan: { ...stageOneGmailReplyScanDependencies },
   intake: { ...gmailReplyImportDependencies },
@@ -105,9 +107,16 @@ function installFakes() {
       };
     },
     delete: async () => {},
-    findSent: async () => null,
-    send: async () => {
-      throw new Error("test lifecycle must not send Gmail");
+    findSent: async (threadId: string) => sentMessages.get(threadId) ?? null,
+    send: async (draftId: string) => {
+      const threadId = `fake-thread-${draftId.replace("fake-draft-", "")}`;
+      const sent = {
+        messageId: `${prefix}-SENT-${draftId}`,
+        threadId,
+        sentAt: new Date("2026-01-02T12:00:00.000Z"),
+      };
+      sentMessages.set(threadId, sent);
+      return sent;
     },
   });
   stageTwoDependencies.store = async (bytes, objectId) => {
@@ -138,6 +147,21 @@ function pausedSettings() {
     sendingDays: [],
     windowStart: "00:00",
     windowEnd: "00:01",
+    minimumSpacingMinutes: 0,
+  };
+}
+
+function eligibleSettings() {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "long",
+  }).format(new Date());
+  return {
+    paused: false,
+    dailyLimit: 25,
+    sendingDays: [weekday],
+    windowStart: "00:00",
+    windowEnd: "23:59",
     minimumSpacingMinutes: 0,
   };
 }
@@ -229,17 +253,25 @@ test("manual unmarked Stage 1 import remains in review and never prepares Stage 
       .where(eq(returnedBusinessRecordsTable.sourceFileId, vendorSourceId));
     if (deliveries.length) await db.delete(deliverySourceFilesTable)
       .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((row) => row.id)));
-    if (requestIds.length) await db.delete(reviewItemsTable)
-      .where(inArray(reviewItemsTable.relatedRecordId, requestIds));
-    if (requestIds.length) await db.delete(processingJobsTable)
-      .where(inArray(processingJobsTable.relatedRecordId, requestIds));
-    await db.delete(processingJobsTable)
-      .where(eq(processingJobsTable.relatedRecordId, vendorSourceId));
+    const relatedIds = [...requestIds, vendorSourceId].filter(Boolean);
+    const jobs = relatedIds.length ? await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable).where(inArray(processingJobsTable.relatedRecordId, relatedIds)) : [];
+    if (jobs.length) await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.processingJobId, jobs.map((row) => row.id)));
+    if (relatedIds.length) await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.relatedRecordId, relatedIds));
+    if (jobs.length) await db.delete(processingJobsTable)
+      .where(inArray(processingJobsTable.id, jobs.map((row) => row.id)));
     if (deliveries.length) await db.delete(deliveriesTable)
       .where(inArray(deliveriesTable.id, deliveries.map((row) => row.id)));
     if (requestIds.length) await db.delete(recordsRequestsTable)
       .where(inArray(recordsRequestsTable.id, requestIds));
     await db.delete(publicEntitiesTable).where(eq(publicEntitiesTable.id, entity));
+    if (relatedIds.length) {
+      const residue = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
+        .where(inArray(processingJobsTable.relatedRecordId, relatedIds));
+      assert.equal(residue.length, 0, "manual fixture cleanup removes every related job");
+    }
   }
 });
 
@@ -305,17 +337,32 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
 
     const [drafted] = await db.select().from(recordsRequestsTable)
       .where(eq(recordsRequestsTable.id, stageTwoId));
-    // Reply scanning only considers sent requests. Model the already-confirmed
-    // fake Gmail delivery without enabling the shared send queue.
-    await db.update(recordsRequestsTable).set({
-      status: "Sent",
-      dateSent: "2026-01-02",
-      gmailSentMessageId: `${prefix}-STAGE-TWO-SENT`,
-      gmailSentAt: new Date("2026-01-02T12:00:00.000Z"),
-    }).where(eq(recordsRequestsTable.id, stageTwoId));
+    assert.equal(drafted?.status, "Ready to send");
+    const [sendJob] = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.relatedRecordId, stageTwoId),
+      eq(processingJobsTable.jobType, "stage-one.gmail.send"),
+    ));
+    assert.ok(sendJob, "real preparation persists the controlled send job");
+    await runStageOneGmailWorkerOnce({
+      workerId: `${prefix}-SEND`, jobIds: [sendJob!.id], testIsolation: isolation,
+      settingsOverride: eligibleSettings(), pauseQueue: async () => {},
+    });
+    await runStageOneGmailWorkerOnce({
+      workerId: `${prefix}-SEND-RETRY`, jobIds: [sendJob!.id], testIsolation: isolation,
+      settingsOverride: eligibleSettings(), pauseQueue: async () => {},
+    });
+    const [[sentRequest], [completedSendJob]] = await Promise.all([
+      db.select().from(recordsRequestsTable).where(eq(recordsRequestsTable.id, stageTwoId)),
+      db.select().from(processingJobsTable).where(eq(processingJobsTable.id, sendJob!.id)),
+    ]);
+    assert.equal(sentMessages.size, 1, "repeated controlled passes send Stage 2 once");
+    assert.equal(sentRequest?.status, "Sent");
+    assert.ok(sentRequest?.gmailSentMessageId);
+    assert.ok(sentRequest?.gmailSentAt);
+    assert.equal(completedSendJob?.status, "Completed");
     replyMessageId = `${prefix}-STAGE-TWO-REPLY`;
     messages = [{
-      id: replyMessageId, threadId: drafted!.gmailThreadId,
+      id: replyMessageId, threadId: sentRequest!.gmailThreadId,
       receivedAt: new Date("2026-01-03T12:00:00.000Z"), senderName: "Records Officer",
       senderEmail: "records@example.gov", subject: `Re: ${stageTwoId}`,
       snippet: "Attached certificate.", bodyText: stageTwoId, labelIds: ["INBOX"],
@@ -351,6 +398,9 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
     ]);
     assert.equal(pdfJobs.length, 0, "Stage 2 intake creates no vendor-list, extraction, or profile job");
     assert.equal(coiRecords.length, 0, "Stage 2 intake saves the source file but does not extract a COI");
+    const [unrelatedAfterLifecycle] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, unrelatedJobId));
+    assert.deepEqual(unrelatedAfterLifecycle, unrelatedBefore);
     if (priorSettings) {
       const [currentSettings] = await db.select().from(stageOneGmailSendSettingsTable)
         .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
@@ -366,12 +416,15 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
       .where(eq(returnedBusinessRecordsTable.sourceFileId, vendorSourceId));
     if (deliveries.length) await db.delete(deliverySourceFilesTable)
       .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((row) => row.id)));
-    if (requestIds.length) await db.delete(reviewItemsTable)
-      .where(inArray(reviewItemsTable.relatedRecordId, requestIds));
-    if (requestIds.length) await db.delete(processingJobsTable)
-      .where(inArray(processingJobsTable.relatedRecordId, requestIds));
-    await db.delete(processingJobsTable)
-      .where(eq(processingJobsTable.relatedRecordId, vendorSourceId));
+    const relatedIds = [...requestIds, vendorSourceId].filter(Boolean);
+    const jobs = relatedIds.length ? await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable).where(inArray(processingJobsTable.relatedRecordId, relatedIds)) : [];
+    if (jobs.length) await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.processingJobId, jobs.map((row) => row.id)));
+    if (relatedIds.length) await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.relatedRecordId, relatedIds));
+    if (jobs.length) await db.delete(processingJobsTable)
+      .where(inArray(processingJobsTable.id, jobs.map((row) => row.id)));
     await db.delete(processingJobsTable).where(eq(processingJobsTable.id, unrelatedJobId));
     if (deliveries.length) await db.delete(deliveriesTable)
       .where(inArray(deliveriesTable.id, deliveries.map((row) => row.id)));
@@ -380,6 +433,11 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
     await db.delete(publicEntitiesTable).where(eq(publicEntitiesTable.id, entityId));
     if (!priorSettings) await db.delete(stageOneGmailSendSettingsTable)
       .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+    if (relatedIds.length) {
+      const residue = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
+        .where(inArray(processingJobsTable.relatedRecordId, relatedIds));
+      assert.equal(residue.length, 0, "automatic fixture cleanup removes every related job");
+    }
   }
 });
 

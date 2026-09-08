@@ -111,21 +111,24 @@ test("approved authorized import creates one complete linked Stage 2 request and
   } finally {
     const stages = await db.select({ id: recordsRequestsTable.id }).from(recordsRequestsTable)
       .where(eq(recordsRequestsTable.originatingStageOneRequestId, ids.stageOne));
-    if (stages.length) await db.delete(processingJobsTable)
-      .where(inArray(processingJobsTable.relatedRecordId, stages.map((row) => row.id)));
+    const relatedIds = [ids.stageOne, ids.source, ...stages.map((row) => row.id)];
+    const jobs = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, relatedIds));
+    if (jobs.length) await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.processingJobId, jobs.map((row) => row.id)));
+    await db.delete(reviewItemsTable).where(inArray(reviewItemsTable.relatedRecordId, relatedIds));
+    if (jobs.length) await db.delete(processingJobsTable)
+      .where(inArray(processingJobsTable.id, jobs.map((row) => row.id)));
     if (stages.length) await db.delete(recordsRequestsTable)
       .where(inArray(recordsRequestsTable.id, stages.map((row) => row.id)));
-    const sourceJobs = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
-      .where(eq(processingJobsTable.relatedRecordId, ids.source));
-    if (sourceJobs.length) await db.delete(reviewItemsTable)
-      .where(inArray(reviewItemsTable.processingJobId, sourceJobs.map((row) => row.id)));
-    await db.delete(reviewItemsTable).where(eq(reviewItemsTable.relatedRecordId, ids.stageOne));
-    await db.delete(processingJobsTable).where(eq(processingJobsTable.relatedRecordId, ids.source));
     await db.delete(returnedBusinessRecordsTable).where(eq(returnedBusinessRecordsTable.sourceFileId, ids.source));
     await db.delete(deliverySourceFilesTable).where(eq(deliverySourceFilesTable.id, ids.source));
     await db.delete(deliveriesTable).where(eq(deliveriesTable.id, ids.delivery));
     await db.delete(recordsRequestsTable).where(eq(recordsRequestsTable.id, ids.stageOne));
     await db.delete(publicEntitiesTable).where(eq(publicEntitiesTable.id, ids.entity));
+    const residue = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, relatedIds));
+    assert.equal(residue.length, 0, "fixture cleanup removes every related job");
   }
 });
 

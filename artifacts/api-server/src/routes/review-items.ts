@@ -5,8 +5,12 @@ import {
   GetReviewItemResponse,
   ListReviewItemsQueryParams,
   ListReviewItemsResponse,
+  RecoverStageTwoReviewBody,
+  RecoverStageTwoReviewParams,
+  RecoverStageTwoReviewResponse,
 } from "@workspace/api-zod";
 import { db, reviewItemsTable } from "@workspace/db";
+import { recoverStageTwoReview } from "../lib/stage-two-records-requests";
 
 const router: IRouter = Router();
 const hiddenGmailReplyFields = new Set([
@@ -89,6 +93,25 @@ router.get("/review-items/:id", async (req, res): Promise<void> => {
   }
 
   res.json(GetReviewItemResponse.parse(responseReviewItem(reviewItem)));
+});
+
+router.post("/review-items/:id/stage-two/recover", async (req, res): Promise<void> => {
+  const params = RecoverStageTwoReviewParams.safeParse(req.params);
+  const body = RecoverStageTwoReviewBody.safeParse(req.body);
+  if (!params.success || !body.success || body.data.confirmed !== true) {
+    res.status(400).json({ error: !params.success ? params.error.message : !body.success ? body.error.message : "confirmed must be true" });
+    return;
+  }
+  const result = await recoverStageTwoReview(params.data.id);
+  if (!result.review) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+  if (result.reason) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+  res.json(RecoverStageTwoReviewResponse.parse(responseReviewItem(result.review)));
 });
 
 export default router;

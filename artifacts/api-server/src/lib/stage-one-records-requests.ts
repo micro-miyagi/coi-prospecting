@@ -622,8 +622,10 @@ export async function prepareAutomaticStageOneRequest(
       .where(eq(recordsRequestsTable.id, requestId))
       .for("update", { of: recordsRequestsTable });
     if (
-      !request?.stageOneAutomationStartedAt ||
-      (request.stage === "Stage 2" && !request.stageTwoAutomationAuthorizedAt) ||
+      !request ||
+      (request.stage === "Stage 1" && !request.stageOneAutomationStartedAt) ||
+      (request.stage === "Stage 2" &&
+        (!request.stageTwoAutomationAuthorizedAt || !request.originatingStageOneRequestId)) ||
       request.stageOneAutomationAttentionAt ||
       !["Stage 1", "Stage 2"].includes(request.stage)
     ) {

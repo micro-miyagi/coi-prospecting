@@ -108,6 +108,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /review-items/{id}/stage-two/recover:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Permanent blocked Stage 2 review item ID
+        schema:
+          type: string
+          minLength: 1
+    post:
+      operationId: recoverStageTwoReview
+      tags: [review-items]
+      summary: Continue blocked Stage 2 work
+      description: Explicitly authorizes Stage 2 when required or verifies the corrected Custodian email, resolves the existing review, and requeues the same Stage 2 creation job. It does not resume Gmail sending or change shared sending controls.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageTwoReviewRecovery"
+      responses:
+        "200":
+          description: Existing review resolved and Stage 2 work continued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewItem"
+        "400":
+          description: Invalid or unconfirmed recovery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Review item or its Stage 2 work was not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Review item is not a recoverable Stage 2 blocker or its source identity changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Stage 2 prerequisites are still invalid; the review remains open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /review-items/{id}/vendor-list/approve:
     parameters:
       - name: id
@@ -3199,6 +3250,13 @@ components:
         - createdAt
         - updatedAt
         - resolvedAt
+    StageTwoReviewRecovery:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+      required:
+        - confirmed
     VendorListDecision:
       type: object
       properties:

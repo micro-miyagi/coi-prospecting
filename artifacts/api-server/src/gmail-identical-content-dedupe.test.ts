@@ -91,9 +91,16 @@ async function cleanup(fixtures: Array<Awaited<ReturnType<typeof requestFixture>
   const jobs = await db.select({
     id: processingJobsTable.id,
     relatedRecordId: processingJobsTable.relatedRecordId,
+    payload: processingJobsTable.payload,
   }).from(processingJobsTable);
   const jobIds = jobs.filter((job) =>
-    sourceIds.includes(job.relatedRecordId ?? "")
+    sourceIds.includes(job.relatedRecordId ?? "") ||
+    requestIds.includes(job.relatedRecordId ?? "") ||
+    requestIds.includes(
+      typeof job.payload.recordsRequestId === "string"
+        ? job.payload.recordsRequestId
+        : "",
+    )
   ).map((job) => job.id);
   if (jobIds.length) await db.delete(reviewItemsTable)
     .where(inArray(reviewItemsTable.processingJobId, jobIds));
@@ -111,6 +118,19 @@ async function cleanup(fixtures: Array<Awaited<ReturnType<typeof requestFixture>
   await db.delete(recordsRequestsTable).where(inArray(recordsRequestsTable.id, requestIds));
   await db.delete(publicEntitiesTable)
     .where(inArray(publicEntitiesTable.id, fixtures.map((fixture) => fixture.entityId)));
+  const remainingJobs = await db.select({
+    relatedRecordId: processingJobsTable.relatedRecordId,
+    payload: processingJobsTable.payload,
+  }).from(processingJobsTable);
+  assert.equal(remainingJobs.filter((job) =>
+    sourceIds.includes(job.relatedRecordId ?? "") ||
+    requestIds.includes(job.relatedRecordId ?? "") ||
+    requestIds.includes(
+      typeof job.payload.recordsRequestId === "string"
+        ? job.payload.recordsRequestId
+        : "",
+    )
+  ).length, 0, "dedupe fixture cleanup removes downstream jobs");
 }
 
 after(async () => {

@@ -72,7 +72,7 @@ export const stageOneGmailSendDependencies = {
 function eligible(request: typeof recordsRequestsTable.$inferSelect) {
   return ["Stage 1", "Stage 2"].includes(request.stage) && request.status === "Ready to send" &&
     (request.stage !== "Stage 2" ||
-      Boolean(request.stageOneAutomationStartedAt && request.stageTwoAutomationAuthorizedAt &&
+      Boolean(request.stageTwoAutomationAuthorizedAt &&
         request.originatingStageOneRequestId)) &&
     !request.dateSent && !request.gmailSentMessageId && !request.gmailSentAt &&
     Boolean(request.gmailDraftId && request.gmailThreadId) &&

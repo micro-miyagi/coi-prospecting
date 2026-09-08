@@ -4,7 +4,9 @@ import { ArrowLeft, CalendarDays, CheckCircle2, Edit3, ExternalLink, Mail, MapPi
 import { Link, useLocation, useParams } from 'wouter';
 import {
   getGetPublicEntityQueryKey,
+  getGetReviewItemQueryKey,
   getListPublicEntitiesQueryKey,
+  getListReviewItemsQueryKey,
   useGetPublicEntity,
   useUpdatePublicEntity,
 } from '@workspace/api-client-react';
@@ -26,6 +28,12 @@ function nullable(value?: string) {
 
 function formatLocation(entity: PublicEntity) {
   return [entity.city, entity.state].filter(Boolean).join(', ');
+}
+
+function reviewOrRequestReturnTo(location: string) {
+  const rawReturnTo = new URLSearchParams(location.split('?')[1] ?? '').get('returnTo');
+  if (!rawReturnTo || !/^\/(?:review-items|records-requests)\//.test(rawReturnTo)) return null;
+  return rawReturnTo;
 }
 
 function DetailSkeleton() {
@@ -92,11 +100,13 @@ function DetailView({ entity, onEdit }: { entity: PublicEntity; onEdit: () => vo
 
 export default function PublicEntityDetail() {
   const params = useParams<{ id: string }>();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const id = params.id ?? '';
+  const returnTo = reviewOrRequestReturnTo(location);
+  const shouldEditContact = new URLSearchParams(location.split('?')[1] ?? '').get('edit') === 'contact';
   const { data: entity, isLoading, isError, refetch } = useGetPublicEntity(id);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => shouldEditContact);
   const updateEntity = useUpdatePublicEntity();
   const mutateRef = useRef(updateEntity.mutate);
   mutateRef.current = updateEntity.mutate;
@@ -117,7 +127,13 @@ export default function PublicEntityDetail() {
         queryClient.setQueryData(getGetPublicEntityQueryKey(id), updated);
         queryClient.invalidateQueries({ queryKey: getListPublicEntitiesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetPublicEntityQueryKey(id) });
+        queryClient.invalidateQueries({ queryKey: getListReviewItemsQueryKey() });
+        if (returnTo?.startsWith('/review-items/')) {
+          const reviewId = returnTo.split(/[?#]/)[0].split('/')[2];
+          if (reviewId) queryClient.invalidateQueries({ queryKey: getGetReviewItemQueryKey(reviewId) });
+        }
         setEditing(false);
+        if (returnTo) setLocation(returnTo);
       },
     });
   };
@@ -127,7 +143,10 @@ export default function PublicEntityDetail() {
       <div >
         <div className="flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-directory-detail"><ArrowLeft size={14} /> Back to directory</Link>
-          {entity && !editing && <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-entity-top"><Edit3 size={14} /> Edit</Button>}
+          <div className="flex items-center gap-3">
+            {returnTo && <Link href={returnTo} className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-return-to-review-request"><ArrowLeft size={14} /> Return to {returnTo.startsWith('/review-items/') ? 'review' : 'request'}</Link>}
+            {entity && !editing && <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-entity-top"><Edit3 size={14} /> Edit</Button>}
+          </div>
         </div>
         {isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !entity ? (
           <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-entity-detail">

@@ -139,6 +139,7 @@ export * from './stageOneGmailSendSettingsSendingDaysItem';
 export * from './stageOneGmailSendSettingsTimeZone';
 export * from './stageOneGmailSendSettingsUpdate';
 export * from './stageOneGmailSendSettingsUpdateSendingDaysItem';
+export * from './stageTwoReviewRecovery';
 export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';
 export * from './vendorListDecision';

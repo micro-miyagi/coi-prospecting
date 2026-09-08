@@ -119,6 +119,9 @@ async function cleanupAutomatic(
   await db.delete(deliverySourceFilesTable)
     .where(inArray(deliverySourceFilesTable.id, sourceIds));
   await db.delete(deliveriesTable).where(inArray(deliveriesTable.id, deliveryIds));
+  const residue = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
+    .where(inArray(processingJobsTable.relatedRecordId, sourceIds));
+  assert.equal(residue.length, 0, "automatic fixture cleanup removes every related job");
 }
 
 before(async () => {
@@ -154,6 +157,17 @@ before(async () => {
 });
 
 after(async () => {
+  const fixtureDeliveries = await db.select({ id: deliveriesTable.id }).from(deliveriesTable)
+    .where(eq(deliveriesTable.recordsRequestId, ids.request));
+  const fixtureSources = fixtureDeliveries.length
+    ? await db.select({ id: deliverySourceFilesTable.id }).from(deliverySourceFilesTable)
+      .where(inArray(deliverySourceFilesTable.deliveryId, fixtureDeliveries.map((row) => row.id)))
+    : [];
+  const relatedIds = [ids.request, ...fixtureSources.map((row) => row.id)];
+  const fixtureJobs = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
+    .where(inArray(processingJobsTable.relatedRecordId, relatedIds));
+  if (fixtureJobs.length) await db.delete(reviewItemsTable)
+    .where(inArray(reviewItemsTable.processingJobId, fixtureJobs.map((row) => row.id)));
   await db
     .delete(returnedBusinessRecordsTable)
     .where(eq(returnedBusinessRecordsTable.recordsRequestId, ids.request));
@@ -162,18 +176,16 @@ after(async () => {
     .where(eq(reviewItemsTable.relatedRecordId, ids.request));
   await db
     .delete(processingJobsTable)
-    .where(
-      inArray(processingJobsTable.relatedRecordId, [
-        ids.validSource,
-        ids.invalidSource,
-      ]),
-    );
+    .where(inArray(processingJobsTable.relatedRecordId, relatedIds));
   await db
     .delete(deliverySourceFilesTable)
     .where(inArray(deliverySourceFilesTable.id, [ids.validSource, ids.invalidSource]));
   await db.delete(deliveriesTable).where(eq(deliveriesTable.id, ids.delivery));
   await db.delete(recordsRequestsTable).where(eq(recordsRequestsTable.id, ids.request));
   await db.delete(publicEntitiesTable).where(eq(publicEntitiesTable.id, ids.entity));
+  const residue = await db.select({ id: processingJobsTable.id }).from(processingJobsTable)
+    .where(inArray(processingJobsTable.relatedRecordId, relatedIds));
+  assert.equal(residue.length, 0, "suite cleanup removes every related job");
   await pool.end();
 });
 
