@@ -25,6 +25,7 @@ import {
   MAX_SOURCE_FILE_BYTES,
 } from "./sourceFilePolicy";
 import { createReviewItem } from "./review-items";
+import { enqueueAutomaticVendorListProcessing } from "./vendor-list-proposals";
 
 export const STAGE_ONE_GMAIL_INTAKE_JOB_TYPE = "stage-one-gmail-intake";
 export const STAGE_ONE_GMAIL_INTAKE_PROBLEM_REVIEW_TYPE =
@@ -305,7 +306,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
     const sourceFileId = `SRC-${sourceIdentity.toUpperCase()}`;
     const deterministicPath = `/objects/source-files/${sourceIdentity}`;
     const [existing] = await db
-      .select({ id: deliverySourceFilesTable.id })
+      .select()
       .from(deliverySourceFilesTable)
       .where(
         and(
@@ -332,6 +333,12 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
           committedAt: new Date(),
           lastError: null,
         }).where(eq(gmailAttachmentIntakeStagesTable.id, stageId));
+        await enqueueAutomaticVendorListProcessing({
+          id: existing.id,
+          deliveryId: existing.deliveryId,
+          storageGeneration: existing.storageGeneration,
+          sha256: existing.sha256,
+        }, tx);
       });
       continue;
     }
@@ -480,6 +487,12 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
           committedAt: new Date(),
           lastError: null,
         }).where(eq(gmailAttachmentIntakeStagesTable.id, stageId));
+        await enqueueAutomaticVendorListProcessing({
+          id: committed.id,
+          deliveryId: delivery.id,
+          storageGeneration: stored.storageGeneration,
+          sha256: sha256!,
+        }, tx);
         return Boolean(inserted);
       });
       if (created) {

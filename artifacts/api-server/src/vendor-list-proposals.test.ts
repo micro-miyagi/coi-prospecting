@@ -15,6 +15,7 @@ import {
 } from "@workspace/db";
 import {
   approveVendorList,
+  enqueueAutomaticVendorListProcessing,
   enqueueVendorListPreparation,
   inspectVendorListCsv,
   parseVendorListCsv,
@@ -22,6 +23,7 @@ import {
   rejectVendorList,
   VENDOR_LIST_REVIEW_TYPE,
 } from "./lib/vendor-list-proposals";
+import * as XLSX from "xlsx";
 
 const prefix = `TEST-${randomUUID()}`;
 const ids = {
@@ -60,6 +62,63 @@ function fixtureReader(source: ReturnType<typeof sourceValues>, csv: string) {
     },
     bytes: Buffer.from(csv),
   });
+}
+
+async function automaticFixture(
+  filename: string,
+  bytes: Buffer,
+  deliveryId = `${prefix}-AUTO-DELIVERY-${randomUUID()}`,
+) {
+  const sourceId = `${prefix}-AUTO-SOURCE-${randomUUID()}`;
+  await db.insert(deliveriesTable).values({
+    id: deliveryId,
+    recordsRequestId: ids.request,
+    dateReceived: "2026-09-08",
+    deliveryType: "Records produced",
+    deliveryMethod: "Email",
+    shortSummary: "Build 14 automatic fixture",
+  }).onConflictDoNothing();
+  const source = {
+    id: sourceId,
+    deliveryId,
+    objectPath: `/objects/source-files/${randomUUID()}`,
+    originalFilename: filename,
+    contentType: "application/octet-stream",
+    sizeBytes: bytes.byteLength,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    storageGeneration: "1",
+  };
+  await db.insert(deliverySourceFilesTable).values(source);
+  const job = await enqueueAutomaticVendorListProcessing(source);
+  const reader = async (requestedId: string) => {
+    if (requestedId !== sourceId) return null;
+    return {
+      sourceFile: { ...source, notes: null, createdAt: new Date() },
+      bytes,
+    };
+  };
+  return { deliveryId, sourceId, source, job, reader };
+}
+
+async function cleanupAutomatic(
+  fixtures: Array<Awaited<ReturnType<typeof automaticFixture>>>,
+) {
+  const sourceIds = fixtures.map((item) => item.sourceId);
+  const deliveryIds = [...new Set(fixtures.map((item) => item.deliveryId))];
+  await db.delete(returnedBusinessRecordsTable)
+    .where(inArray(returnedBusinessRecordsTable.sourceFileId, sourceIds));
+  const jobs = await db.select({ id: processingJobsTable.id })
+    .from(processingJobsTable)
+    .where(inArray(processingJobsTable.relatedRecordId, sourceIds));
+  if (jobs.length) {
+    await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.processingJobId, jobs.map((item) => item.id)));
+    await db.delete(processingJobsTable)
+      .where(inArray(processingJobsTable.id, jobs.map((item) => item.id)));
+  }
+  await db.delete(deliverySourceFilesTable)
+    .where(inArray(deliverySourceFilesTable.id, sourceIds));
+  await db.delete(deliveriesTable).where(inArray(deliveriesTable.id, deliveryIds));
 }
 
 before(async () => {
@@ -441,5 +500,257 @@ test("a rejected review can be retried with a different mapping but never alongs
     await db
       .delete(deliverySourceFilesTable)
       .where(eq(deliverySourceFilesTable.id, sourceId));
+  }
+});
+
+test("automatic CSV TSV XLS and XLSX create resolved audited proposals exactly once", async () => {
+  const matrix = [
+    ["Vendor Name", "Vendor #"],
+    [" Acme Holdings ", " 0007 "],
+    [],
+    ["Second Vendor", " V-2 "],
+  ];
+  const workbookBytes = (bookType: "xls" | "xlsx") => {
+    const sheet = XLSX.utils.aoa_to_sheet(matrix);
+    if (sheet.B2) {
+      sheet.B2.v = 7;
+      sheet.B2.t = "n";
+      sheet.B2.z = "0000";
+    }
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Vendors");
+    return Buffer.from(XLSX.write(workbook, { type: "buffer", bookType }));
+  };
+  const cases = [
+    {
+      filename: "vendors.csv",
+      bytes: Buffer.from(
+        "Vendor Name,Vendor #\n Acme Holdings , 0007 \n,\nSecond Vendor, V-2 \n",
+      ),
+      expectedNumber: " 0007 ",
+    },
+    {
+      filename: "vendors.tsv",
+      bytes: Buffer.from(
+        "Vendor Name\tVendor #\n Acme Holdings \t 0007 \n\t\nSecond Vendor\t V-2 \n",
+      ),
+      expectedNumber: " 0007 ",
+    },
+    { filename: "vendors.xls", bytes: workbookBytes("xls"), expectedNumber: "0007" },
+    { filename: "vendors.xlsx", bytes: workbookBytes("xlsx"), expectedNumber: "0007" },
+  ];
+  const fixtures: Array<Awaited<ReturnType<typeof automaticFixture>>> = [];
+  try {
+    for (const candidate of cases) {
+      const fixture = await automaticFixture(candidate.filename, candidate.bytes);
+      fixtures.push(fixture);
+      const first = await processVendorListJob(fixture.job, fixture.reader);
+      const second = await processVendorListJob(fixture.job, fixture.reader);
+      assert.equal(first.importedRows, 2);
+      assert.equal(second.importedRows, 2);
+      assert.equal(second.alreadyImported, true);
+      const records = await db.select().from(returnedBusinessRecordsTable)
+        .where(eq(returnedBusinessRecordsTable.sourceFileId, fixture.sourceId));
+      assert.equal(records.length, 2);
+      assert.equal(records[0]!.businessName, " Acme Holdings ");
+      assert.equal(records[0]!.vendorNumber, candidate.expectedNumber);
+      const [review] = await db.select().from(reviewItemsTable)
+        .where(eq(reviewItemsTable.id, first.reviewItemId));
+      assert.equal(review!.status, "Resolved");
+      assert.equal(
+        (review!.proposedData as { blankRows: number }).blankRows,
+        1,
+      );
+      assert.equal(
+        JSON.parse(review!.resolutionNotes ?? "{}").decision,
+        "approved",
+      );
+    }
+  } finally {
+    await cleanupAutomatic(fixtures);
+  }
+});
+
+test("automatic problem classifications are specific, atomic, and idempotent", async () => {
+  const twoSheets = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(twoSheets, XLSX.utils.aoa_to_sheet([
+    ["Vendor Name", "Vendor Number"], ["One", "1"],
+  ]), "First");
+  XLSX.utils.book_append_sheet(twoSheets, XLSX.utils.aoa_to_sheet([
+    ["Supplier Name", "Supplier ID"], ["Two", "2"],
+  ]), "Second");
+  const oversizedZipEntry = Buffer.from(XLSX.write(twoSheets, {
+    type: "buffer",
+    bookType: "xlsx",
+  }));
+  for (let offset = 0; offset + 46 <= oversizedZipEntry.length; offset += 1) {
+    if (oversizedZipEntry.readUInt32LE(offset) === 0x02014b50) {
+      oversizedZipEntry.writeUInt32LE(50 * 1024 * 1024 + 1, offset + 24);
+      break;
+    }
+  }
+  const oversizedLegacyXls = Buffer.alloc(5 * 1024 * 1024 + 1);
+  Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+    .copy(oversizedLegacyXls);
+  const cases = [
+    {
+      filename: "unsupported.pdf",
+      bytes: Buffer.from("%PDF fake"),
+      reason: "unsupported-file-type",
+    },
+    {
+      filename: "unsupported.zip",
+      bytes: Buffer.from("PK fake"),
+      reason: "unsupported-file-type",
+    },
+    {
+      filename: "unreadable.xlsx",
+      bytes: Buffer.from("not a zip"),
+      reason: "unreadable-file",
+    },
+    {
+      filename: "headers.csv",
+      bytes: Buffer.from("Vendor Name,Vendor Name,Vendor Number\nOne,Other,1\n"),
+      reason: "unclear-columns",
+    },
+    {
+      filename: "invalid.csv",
+      bytes: Buffer.from("Vendor Name,Vendor Number\nGood,1\nMissing,\n"),
+      reason: "invalid-rows",
+    },
+    {
+      filename: "sheets.xlsx",
+      bytes: Buffer.from(XLSX.write(twoSheets, { type: "buffer", bookType: "xlsx" })),
+      reason: "ambiguous-worksheet",
+    },
+    {
+      filename: "oversized-cell.csv",
+      bytes: Buffer.from(
+        `Vendor Name,Vendor Number\n${"x".repeat(10_001)},1\n`,
+      ),
+      reason: "resource-limit",
+    },
+    {
+      filename: "oversized-entry.xlsx",
+      bytes: oversizedZipEntry,
+      reason: "resource-limit",
+    },
+    {
+      filename: "oversized-legacy.xls",
+      bytes: oversizedLegacyXls,
+      reason: "resource-limit",
+    },
+  ];
+  const fixtures: Array<Awaited<ReturnType<typeof automaticFixture>>> = [];
+  try {
+    for (const candidate of cases) {
+      const fixture = await automaticFixture(candidate.filename, candidate.bytes);
+      fixtures.push(fixture);
+      const first = await processVendorListJob(fixture.job, fixture.reader);
+      const second = await processVendorListJob(fixture.job, fixture.reader);
+      assert.equal(first.reviewReason, candidate.reason);
+      assert.equal(second.reviewItemId, first.reviewItemId);
+      const records = await db.select().from(returnedBusinessRecordsTable)
+        .where(eq(returnedBusinessRecordsTable.sourceFileId, fixture.sourceId));
+      assert.equal(records.length, 0);
+      const reviews = await db.select().from(reviewItemsTable)
+        .where(eq(reviewItemsTable.processingJobId, fixture.job.id));
+      assert.equal(reviews.length, 1);
+      assert.equal(
+        (reviews[0]!.proposedData as { reason: string }).reason,
+        candidate.reason,
+      );
+    }
+  } finally {
+    await cleanupAutomatic(fixtures);
+  }
+});
+
+test("multiple real files are ambiguous while a zero-row template does not compete", async () => {
+  const deliveryId = `${prefix}-AUTO-FILES-${randomUUID()}`;
+  const fixtures: Array<Awaited<ReturnType<typeof automaticFixture>>> = [];
+  try {
+    const first = await automaticFixture(
+      "first.csv",
+      Buffer.from("Vendor Name,Vendor Number\nFirst,1\n"),
+      deliveryId,
+    );
+    const second = await automaticFixture(
+      "second.tsv",
+      Buffer.from("Supplier Name\tSupplier ID\nSecond\t2\n"),
+      deliveryId,
+    );
+    fixtures.push(first, second);
+    const byId = new Map(fixtures.map((item) => [
+      item.sourceId,
+      { sourceFile: { ...item.source, notes: null, createdAt: new Date() },
+        bytes: item.sourceId === first.sourceId
+          ? Buffer.from("Vendor Name,Vendor Number\nFirst,1\n")
+          : Buffer.from("Supplier Name\tSupplier ID\nSecond\t2\n") },
+    ]));
+    const reader = async (id: string) => byId.get(id) ?? null;
+    const results = await Promise.all([
+      processVendorListJob(first.job, reader),
+      processVendorListJob(second.job, reader),
+    ]);
+    assert.ok(results.every((result) => result.reviewReason === "ambiguous-file"));
+    let records = await db.select().from(returnedBusinessRecordsTable)
+      .where(inArray(returnedBusinessRecordsTable.sourceFileId, [
+        first.sourceId,
+        second.sourceId,
+      ]));
+    assert.equal(records.length, 0);
+
+    await db.delete(reviewItemsTable)
+      .where(eq(reviewItemsTable.processingJobId, second.job.id));
+    await db.delete(processingJobsTable)
+      .where(eq(processingJobsTable.id, second.job.id));
+    await db.delete(deliverySourceFilesTable)
+      .where(eq(deliverySourceFilesTable.id, second.sourceId));
+    fixtures.splice(1, 1);
+    const template = await automaticFixture(
+      "template.xlsx",
+      Buffer.from(XLSX.write({
+        SheetNames: ["Template"],
+        Sheets: {
+          Template: XLSX.utils.aoa_to_sheet([
+            ["Vendor Name", "Vendor Number"],
+          ]),
+        },
+      }, { type: "buffer", bookType: "xlsx" })),
+      deliveryId,
+    );
+    fixtures.push(template);
+    const realBytes = Buffer.from("Vendor Name,Vendor Number\nFirst,1\n");
+    const templateBytes = Buffer.from(XLSX.write({
+      SheetNames: ["Template"],
+      Sheets: {
+        Template: XLSX.utils.aoa_to_sheet([
+          ["Vendor Name", "Vendor Number"],
+        ]),
+      },
+    }, { type: "buffer", bookType: "xlsx" }));
+    const noncompetingReader = async (id: string) => {
+      const item = id === first.sourceId ? first : id === template.sourceId ? template : null;
+      if (!item) return null;
+      return {
+        sourceFile: { ...item.source, notes: null, createdAt: new Date() },
+        bytes: id === first.sourceId ? realBytes : templateBytes,
+      };
+    };
+    // The prior ambiguous review remains an audit item, but retrying the same
+    // immutable job now imports once after the competing source is removed.
+    const imported = await processVendorListJob(first.job, noncompetingReader);
+    assert.equal(imported.importedRows, 1);
+    records = await db.select().from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.sourceFileId, first.sourceId));
+    assert.equal(records.length, 1);
+    const templateResult = await processVendorListJob(
+      template.job,
+      noncompetingReader,
+    );
+    assert.equal(templateResult.reviewReason, "no-valid-rows");
+  } finally {
+    await cleanupAutomatic(fixtures);
   }
 });

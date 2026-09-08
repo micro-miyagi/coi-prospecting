@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import test, { after } from "node:test";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   db, deliveriesTable, deliverySourceFilesTable, processingJobsTable,
   publicEntitiesTable, recordsRequestsTable, reviewItemsTable, pool,
-  stageOneGmailSendSettingsTable, gmailAttachmentIntakeStagesTable,
+  returnedBusinessRecordsTable, stageOneGmailSendSettingsTable,
+  gmailAttachmentIntakeStagesTable,
 } from "@workspace/db";
 import type { ParsedGmailMessage } from "./lib/gmailReplies";
 import {
@@ -16,12 +17,19 @@ import { claimNextJob, enqueueJob } from "./jobs/queue";
 import { runDefaultStageOneBackgroundPass, runStageOneGmailIntakeWorkerOnce, requireWorkerTestIsolation } from "./worker";
 import { scanStageOneGmailReplies, stageOneGmailReplyScanDependencies, STAGE_ONE_GMAIL_REPLY_SCAN_JOB_TYPE } from "./lib/stage-one-gmail-reply-scan";
 import { STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE } from "./lib/stage-one-records-requests";
-import { VENDOR_LIST_JOB_TYPE } from "./lib/vendor-list-proposals";
+import {
+  vendorListProcessingDependencies,
+  VENDOR_LIST_JOB_TYPE,
+} from "./lib/vendor-list-proposals";
 
 const original = { ...gmailReplyImportDependencies };
 const originalScan = { ...stageOneGmailReplyScanDependencies };
+const originalVendorList = { ...vendorListProcessingDependencies };
 const fakeObjects = new Map<string, Buffer>();
-let sequence = 2_000_000_000;
+let sequence =
+  1_000_000_000 +
+  (Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 7), 16) %
+    900_000_000);
 requireWorkerTestIsolation();
 
 async function fixture() {
@@ -42,8 +50,28 @@ async function fixture() {
 async function cleanup(f: Awaited<ReturnType<typeof fixture>>) {
   const deliveries = await db.select({ id: deliveriesTable.id }).from(deliveriesTable)
     .where(eq(deliveriesTable.recordsRequestId, f.requestId));
-  if (deliveries.length) await db.delete(deliverySourceFilesTable)
-    .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((x) => x.id)));
+  const sources = deliveries.length
+    ? await db.select({ id: deliverySourceFilesTable.id })
+      .from(deliverySourceFilesTable)
+      .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((x) => x.id)))
+    : [];
+  if (sources.length) {
+    const sourceJobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, sources.map((x) => x.id)));
+    if (sourceJobs.length) {
+      await db.delete(reviewItemsTable).where(
+        inArray(reviewItemsTable.processingJobId, sourceJobs.map((x) => x.id)),
+      );
+      await db.delete(processingJobsTable).where(
+        inArray(processingJobsTable.id, sourceJobs.map((x) => x.id)),
+      );
+    }
+    await db.delete(returnedBusinessRecordsTable)
+      .where(inArray(returnedBusinessRecordsTable.sourceFileId, sources.map((x) => x.id)));
+    await db.delete(deliverySourceFilesTable)
+      .where(inArray(deliverySourceFilesTable.id, sources.map((x) => x.id)));
+  }
   await db.delete(reviewItemsTable).where(eq(reviewItemsTable.relatedRecordId, f.requestId));
   await db.delete(processingJobsTable).where(eq(processingJobsTable.relatedRecordId, f.requestId));
   await db.delete(deliveriesTable).where(eq(deliveriesTable.recordsRequestId, f.requestId));
@@ -85,6 +113,13 @@ function install(messageRef: { current: ParsedGmailMessage }, unavailable = new 
     readStrongCandidates: async () => [messageRef.current],
     readFallbackCandidates: async () => [],
   });
+  vendorListProcessingDependencies.readSourceFile = async (sourceFileId) => {
+    const [sourceFile] = await db.select().from(deliverySourceFilesTable)
+      .where(eq(deliverySourceFilesTable.id, sourceFileId));
+    if (!sourceFile) return null;
+    const bytes = fakeObjects.get(sourceFile.objectPath);
+    return bytes ? { sourceFile, bytes } : null;
+  };
 }
 const isolation = { verifyExternalServicesIsolated: () => {
   if (gmailReplyImportDependencies.getMessage === original.getMessage) throw new Error("fake Gmail required");
@@ -105,7 +140,12 @@ async function intakeJob(
   });
 }
 
-after(async () => { Object.assign(gmailReplyImportDependencies, original); Object.assign(stageOneGmailReplyScanDependencies, originalScan); await pool.end(); });
+after(async () => {
+  Object.assign(gmailReplyImportDependencies, original);
+  Object.assign(stageOneGmailReplyScanDependencies, originalScan);
+  Object.assign(vendorListProcessingDependencies, originalVendorList);
+  await pool.end();
+});
 
 test("automatic exact intake stores supported files and persists reviews/partial recovery safely", async () => {
   const f = await fixture();
@@ -218,6 +258,10 @@ test("intake worker crash after source row insert is atomic and Stored legacy st
     }
   };
   try {
+    const expectedSourceId = `SRC-${createHash("sha256")
+      .update(`${ref.current.id}\0source-stage-crash`)
+      .digest("hex")
+      .toUpperCase()}`;
     const job = await enqueueJob({
       jobType: STAGE_ONE_GMAIL_INTAKE_JOB_TYPE,
       idempotencyKey: ref.current.id,
@@ -247,6 +291,11 @@ test("intake worker crash after source row insert is atomic and Stored legacy st
     assert.equal(stage!.state, "Stored");
     assert.equal(downloads, 1);
     assert.equal(uploads, 1);
+    let vendorJobs = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, VENDOR_LIST_JOB_TYPE),
+      eq(processingJobsTable.relatedRecordId, expectedSourceId),
+    ));
+    assert.equal(vendorJobs.length, 0, "rolled-back source insert does not enqueue");
 
     const secondRun = await runStageOneGmailIntakeWorkerOnce({
       jobIds: [job.id],
@@ -269,6 +318,11 @@ test("intake worker crash after source row insert is atomic and Stored legacy st
     assert.equal(downloads, 1, "Stored retry does not redownload");
     assert.equal(uploads, 1, "Stored retry does not reupload");
     assert.equal(fakeObjects.size, 1);
+    vendorJobs = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, VENDOR_LIST_JOB_TYPE),
+      eq(processingJobsTable.relatedRecordId, expectedSourceId),
+    ));
+    assert.equal(vendorJobs.length, 1);
 
     await db.update(gmailAttachmentIntakeStagesTable).set({
       state: "Stored",
@@ -290,6 +344,11 @@ test("intake worker crash after source row insert is atomic and Stored legacy st
     assert.equal(downloads, 1, "legacy reconciliation does not download");
     assert.equal(uploads, 1, "legacy reconciliation does not upload");
     assert.equal(fakeObjects.size, 1, "legacy reconciliation leaves one object");
+    vendorJobs = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, VENDOR_LIST_JOB_TYPE),
+      eq(processingJobsTable.relatedRecordId, expectedSourceId),
+    ));
+    assert.equal(vendorJobs.length, 1, "reconciliation does not duplicate vendor job");
   } finally {
     await cleanup(f);
     fakeObjects.clear();
@@ -559,9 +618,11 @@ test("default background pass paused outgoing imports scoped inbound and preserv
   const f = await fixture();
   const unrelated = [await fixture(), await fixture(), await fixture()];
   const ref = { current: message(f.requestId, [
-    { attachmentId: "pass-pdf", filename: "pass.pdf", contentType: "application/pdf", sizeBytes: 8 },
+    { attachmentId: "pass-csv", filename: "pass.csv", contentType: "text/csv", sizeBytes: 55 },
   ]) };
   install(ref);
+  gmailReplyImportDependencies.downloadAttachment = async () =>
+    Buffer.from("Vendor Name,Vendor Number\n Same-cycle Vendor , 0009 \n");
   try {
     const [before] = await db.select().from(stageOneGmailSendSettingsTable)
       .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
@@ -637,6 +698,11 @@ test("default background pass paused outgoing imports scoped inbound and preserv
     const imported = await db.select().from(deliveriesTable)
       .where(eq(deliveriesTable.gmailMessageId, ref.current.id));
     assert.equal(imported.length, 1);
+    const vendorRecords = await db.select().from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.recordsRequestId, f.requestId));
+    assert.equal(vendorRecords.length, 1);
+    assert.equal(vendorRecords[0]!.businessName, " Same-cycle Vendor ");
+    assert.equal(vendorRecords[0]!.vendorNumber, " 0009 ");
     const [jobsAfter, requestsAfter, entitiesAfter, reviewsAfter] =
       await Promise.all([
         db.select().from(processingJobsTable)

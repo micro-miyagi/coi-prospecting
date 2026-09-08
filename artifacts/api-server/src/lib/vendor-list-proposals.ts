@@ -15,9 +15,13 @@ import { enqueueJob } from "../jobs/queue";
 import { createReviewItem } from "./review-items";
 import { parseCsvRecords } from "./csv";
 import { readVerifiedSourceFile } from "./source-files";
+import * as XLSX from "xlsx";
 
 export const VENDOR_LIST_JOB_TYPE = "stage-one-vendor-list";
 export const VENDOR_LIST_REVIEW_TYPE = "stage-one-vendor-list";
+export const vendorListProcessingDependencies = {
+  readSourceFile: readVerifiedSourceFile,
+};
 
 export class VendorListError extends Error {
   constructor(
@@ -68,6 +72,78 @@ export interface VendorListColumnSelection {
 }
 
 type SelectExecutor = Pick<typeof db, "select">;
+type JobExecutor = Pick<typeof db, "insert" | "select">;
+
+const AUTOMATIC_EXTENSIONS = new Set(["csv", "tsv", "xls", "xlsx"]);
+const MAX_AUTOMATIC_SPREADSHEET_BYTES = 25 * 1024 * 1024;
+// Legacy BIFF parsing has fewer structural limits than XLSX; keep its input
+// small before handing bytes to the parser.
+const MAX_LEGACY_XLS_BYTES = 5 * 1024 * 1024;
+const MAX_XLSX_ZIP_ENTRIES = 2_000;
+const MAX_XLSX_ENTRY_BYTES = 50 * 1024 * 1024;
+const MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
+const MAX_WORKBOOK_SHEETS = 20;
+const MAX_WORKSHEET_ROWS = 100_000;
+const MAX_WORKSHEET_COLUMNS = 256;
+const MAX_WORKBOOK_CELLS = 1_000_000;
+const MAX_CELL_TEXT_LENGTH = 10_000;
+const NAME_HEADER_ALIASES = new Set([
+  "vendorname",
+  "suppliername",
+  "payeename",
+  "businessname",
+  "legalname",
+]);
+const NUMBER_HEADER_ALIASES = new Set([
+  "vendornumber",
+  "vendorno",
+  "vendorid",
+  "suppliernumber",
+  "supplierno",
+  "supplierid",
+  "payeenumber",
+  "payeeno",
+  "payeeid",
+]);
+
+function extension(filename: string) {
+  const dot = filename.lastIndexOf(".");
+  return dot < 0 ? "" : filename.slice(dot + 1).toLowerCase();
+}
+
+function normalizedHeader(value: string) {
+  return value.trim().toLowerCase().replaceAll("#", "number")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Enqueues the generation committed by Gmail intake. This deliberately does no
+ * object I/O so it can share the source-file commit transaction.
+ */
+export function enqueueAutomaticVendorListProcessing(
+  source: {
+    id: string;
+    deliveryId: string;
+    storageGeneration: string;
+    sha256: string;
+  },
+  executor: JobExecutor = db,
+) {
+  return enqueueJob({
+    jobType: VENDOR_LIST_JOB_TYPE,
+    idempotencyKey:
+      `automatic:${source.id}:${source.storageGeneration}:${source.sha256}`,
+    relatedRecordType: "source_file",
+    relatedRecordId: source.id,
+    payload: {
+      automatic: true,
+      sourceFileId: source.id,
+      deliveryId: source.deliveryId,
+      expectedGeneration: source.storageGeneration,
+      expectedSha256: source.sha256,
+    },
+  }, executor);
+}
 
 async function sourceContext(
   sourceFileId: string,
@@ -150,6 +226,17 @@ export async function enqueueVendorListPreparation(
       context.storageGeneration !== verified.sourceFile.storageGeneration
     ) {
       throw new VendorListError("Source File changed before queueing.", 409);
+    }
+    const alreadyImported = await tx
+      .select({ id: returnedBusinessRecordsTable.id })
+      .from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.sourceFileId, sourceFileId))
+      .limit(1);
+    if (alreadyImported.length) {
+      throw new VendorListError(
+        "This Source File already has an approved Vendor List.",
+        409,
+      );
     }
     const idempotencyKey = proposalIdempotencyKey(
       sourceFileId,
@@ -337,6 +424,652 @@ export function parseVendorListCsv(
   };
 }
 
+interface AutomaticSheet {
+  name: string;
+  rows: Array<{ rowNumber: number; values: string[]; blank: boolean }>;
+}
+
+interface AutomaticInspection {
+  sheet: AutomaticSheet;
+  header: AutomaticSheet["rows"][number];
+  nameColumn: VendorListHeader;
+  numberColumn: VendorListHeader;
+  report: ReturnType<typeof parseAutomaticRows>;
+}
+
+class AutomaticReviewRequired extends Error {
+  constructor(
+    readonly reason: string,
+    message: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+function resourceLimit(message: string, details: Record<string, unknown> = {}) {
+  return new AutomaticReviewRequired("resource-limit", message, details);
+}
+
+function assertSourceSize(bytes: Buffer) {
+  if (bytes.byteLength > MAX_AUTOMATIC_SPREADSHEET_BYTES) {
+    throw resourceLimit(
+      `Spreadsheet exceeds the ${MAX_AUTOMATIC_SPREADSHEET_BYTES / 1024 / 1024} MiB automatic-processing limit.`,
+      { sizeBytes: bytes.byteLength, maxSizeBytes: MAX_AUTOMATIC_SPREADSHEET_BYTES },
+    );
+  }
+}
+
+function assertLegacyXlsSize(bytes: Buffer) {
+  if (bytes.byteLength > MAX_LEGACY_XLS_BYTES) {
+    throw resourceLimit(
+      `Legacy XLS exceeds the ${MAX_LEGACY_XLS_BYTES / 1024 / 1024} MiB automatic-processing limit.`,
+      {
+        sizeBytes: bytes.byteLength,
+        maxSizeBytes: MAX_LEGACY_XLS_BYTES,
+        format: "xls",
+      },
+    );
+  }
+}
+
+/** Reads only ZIP central-directory metadata; no entry is inflated here. */
+function assertSafeXlsxZip(bytes: Buffer) {
+  const searchStart = Math.max(0, bytes.length - 65_557);
+  let eocd = -1;
+  for (let offset = bytes.length - 22; offset >= searchStart; offset -= 1) {
+    if (bytes.readUInt32LE(offset) === 0x06054b50) {
+      eocd = offset;
+      break;
+    }
+  }
+  if (eocd < 0 || eocd + 22 > bytes.length) {
+    throw new Error("The XLSX ZIP central directory is missing.");
+  }
+  const entries = bytes.readUInt16LE(eocd + 10);
+  const centralSize = bytes.readUInt32LE(eocd + 12);
+  const centralOffset = bytes.readUInt32LE(eocd + 16);
+  if (
+    entries === 0xffff ||
+    centralSize === 0xffffffff ||
+    centralOffset === 0xffffffff
+  ) {
+    throw resourceLimit("ZIP64 XLSX files require manual review.");
+  }
+  if (entries > MAX_XLSX_ZIP_ENTRIES) {
+    throw resourceLimit("XLSX contains too many ZIP entries.", {
+      entries,
+      maxEntries: MAX_XLSX_ZIP_ENTRIES,
+    });
+  }
+  if (
+    centralOffset > bytes.length ||
+    centralSize > bytes.length - centralOffset ||
+    centralOffset + centralSize > eocd
+  ) {
+    throw new Error("The XLSX ZIP central directory is invalid.");
+  }
+  let offset = centralOffset;
+  let totalUncompressed = 0;
+  for (let index = 0; index < entries; index += 1) {
+    if (offset + 46 > bytes.length || bytes.readUInt32LE(offset) !== 0x02014b50) {
+      throw new Error("The XLSX ZIP entry metadata is invalid.");
+    }
+    const flags = bytes.readUInt16LE(offset + 8);
+    const compressedBytes = bytes.readUInt32LE(offset + 20);
+    const uncompressedBytes = bytes.readUInt32LE(offset + 24);
+    const nameLength = bytes.readUInt16LE(offset + 28);
+    const extraLength = bytes.readUInt16LE(offset + 30);
+    const commentLength = bytes.readUInt16LE(offset + 32);
+    if (flags & 0x1) throw new Error("Encrypted XLSX entries are unreadable.");
+    if (
+      compressedBytes === 0xffffffff ||
+      uncompressedBytes === 0xffffffff
+    ) {
+      throw resourceLimit("ZIP64 XLSX entries require manual review.");
+    }
+    if (uncompressedBytes > MAX_XLSX_ENTRY_BYTES) {
+      throw resourceLimit("An XLSX ZIP entry is too large.", {
+        entry: index + 1,
+        uncompressedBytes,
+        maxEntryBytes: MAX_XLSX_ENTRY_BYTES,
+      });
+    }
+    totalUncompressed += uncompressedBytes;
+    if (totalUncompressed > MAX_XLSX_UNCOMPRESSED_BYTES) {
+      throw resourceLimit("XLSX expands beyond the automatic-processing limit.", {
+        totalUncompressedBytes: totalUncompressed,
+        maxUncompressedBytes: MAX_XLSX_UNCOMPRESSED_BYTES,
+      });
+    }
+    const next = offset + 46 + nameLength + extraLength + commentLength;
+    if (next > centralOffset + centralSize || next <= offset) {
+      throw new Error("The XLSX ZIP entry lengths are invalid.");
+    }
+    offset = next;
+  }
+}
+
+function delimitedSheet(bytes: Buffer, delimiter: "," | "\t", name: string) {
+  const text = bytes.toString("utf8");
+  if (
+    text.includes("\uFFFD") ||
+    text.includes("\0") ||
+    /[\u0001-\u0008\u000B\u000C\u000E-\u001F]/.test(text)
+  ) {
+    throw new Error("The text file is not valid UTF-8.");
+  }
+  if (delimiter === ",") {
+    const parsed = parseCsvRecords(text);
+    if (parsed.errors.length) throw new Error(parsed.errors.join(" "));
+    return assertBoundedDelimitedSheet({ name, rows: parsed.records });
+  }
+  const parsed = parseCsvRecords(text, "\t");
+  if (parsed.errors.length) throw new Error(parsed.errors.join(" "));
+  return assertBoundedDelimitedSheet({ name, rows: parsed.records });
+}
+
+function assertBoundedDelimitedSheet(sheet: AutomaticSheet) {
+  if (sheet.rows.length > MAX_WORKSHEET_ROWS) {
+    throw resourceLimit(`${sheet.name} file has too many rows.`, {
+      rows: sheet.rows.length,
+      maxRows: MAX_WORKSHEET_ROWS,
+    });
+  }
+  let cells = 0;
+  for (const row of sheet.rows) {
+    if (row.values.length > MAX_WORKSHEET_COLUMNS) {
+      throw resourceLimit(`${sheet.name} file has too many columns.`, {
+        row: row.rowNumber,
+        columns: row.values.length,
+        maxColumns: MAX_WORKSHEET_COLUMNS,
+      });
+    }
+    cells += row.values.length;
+    if (cells > MAX_WORKBOOK_CELLS) {
+      throw resourceLimit(`${sheet.name} file has too many cells.`, {
+        cells,
+        maxCells: MAX_WORKBOOK_CELLS,
+      });
+    }
+    const oversized = row.values.findIndex(
+      (value) => value.length > MAX_CELL_TEXT_LENGTH,
+    );
+    if (oversized >= 0) {
+      throw resourceLimit(`${sheet.name} file contains oversized cell text.`, {
+        row: row.rowNumber,
+        column: oversized + 1,
+        maxCellTextLength: MAX_CELL_TEXT_LENGTH,
+      });
+    }
+  }
+  return sheet;
+}
+
+function workbookSheet(sheet: XLSX.WorkSheet, name: string): AutomaticSheet {
+  const reference = sheet["!ref"];
+  if (reference) {
+    let range: XLSX.Range;
+    try {
+      range = XLSX.utils.decode_range(reference);
+    } catch {
+      throw new Error(`Worksheet "${name}" has an invalid range.`);
+    }
+    const rowCount = range.e.r - range.s.r + 1;
+    const columnCount = range.e.c - range.s.c + 1;
+    if (rowCount > MAX_WORKSHEET_ROWS) {
+      throw resourceLimit(`Worksheet "${name}" has too many rows.`, {
+        worksheetName: name,
+        rows: rowCount,
+        maxRows: MAX_WORKSHEET_ROWS,
+      });
+    }
+    if (columnCount > MAX_WORKSHEET_COLUMNS) {
+      throw resourceLimit(`Worksheet "${name}" has too many columns.`, {
+        worksheetName: name,
+        columns: columnCount,
+        maxColumns: MAX_WORKSHEET_COLUMNS,
+      });
+    }
+  }
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    raw: false,
+    defval: "",
+    blankrows: true,
+  });
+  return {
+    name,
+    rows: matrix.map((values, index) => {
+      const text = values.map((value) => value == null ? "" : String(value));
+      return {
+        rowNumber: index + 1,
+        values: text,
+        blank: text.every((value) => value.trim() === ""),
+      };
+    }),
+  };
+}
+
+function automaticSheets(filename: string, bytes: Buffer): AutomaticSheet[] {
+  const ext = extension(filename);
+  assertSourceSize(bytes);
+  if (ext === "csv") return [delimitedSheet(bytes, ",", "CSV")];
+  if (ext === "tsv") return [delimitedSheet(bytes, "\t", "TSV")];
+  if (ext !== "xls" && ext !== "xlsx") {
+    throw new AutomaticReviewRequired(
+      "unsupported-file-type",
+      `Unsupported vendor-list file type .${ext || "(none)"}.`,
+      { extension: ext || null },
+    );
+  }
+  if (ext === "xls") assertLegacyXlsSize(bytes);
+  const hasXlsSignature =
+    bytes.length >= 8 &&
+    bytes.subarray(0, 8).equals(
+      Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    );
+  const hasZipSignature =
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    [0x03, 0x05, 0x07].includes(bytes[2]!) &&
+    [0x04, 0x06, 0x08].includes(bytes[3]!);
+  if ((ext === "xls" && !hasXlsSignature) || (ext === "xlsx" && !hasZipSignature)) {
+    throw new Error(`The .${ext} file signature is invalid.`);
+  }
+  if (ext === "xlsx") assertSafeXlsxZip(bytes);
+  const workbook = XLSX.read(bytes, {
+    type: "buffer",
+    raw: false,
+    cellText: true,
+    cellDates: false,
+    sheetRows: MAX_WORKSHEET_ROWS + 1,
+  });
+  if (workbook.SheetNames.length > MAX_WORKBOOK_SHEETS) {
+    throw resourceLimit("Workbook contains too many worksheets.", {
+      sheets: workbook.SheetNames.length,
+      maxSheets: MAX_WORKBOOK_SHEETS,
+    });
+  }
+  let cells = 0;
+  for (const name of workbook.SheetNames) {
+    const sheet = workbook.Sheets[name]!;
+    for (const [address, cell] of Object.entries(sheet)) {
+      if (address.startsWith("!")) continue;
+      cells += 1;
+      if (cells > MAX_WORKBOOK_CELLS) {
+        throw resourceLimit("Workbook contains too many populated cells.", {
+          cells,
+          maxCells: MAX_WORKBOOK_CELLS,
+        });
+      }
+      const text = cell?.w ?? cell?.v;
+      if (text != null && String(text).length > MAX_CELL_TEXT_LENGTH) {
+        throw resourceLimit(`Worksheet "${name}" contains oversized cell text.`, {
+          worksheetName: name,
+          cell: address,
+          maxCellTextLength: MAX_CELL_TEXT_LENGTH,
+        });
+      }
+    }
+  }
+  return workbook.SheetNames.map((name) =>
+    workbookSheet(workbook.Sheets[name]!, name)
+  );
+}
+
+function inspectAutomaticSheet(sheet: AutomaticSheet) {
+  const header = sheet.rows.find((row) => !row.blank);
+  if (!header) return { kind: "empty" as const };
+  const headers = header.values.map((name, index) => ({ index, name }));
+  const names = headers.filter((item) =>
+    NAME_HEADER_ALIASES.has(normalizedHeader(item.name))
+  );
+  const numbers = headers.filter((item) =>
+    NUMBER_HEADER_ALIASES.has(normalizedHeader(item.name))
+  );
+  if (
+    names.length !== 1 ||
+    numbers.length !== 1 ||
+    names[0]!.index === numbers[0]!.index
+  ) {
+    return {
+      kind: "unclear" as const,
+      headerRow: header.rowNumber,
+      headers: headers.map((item) => item.name),
+      vendorNameMatches: names.map((item) => item.name),
+      vendorNumberMatches: numbers.map((item) => item.name),
+    };
+  }
+  return {
+    kind: "clear" as const,
+    header,
+    nameColumn: names[0]!,
+    numberColumn: numbers[0]!,
+  };
+}
+
+function parseAutomaticRows(
+  sheet: AutomaticSheet,
+  header: AutomaticSheet["rows"][number],
+  nameColumn: VendorListHeader,
+  numberColumn: VendorListHeader,
+) {
+  const rows: VendorListRow[] = [];
+  let blankRows = 0;
+  for (const record of sheet.rows) {
+    if (record.rowNumber <= header.rowNumber) continue;
+    if (record.blank) {
+      blankRows += 1;
+      continue;
+    }
+    const vendorName = record.values[nameColumn.index] ?? "";
+    const vendorNumber = record.values[numberColumn.index] ?? "";
+    const errors: string[] = [];
+    if (!vendorName.trim()) errors.push("Vendor name is required.");
+    if (!vendorNumber.trim()) errors.push("Vendor number is required.");
+    rows.push({
+      rowNumber: record.rowNumber,
+      vendorName,
+      vendorNumber,
+      valid: errors.length === 0,
+      errors,
+    });
+  }
+  const validRows = rows.filter((row) => row.valid).length;
+  return {
+    rows,
+    totalRows: rows.length + blankRows,
+    validRows,
+    blankRows,
+    invalidRows: rows.length - validRows,
+  };
+}
+
+function inspectAutomaticFile(filename: string, bytes: Buffer): AutomaticInspection {
+  const sheets = automaticSheets(filename, bytes);
+  const inspected = sheets.map((sheet) => ({
+    sheet,
+    mapping: inspectAutomaticSheet(sheet),
+  }));
+  const mapped = inspected.filter((item) => item.mapping.kind === "clear");
+  const real = mapped.filter((item) => {
+    const mapping = item.mapping;
+    return mapping.kind === "clear" &&
+      parseAutomaticRows(
+        item.sheet,
+        mapping.header,
+        mapping.nameColumn,
+        mapping.numberColumn,
+      ).rows.length > 0;
+  });
+  const clear = real.length ? real : mapped;
+  if (clear.length !== 1) {
+    const reason = real.length > 1
+      ? "ambiguous-worksheet"
+      : sheets.length > 1
+        ? "unclear-worksheet"
+        : "unclear-columns";
+    throw new AutomaticReviewRequired(
+      reason,
+      real.length > 1
+        ? "More than one worksheet has a clear vendor-list mapping."
+        : sheets.length > 1
+          ? "No worksheet has one clear vendor-list mapping."
+          : "Vendor name and vendor number columns are not uniquely clear.",
+      {
+        worksheets: inspected.map(({ sheet, mapping }) => ({
+          name: sheet.name,
+          mapping,
+        })),
+      },
+    );
+  }
+  const candidate = clear[0]!;
+  const mapping = candidate.mapping;
+  if (mapping.kind !== "clear") throw new Error("Unreachable mapping state.");
+  return {
+    sheet: candidate.sheet,
+    header: mapping.header,
+    nameColumn: mapping.nameColumn,
+    numberColumn: mapping.numberColumn,
+    report: parseAutomaticRows(
+      candidate.sheet,
+      mapping.header,
+      mapping.nameColumn,
+      mapping.numberColumn,
+    ),
+  };
+}
+
+async function automaticReview(
+  job: ProcessingJob,
+  context: NonNullable<Awaited<ReturnType<typeof sourceContext>>>,
+  reason: string,
+  summary: string,
+  details: Record<string, unknown> = {},
+) {
+  const review = await createReviewItem({
+    reviewType: VENDOR_LIST_REVIEW_TYPE,
+    idempotencyKey:
+      `${context.sourceFileId}:${context.storageGeneration}:${reason}`,
+    processingJobId: job.id,
+    relatedRecordType: "records_request",
+    relatedRecordId: context.recordsRequestId,
+    summary: `Vendor List from ${context.originalFilename}: ${summary}`,
+    proposedData: {
+      version: 2,
+      automatic: true,
+      reason,
+      custodian: context.custodian,
+      publicEntityId: context.publicEntityId,
+      recordsRequestId: context.recordsRequestId,
+      requestTitle: context.requestTitle,
+      deliveryId: context.deliveryId,
+      sourceFileId: context.sourceFileId,
+      sourceFileName: context.originalFilename,
+      sourceFileGeneration: context.storageGeneration,
+      sourceFileSha256: context.sha256,
+      totalRows: 0,
+      validRows: 0,
+      blankRows: 0,
+      invalidRows: 0,
+      rows: [],
+      ...details,
+    },
+  });
+  return { reviewItemId: review.id, reviewReason: reason };
+}
+
+async function createAndApproveAutomaticVendorList(
+  job: ProcessingJob,
+  context: NonNullable<Awaited<ReturnType<typeof sourceContext>>>,
+  inspection: AutomaticInspection,
+) {
+  const proposal: VendorListProposal & {
+    automatic: true;
+    worksheetName: string;
+    sourceFormat: string;
+  } = {
+    version: 2,
+    automatic: true,
+    custodian: context.custodian,
+    publicEntityId: context.publicEntityId,
+    recordsRequestId: context.recordsRequestId,
+    requestTitle: context.requestTitle,
+    deliveryId: context.deliveryId,
+    sourceFileId: context.sourceFileId,
+    sourceFileName: context.originalFilename,
+    sourceFileSha256: context.sha256,
+    sourceFileGeneration: context.storageGeneration,
+    worksheetName: inspection.sheet.name,
+    sourceFormat: extension(context.originalFilename).toUpperCase(),
+    vendorNameColumn: inspection.nameColumn,
+    vendorNumberColumn: inspection.numberColumn,
+    ...inspection.report,
+  };
+  const review = await createReviewItem({
+    reviewType: VENDOR_LIST_REVIEW_TYPE,
+    idempotencyKey: job.idempotencyKey,
+    processingJobId: job.id,
+    relatedRecordType: "records_request",
+    relatedRecordId: context.recordsRequestId,
+    summary: `Vendor List from ${context.originalFilename}`,
+    proposedData: proposal as unknown as Record<string, unknown>,
+  });
+  if (review.status === "Resolved") {
+    const records = await db.select({ id: returnedBusinessRecordsTable.id })
+      .from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.sourceFileId, context.sourceFileId));
+    return {
+      reviewItemId: review.id,
+      importedRows: records.length,
+      alreadyImported: true,
+    };
+  }
+  try {
+    const resolved = await approveVendorList(
+      review.id,
+      "Automatically approved: uniquely clear vendor-list file, worksheet, and columns.",
+    );
+    return {
+      reviewItemId: resolved.id,
+      importedRows: inspection.report.validRows,
+      alreadyImported: false,
+    };
+  } catch (error) {
+    const [current] = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.id, review.id));
+    if (current?.status === "Resolved") {
+      const records = await db.select({ id: returnedBusinessRecordsTable.id })
+        .from(returnedBusinessRecordsTable)
+        .where(eq(returnedBusinessRecordsTable.sourceFileId, context.sourceFileId));
+      return {
+        reviewItemId: current.id,
+        importedRows: records.length,
+        alreadyImported: true,
+      };
+    }
+    throw error;
+  }
+}
+
+async function processAutomaticVendorListJob(
+  job: ProcessingJob,
+  readSourceFile: typeof readVerifiedSourceFile,
+) {
+  const sourceFileId = stringPayload(job.payload, "sourceFileId");
+  const expectedGeneration = stringPayload(job.payload, "expectedGeneration");
+  const expectedSha256 = stringPayload(job.payload, "expectedSha256");
+  const verified = await readSourceFile(sourceFileId);
+  if (!verified) throw new VendorListError("Source file not found", 404);
+  const context = await sourceContext(sourceFileId, verified.sourceFile.deliveryId);
+  if (!context) throw new VendorListError("Source File evidence chain not found.", 404);
+  if (
+    context.storageGeneration !== expectedGeneration ||
+    context.sha256 !== expectedSha256 ||
+    verified.sourceFile.storageGeneration !== expectedGeneration ||
+    verified.sourceFile.sha256 !== expectedSha256
+  ) {
+    throw new VendorListError("Source File metadata changed before processing.", 409);
+  }
+  if (!AUTOMATIC_EXTENSIONS.has(extension(context.originalFilename))) {
+    return automaticReview(
+      job,
+      context,
+      "unsupported-file-type",
+      "unsupported file type; CSV, TSV, XLS, or XLSX is required",
+      { extension: extension(context.originalFilename) || null },
+    );
+  }
+  let inspection: AutomaticInspection;
+  try {
+    inspection = inspectAutomaticFile(context.originalFilename, verified.bytes);
+  } catch (error) {
+    if (error instanceof AutomaticReviewRequired) {
+      return automaticReview(job, context, error.reason, error.message, error.details);
+    }
+    return automaticReview(
+      job,
+      context,
+      "unreadable-file",
+      "file could not be read as a spreadsheet",
+      { error: error instanceof Error ? error.message : String(error) },
+    );
+  }
+  const siblingSources = (await db.select({
+    id: deliverySourceFilesTable.id,
+    originalFilename: deliverySourceFilesTable.originalFilename,
+  }).from(deliverySourceFilesTable).where(
+    eq(deliverySourceFilesTable.deliveryId, context.deliveryId),
+  )).sort((left, right) =>
+    left.originalFilename.localeCompare(right.originalFilename) ||
+    left.id.localeCompare(right.id)
+  );
+  const clearFiles = inspection.report.rows.length > 0
+    ? [context.originalFilename]
+    : [];
+  for (const sibling of siblingSources) {
+    if (
+      sibling.id === sourceFileId ||
+      !AUTOMATIC_EXTENSIONS.has(extension(sibling.originalFilename))
+    ) continue;
+    try {
+      const siblingFile = await readSourceFile(sibling.id);
+      if (siblingFile) {
+        const siblingInspection = inspectAutomaticFile(
+          sibling.originalFilename,
+          siblingFile.bytes,
+        );
+        if (siblingInspection.report.rows.length > 0) {
+          clearFiles.push(sibling.originalFilename);
+        }
+      }
+    } catch {
+      // An unclear sibling is handled by its own job and cannot block this list.
+    }
+  }
+  if (inspection.report.rows.length > 0 && clearFiles.length > 1) {
+    return automaticReview(
+      job,
+      context,
+      "ambiguous-file",
+      "more than one attached file has a clear vendor-list mapping",
+      { candidateFiles: clearFiles },
+    );
+  }
+  if (inspection.report.invalidRows > 0) {
+    const invalid = inspection.report.rows.filter((row) => !row.valid);
+    return automaticReview(
+      job,
+      context,
+      "invalid-rows",
+      `nonblank rows are incomplete or invalid (${invalid.map((row) => row.rowNumber).join(", ")})`,
+      {
+        worksheetName: inspection.sheet.name,
+        vendorNameColumn: inspection.nameColumn,
+        vendorNumberColumn: inspection.numberColumn,
+        ...inspection.report,
+      },
+    );
+  }
+  if (inspection.report.validRows === 0) {
+    return automaticReview(
+      job,
+      context,
+      "no-valid-rows",
+      "list contains no valid nonblank rows",
+      { worksheetName: inspection.sheet.name, ...inspection.report },
+    );
+  }
+  return {
+    ...(await createAndApproveAutomaticVendorList(job, context, inspection)),
+    blankRows: inspection.report.blankRows,
+    worksheetName: inspection.sheet.name,
+  };
+}
+
 function proposalIdempotencyKey(
   sourceFileId: string,
   generation: string,
@@ -414,8 +1147,11 @@ function stringPayload(payload: Record<string, unknown>, key: string) {
 
 export async function processVendorListJob(
   job: ProcessingJob,
-  readSourceFile = readVerifiedSourceFile,
-) {
+  readSourceFile = vendorListProcessingDependencies.readSourceFile,
+): Promise<any> {
+  if (job.payload.automatic === true) {
+    return processAutomaticVendorListJob(job, readSourceFile);
+  }
   const sourceFileId = stringPayload(job.payload, "sourceFileId");
   const expectedGeneration = stringPayload(job.payload, "expectedGeneration");
   const expectedSha256 = stringPayload(job.payload, "expectedSha256");
@@ -648,6 +1384,17 @@ export async function approveVendorList(reviewItemId: string, notes?: string | n
     ) {
       throw new VendorListError("Vendor List Source File changed.", 409);
     }
+    const existingRecords = await tx
+      .select({ id: returnedBusinessRecordsTable.id })
+      .from(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.sourceFileId, proposal.sourceFileId))
+      .limit(1);
+    if (existingRecords.length) {
+      throw new VendorListError(
+        "This Source File already has an imported Vendor List.",
+        409,
+      );
+    }
     const ids = proposal.rows.map(() => `RBR-${randomUUID().toUpperCase()}`);
     if (proposal.rows.length > 0) {
       await tx.insert(returnedBusinessRecordsTable).values(
@@ -659,7 +1406,13 @@ export async function approveVendorList(reviewItemId: string, notes?: string | n
           sourceFileId: proposal.sourceFileId,
           businessName: row.vendorName,
           vendorNumber: row.vendorNumber,
-          sourceLocation: `CSV row ${row.rowNumber}`,
+          sourceLocation: `${
+            typeof (proposal as VendorListProposal & { worksheetName?: unknown })
+              .worksheetName === "string"
+              ? (proposal as VendorListProposal & { worksheetName: string })
+                .worksheetName
+              : "CSV"
+          } row ${row.rowNumber}`,
         })),
       );
     }

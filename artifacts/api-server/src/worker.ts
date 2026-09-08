@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { db, pool, processingJobsTable, recordsRequestsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
+import { db, deliveriesTable, deliverySourceFilesTable, pool, processingJobsTable, recordsRequestsTable, stageOneGmailSendSettingsTable } from "@workspace/db";
 import { logger as defaultLogger } from "./lib/logger";
 import {
   prepareAutomaticStageOneRequest,
@@ -523,8 +523,7 @@ export async function runStageOneGmailIntakeWorkerOnce(
 
 /**
  * Runs only the bounded inbound Stage 1 reply scan and intake queue drain.
- * It intentionally excludes preparation, sending, vendor-list, and every
- * other job type.
+ * It intentionally excludes preparation, sending, and every other job type.
  */
 export async function runStageOneInboundReplyPass(
   options: Omit<RunOnceOptions, "jobType" | "handlers"> & {
@@ -546,7 +545,7 @@ export async function runStageOneInboundReplyPass(
   };
 }
 
-/** Executes queued Vendor List parsing without creating authoritative records. */
+/** Executes queued Vendor List parsing/import and review routing. */
 export async function runVendorListWorkerOnce(
   options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
 ) {
@@ -616,6 +615,32 @@ export async function runDefaultStageOneBackgroundPass(
   }
   let scoped = { ...options, jobIds: scopedIds };
   const intake = await runStageOneGmailIntakeWorkerOnce(scoped);
+  let vendorScoped = scoped;
+  if (options.testIsolation) {
+    const jobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .innerJoin(
+        deliverySourceFilesTable,
+        eq(processingJobsTable.relatedRecordId, deliverySourceFilesTable.id),
+      )
+      .innerJoin(
+        deliveriesTable,
+        eq(deliverySourceFilesTable.deliveryId, deliveriesTable.id),
+      )
+      .where(and(
+        eq(processingJobsTable.jobType, VENDOR_LIST_JOB_TYPE),
+        inArray(deliveriesTable.recordsRequestId, [...options.testRequestIds!]),
+      ));
+    vendorScoped = { ...options, jobIds: jobs.map((job) => job.id) };
+  }
+  const vendorLists =
+    options.testIsolation && !vendorScoped.jobIds?.length
+      ? { workerId: scan.workerId, processed: 0 }
+      : await runVendorListWorkerOnce({
+          ...vendorScoped,
+          maxJobs: options.maxJobs ?? 1000,
+          maxRuntimeMs: options.maxRuntimeMs ?? 10 * 60 * 1000,
+        });
   const preparation = await runStageOneGmailPreparationWorkerOnce(scoped);
   if (options.testIsolation) {
     const jobs = await db.select({ id: processingJobsTable.id })
@@ -631,6 +656,7 @@ export async function runDefaultStageOneBackgroundPass(
   return {
     workerId: scan.workerId,
     processed:
-      scan.processed + intake.processed + preparation.processed + sending.processed,
+      scan.processed + intake.processed + vendorLists.processed +
+      preparation.processed + sending.processed,
   };
 }

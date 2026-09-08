@@ -9,7 +9,10 @@ export interface ParsedCsvRecords {
   errors: string[];
 }
 
-export function parseCsvRecords(csv: string): ParsedCsvRecords {
+export function parseCsvRecords(
+  csv: string,
+  delimiter: "," | "\t" = ",",
+): ParsedCsvRecords {
   const input = csv.replace(/^\uFEFF/, "");
   const records: CsvRecord[] = [];
   const errors: string[] = [];
@@ -54,7 +57,7 @@ export function parseCsvRecords(csv: string): ParsedCsvRecords {
     if (character === '"' && field.length === 0) {
       inQuotes = true;
       sawContent = true;
-    } else if (character === ",") {
+    } else if (character === delimiter) {
       row.push(field);
       field = "";
       sawContent = true;
