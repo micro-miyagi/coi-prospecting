@@ -64,3 +64,12 @@ test("Vendor List proposals have narrowly scoped preparation and decision contro
   assert.match(vendorReview, /Selected name column/);
   assert.match(vendorReview, /Selected number column/);
 });
+
+test("Custodian recovery reads Wouter query parameters separately from the pathname", async () => {
+  const detail = await source("./pages/public-entity-detail.tsx");
+
+  assert.match(detail, /useSearch/);
+  assert.match(detail, /const search = useSearch\(\)/);
+  assert.match(detail, /new URLSearchParams\(search\)/);
+  assert.doesNotMatch(detail, /location\.split\(['"]\?['"]\)/);
+});

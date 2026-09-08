@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarDays, CheckCircle2, Edit3, ExternalLink, Mail, MapPin, PencilLine, UserRound } from 'lucide-react';
-import { Link, useLocation, useParams } from 'wouter';
+import { Link, useLocation, useParams, useSearch } from 'wouter';
 import {
   getGetPublicEntityQueryKey,
   getGetReviewItemQueryKey,
@@ -30,8 +30,8 @@ function formatLocation(entity: PublicEntity) {
   return [entity.city, entity.state].filter(Boolean).join(', ');
 }
 
-function reviewOrRequestReturnTo(location: string) {
-  const rawReturnTo = new URLSearchParams(location.split('?')[1] ?? '').get('returnTo');
+function reviewOrRequestReturnTo(search: string) {
+  const rawReturnTo = new URLSearchParams(search).get('returnTo');
   if (!rawReturnTo || !/^\/(?:review-items|records-requests)\//.test(rawReturnTo)) return null;
   return rawReturnTo;
 }
@@ -100,11 +100,12 @@ function DetailView({ entity, onEdit }: { entity: PublicEntity; onEdit: () => vo
 
 export default function PublicEntityDetail() {
   const params = useParams<{ id: string }>();
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const queryClient = useQueryClient();
   const id = params.id ?? '';
-  const returnTo = reviewOrRequestReturnTo(location);
-  const shouldEditContact = new URLSearchParams(location.split('?')[1] ?? '').get('edit') === 'contact';
+  const returnTo = reviewOrRequestReturnTo(search);
+  const shouldEditContact = new URLSearchParams(search).get('edit') === 'contact';
   const { data: entity, isLoading, isError, refetch } = useGetPublicEntity(id);
   const [editing, setEditing] = useState(() => shouldEditContact);
   const updateEntity = useUpdatePublicEntity();
