@@ -1,6 +1,6 @@
 import { createInsertSchema } from "drizzle-zod";
 import { sql } from "drizzle-orm";
-import { date, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { date, integer, pgTable, text, timestamp, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { publicEntitiesTable } from "./public-entities";
 
@@ -36,6 +36,9 @@ export const recordsRequestsTable = pgTable(
     stageOneAutomationStartedAt: timestamp("stage_one_automation_started_at", {
       withTimezone: true,
     }),
+    stageTwoAutomationAuthorizedAt: timestamp("stage_two_automation_authorized_at", {
+      withTimezone: true,
+    }),
     stageOneAutomationAttentionAt: timestamp("stage_one_automation_attention_at", {
       withTimezone: true,
     }),
@@ -45,6 +48,16 @@ export const recordsRequestsTable = pgTable(
     stageOneAutomationPreparationOwner: text(
       "stage_one_automation_preparation_owner",
     ),
+    originatingStageOneRequestId: text("originating_stage_one_request_id")
+      .references((): AnyPgColumn => recordsRequestsTable.id),
+    vendorListSourceFileId: text("vendor_list_source_file_id"),
+    vendorListSourceSha256: text("vendor_list_source_sha256"),
+    outboundAttachmentPath: text("outbound_attachment_path"),
+    outboundAttachmentSha256: text("outbound_attachment_sha256"),
+    outboundAttachmentGeneration: text("outbound_attachment_generation"),
+    outboundAttachmentSizeBytes: integer("outbound_attachment_size_bytes"),
+    outboundAttachmentName: text("outbound_attachment_name"),
+    outboundAttachmentContentType: text("outbound_attachment_content_type"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -72,6 +85,11 @@ export const recordsRequestsTable = pgTable(
     gmailSentMessageUnique: uniqueIndex(
       "records_requests_gmail_sent_message_idx",
     ).on(table.gmailSentMessageId),
+    stageTwoSourceUnique: uniqueIndex(
+      "records_requests_stage_two_source_idx",
+    )
+      .on(table.originatingStageOneRequestId, table.vendorListSourceSha256)
+      .where(sql`${table.stage} = 'Stage 2'`),
   }),
 );
 

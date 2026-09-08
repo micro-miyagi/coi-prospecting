@@ -80,16 +80,55 @@ function encodedHeader(value: string): string {
   return `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
 }
 
-function rawDraftMessage(to: string, subject: string, body: string): string {
-  const mime = [
+export type GmailDraftAttachment = {
+  filename: string;
+  contentType: string;
+  bytes: Buffer;
+};
+
+function rawDraftMessage(
+  to: string,
+  subject: string,
+  body: string,
+  attachment?: GmailDraftAttachment,
+): string {
+  const headers = [
     `To: ${to}`,
     `Subject: ${encodedHeader(subject)}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: 8bit",
     "MIME-Version: 1.0",
-    "",
-    body,
-  ].join("\r\n");
+  ];
+  let mime: string;
+  if (!attachment) {
+    mime = [...headers, 'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: 8bit", "", body].join("\r\n");
+  } else {
+    if (
+      /[\r\n]/.test(attachment.filename) ||
+      /[\r\n]/.test(attachment.contentType) ||
+      !attachment.filename.trim() ||
+      !attachment.contentType.trim()
+    ) {
+      throw new GmailDraftError("Gmail attachment metadata is invalid", 400);
+    }
+    const encoded = attachment.bytes.toString("base64");
+    let boundary = `insurance-data-${Buffer.from(attachment.bytes).toString("base64url").slice(0, 32)}`;
+    let suffix = 0;
+    while (body.includes(boundary) || encoded.includes(boundary)) {
+      suffix += 1;
+      boundary = `insurance-data-${Buffer.from(`${attachment.filename}\0${suffix}`).toString("base64url")}`;
+    }
+    mime = [...headers,
+      `Content-Type: multipart/mixed; boundary="${boundary}"`, "",
+      `--${boundary}`, 'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: 8bit", "", body,
+      `--${boundary}`,
+      `Content-Type: ${attachment.contentType}; name="${attachment.filename.replaceAll('"', "")}"`,
+      "Content-Transfer-Encoding: base64",
+      `Content-Disposition: attachment; filename="${attachment.filename.replaceAll('"', "")}"`,
+      "", encoded.replace(/.{1,76}/g, "$&\r\n").trimEnd(),
+      `--${boundary}--`, "",
+    ].join("\r\n");
+  }
   return Buffer.from(mime, "utf8").toString("base64url");
 }
 
@@ -134,10 +173,11 @@ export async function createGmailDraft(input: {
   to: string;
   subject: string;
   body: string;
+  attachment?: GmailDraftAttachment;
 }): Promise<{ draftId: string; threadId: string }> {
   const response = await gmailRequest<GmailDraftResponse>("/gmail/v1/users/me/drafts", "POST", {
     message: {
-      raw: rawDraftMessage(input.to, input.subject, input.body),
+      raw: rawDraftMessage(input.to, input.subject, input.body, input.attachment),
     },
   });
   if (!response?.id || !response.message?.threadId) {
@@ -152,6 +192,7 @@ export async function updateGmailDraft(
     to: string;
     subject: string;
     body: string;
+    attachment?: GmailDraftAttachment;
   },
 ): Promise<{ draftId: string; threadId: string }> {
   const response = await gmailRequest<GmailDraftResponse>(
@@ -159,7 +200,7 @@ export async function updateGmailDraft(
     "PUT",
     {
       message: {
-        raw: rawDraftMessage(input.to, input.subject, input.body),
+        raw: rawDraftMessage(input.to, input.subject, input.body, input.attachment),
       },
     },
   );

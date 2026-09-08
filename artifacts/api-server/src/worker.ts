@@ -43,6 +43,10 @@ import {
   VENDOR_LIST_JOB_TYPE,
   VendorListError,
 } from "./lib/vendor-list-proposals";
+import {
+  processStageTwoCreateJob,
+  STAGE_TWO_CREATE_JOB_TYPE,
+} from "./lib/stage-two-records-requests";
 
 export interface WorkerHandlerContext {
   workerId: string;
@@ -392,7 +396,10 @@ export async function runStageOneGmailWorkerOnce(
     }
     const today = newYorkCalendarDate(now);
     const sentToday = await db.select({ id: recordsRequestsTable.id }).from(recordsRequestsTable)
-      .where(and(eq(recordsRequestsTable.stage, "Stage 1"), eq(recordsRequestsTable.dateSent, today)));
+      .where(and(
+        inArray(recordsRequestsTable.stage, ["Stage 1", "Stage 2"]),
+        eq(recordsRequestsTable.dateSent, today),
+      ));
     const latest = await mostRecentConfirmedStageOneSend();
     if (sentToday.length >= settings.dailyLimit ||
       (latest && now.getTime() - latest.getTime() < settings.minimumSpacingMinutes * 60_000)) {
@@ -558,6 +565,22 @@ export async function runVendorListWorkerOnce(
   });
 }
 
+/** Drains the durable Stage 2 creation queue before automatic draft preparation. */
+export async function runStageTwoCreateWorkerOnce(
+  options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
+) {
+  return runWorkerOnce({
+    ...options,
+    jobType: STAGE_TWO_CREATE_JOB_TYPE,
+    handlers: {
+      [STAGE_TWO_CREATE_JOB_TYPE]: async (job) => {
+        const created = await processStageTwoCreateJob(job);
+        return created ? { requestId: created.id } : { reviewRequired: true };
+      },
+    },
+  });
+}
+
 export async function runWorkerProcess(options: RunOnceOptions = {}) {
   try {
     if (process.argv.includes("reply-scan")) {
@@ -641,6 +664,38 @@ export async function runDefaultStageOneBackgroundPass(
           maxJobs: options.maxJobs ?? 1000,
           maxRuntimeMs: options.maxRuntimeMs ?? 10 * 60 * 1000,
         });
+  let stageTwoScoped = scoped;
+  if (options.testIsolation) {
+    const jobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .where(and(
+        eq(processingJobsTable.jobType, STAGE_TWO_CREATE_JOB_TYPE),
+        inArray(processingJobsTable.relatedRecordId, [...options.testRequestIds!]),
+      ));
+    stageTwoScoped = { ...options, jobIds: jobs.map((job) => job.id) };
+  }
+  const stageTwo = options.testIsolation && !stageTwoScoped.jobIds?.length
+    ? { workerId: scan.workerId, processed: 0 }
+    : await runStageTwoCreateWorkerOnce(stageTwoScoped);
+  // Stage 2 creation adds its preparation job under the new request ID. Refresh
+  // the test-only allowlist so this same pass can prepare that draft without
+  // broadening a test worker to unrelated work.
+  if (options.testIsolation) {
+    const stageTwoRequests = await db.select({ id: recordsRequestsTable.id })
+      .from(recordsRequestsTable)
+      .where(inArray(
+        recordsRequestsTable.originatingStageOneRequestId,
+        [...options.testRequestIds!],
+      ));
+    const requestIds = [
+      ...options.testRequestIds!,
+      ...stageTwoRequests.map((request) => request.id),
+    ];
+    const jobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, requestIds));
+    scoped = { ...options, jobIds: jobs.map((job) => job.id) };
+  }
   const preparation = await runStageOneGmailPreparationWorkerOnce(scoped);
   if (options.testIsolation) {
     const jobs = await db.select({ id: processingJobsTable.id })
@@ -656,7 +711,7 @@ export async function runDefaultStageOneBackgroundPass(
   return {
     workerId: scan.workerId,
     processed:
-      scan.processed + intake.processed + vendorLists.processed +
+      scan.processed + intake.processed + vendorLists.processed + stageTwo.processed +
       preparation.processed + sending.processed,
   };
 }

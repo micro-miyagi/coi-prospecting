@@ -1,13 +1,13 @@
-## Stage 1 Gmail worker activation
+## Stage 1 and Stage 2 Gmail worker activation
 
 Production uses one private Reserved VM process for the API and the recurring
-Stage 1 background worker. The API artifact builds and runs
+Stage 1/Stage 2 background worker. The API artifact builds and runs
 `artifacts/api-server/dist/reserved-vm.mjs`.
 
 - The API remains available on port 8080.
-- One bounded full Stage 1 pass starts every 10 minutes: reply scan/intake,
-  automatic Vendor List processing, accepted-batch preparation, then controlled
-  sending.
+- One bounded full pass starts every 10 minutes: reply scan/intake, automatic
+  Vendor List processing, linked Stage 2 request creation, draft preparation,
+  then controlled sending.
 - Passes are serialized and use the existing processing queue.
 - If the settings row is absent, startup creates it with the safe paused defaults;
   an established settings row is never overwritten.
@@ -15,8 +15,10 @@ Stage 1 background worker. The API artifact builds and runs
   limits, sending days/window/spacing, recipient eligibility, approvals,
   idempotency, and uncertain-outcome handling on every pass.
 - Clear CSV, TSV, XLS, and XLSX Vendor Lists import through the existing
-  source-integrity and approval transaction; uncertain or invalid files create
-  idempotent Review Queue items. Unrelated job types remain excluded.
+  source-integrity and approval transaction. Confirmed automatic Stage 1 starts
+  authorize one linked Stage 2 COI request with an exact persisted CSV
+  attachment; Stage 2 uses the same send controls and reply/file intake.
+  Uncertain or invalid work creates idempotent Review Queue items.
 
 Keep the Stage 1 queue paused until an operator intentionally changes the
 production sending policy.

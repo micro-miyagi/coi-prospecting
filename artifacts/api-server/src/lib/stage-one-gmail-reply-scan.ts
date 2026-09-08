@@ -148,7 +148,7 @@ export async function scanStageOneGmailReplies(
     )
     .where(
       and(
-        eq(recordsRequestsTable.stage, "Stage 1"),
+        inArray(recordsRequestsTable.stage, ["Stage 1", "Stage 2"]),
         inArray(recordsRequestsTable.status, [
           "Sent",
           "Acknowledged",

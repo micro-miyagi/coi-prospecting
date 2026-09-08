@@ -1,0 +1,51 @@
+Build 15: Automatically request COIs after a Vendor List is imported.
+
+Goal:
+After the system receives and successfully imports a Vendor List, it should request COIs from that same Custodian and save the replies and files. Routine work should run automatically. I should review exceptions.
+
+Read the current code first. Reuse the existing Requests, queue, worker, Gmail services, sending controls, and Review Queue. Keep this one bounded build.
+
+Implement:
+
+1. After a complete Vendor List import succeeds, create a linked Stage 2 Request for the same Custodian.
+
+Include every imported vendor/payee from that list, including entries hidden from the normal Vendors view. Do not wait for Company matching, enrichment, or vendor contact details.
+
+Repeated processing or duplicate imports must not create or send duplicate requests.
+
+2. Generate a CSV attachment containing the complete list, preserving vendor names and IDs. Keep the exact attachment sent.
+
+Use a fixed Stage 2 template asking the Custodian for all existing certificates of insurance, including ACORD 25 or equivalent certificates, held for the vendors/payees on the attached list. Request all certificates where multiple are held. No explanation is needed where none is held.
+
+Fill the template with ordinary code. Do not use AI to rewrite it.
+
+Send to the Custodian’s records contact, not to individual vendors.
+
+Do not shorten or split the list automatically. If the Custodian asks to narrow the request, put that decision in Review Queue.
+
+3. Automatically prepare and queue eligible Stage 2 emails within the automatic workflow.
+
+Use one clear start confirmation covering both request stages. Do not add separate approval steps for every routine email.
+
+Both stages must share the existing pause state, daily sending limit, sending hours, and spacing. Preserve duplicate-send prevention and handling of uncertain send results.
+
+4. Extend the existing Gmail reply matching and file intake to Stage 2.
+
+Save clearly matched replies and attachments automatically. Route unclear matches, fees, questions, denials, and portal issues to the existing Review Queue.
+
+Stop at saving COI files. Automatic COI extraction and Risk Profile creation belong to the next build.
+
+5. Show Stage 2 progress in the existing Requests page. Keep changes small and preserve the flat left navigation.
+
+Verification:
+- Test the full path using fake Gmail: imported list → correct Stage 2 recipient and complete attachment → controlled send → matched reply and saved files.
+- Test duplicate processing, shared sending limits, paused sending, uncertain outcomes, and exception routing.
+- Confirm Stage 1 still works.
+- Use isolated test records and settings. Leave unrelated jobs and operational settings untouched.
+- Run the tracked tests, typecheck, production build, and health check.
+
+Commit and push the completed work. Confirm Replit and GitHub tracked files match.
+
+Report what works, test results, final commit, sync status, and any actual blocker.
+
+Keep the existing private Reserved VM deployment. Do not create another worker, scheduler, or deployment. Do not send live emails during development or testing. Leave sending paused for verification. Do not publish.

@@ -110,8 +110,34 @@ function isObviousSignatureImage(
 
 function needsHumanReview(message: ParsedGmailMessage) {
   const text = `${message.subject ?? ""}\n${message.bodyText}\n${message.snippet}`;
-  return /\b(question|clarif(?:y|ication)|fee|cost|payment|narrow|scope|agree|decision|approve|deny|denial|extension|portal|link|access)\b/i
+  return /\b(question|clarif(?:y|ication)|fee|cost|payment|narrow(?:ing)?|subset|scope|agree|decision|approve|deny|denied|denial|no records?|extension|portal|log ?in|inaccessible|link|access)\b/i
     .test(text);
+}
+
+/**
+ * Stage 2 exceptions are deliberately consolidated into one Review Queue item
+ * per Gmail response.  A custodian can, for example, ask a fee question while
+ * attaching an unsupported file; that is one operator decision, not two
+ * independently actionable reviews.
+ */
+function stageTwoExceptionSummary(message: ParsedGmailMessage) {
+  const text = `${message.subject ?? ""}\n${message.bodyText}\n${message.snippet}`;
+  if (/\b(fee|cost|payment)\b/i.test(text)) {
+    return "Review Stage 2 Gmail response: custodian requests a fee or payment";
+  }
+  if (/\b(question|clarif(?:y|ication)|approve|decision)\b/i.test(text)) {
+    return "Review Stage 2 Gmail response: custodian has a question or needs a decision";
+  }
+  if (/\b(deny|denied|denial|no records?)\b/i.test(text)) {
+    return "Review Stage 2 Gmail response: custodian denied the request or reports no records";
+  }
+  if (/\b(portal|log ?in|inaccessible|link|access)\b/i.test(text)) {
+    return "Review Stage 2 Gmail response: files require portal or link access";
+  }
+  if (/\b(narrow(?:ing)?|subset|scope)\b/i.test(text)) {
+    return "Review Stage 2 Gmail response: custodian asks to narrow the request";
+  }
+  return null;
 }
 
 function messageUrls(message: ParsedGmailMessage) {
@@ -199,7 +225,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
     .where(eq(recordsRequestsTable.id, target.id));
   if (
     options.requireSingleExactMatch &&
-    (targetState?.stage !== "Stage 1" ||
+    (!["Stage 1", "Stage 2"].includes(targetState?.stage ?? "") ||
       !["Sent", "Acknowledged", "Action needed", "Partial return"].includes(
         targetState.status,
       ))
@@ -296,6 +322,23 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
     return created!;
   });
 
+  const stageTwoException = targetState?.stage === "Stage 2"
+    ? stageTwoExceptionSummary(message)
+    : null;
+  const addMessageProblem = (
+    key: string,
+    summary: string,
+    attachment?: ParsedGmailMessage["attachments"][number],
+  ) => targetState?.stage === "Stage 2"
+    ? addProblem(
+        options,
+        message,
+        "stage-two-reply-exception",
+        stageTwoException ?? summary,
+        attachment,
+      )
+    : addProblem(options, message, key, summary, attachment);
+
   let importedFiles = 0;
   let problems = 0;
   let retryableFailure: Error | null = null;
@@ -333,7 +376,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
           committedAt: new Date(),
           lastError: null,
         }).where(eq(gmailAttachmentIntakeStagesTable.id, stageId));
-        await enqueueAutomaticVendorListProcessing({
+        if (targetState?.stage === "Stage 1") await enqueueAutomaticVendorListProcessing({
           id: existing.id,
           deliveryId: existing.deliveryId,
           recordsRequestId: target.id,
@@ -362,9 +405,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
       !isValidSourceFilename(attachment.filename) ||
       !isSupportedSourceFile(attachment.filename, attachment.contentType)
     ) {
-      await addProblem(
-        options,
-        message,
+      await addMessageProblem(
         `attachment:${attachment.attachmentId}:unsupported`,
         `Review unsupported Gmail attachment: ${attachment.filename}`,
         attachment,
@@ -376,9 +417,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
       continue;
     }
     if (attachment.sizeBytes > MAX_SOURCE_FILE_BYTES) {
-      await addProblem(
-        options,
-        message,
+      await addMessageProblem(
         `attachment:${attachment.attachmentId}:oversized`,
         `Gmail attachment exceeds the 100 MiB source-file limit: ${attachment.filename}`,
         attachment,
@@ -415,9 +454,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
           message.id, attachment.attachmentId,
         );
       if (bytes.byteLength > MAX_SOURCE_FILE_BYTES) {
-        await addProblem(
-          options,
-          message,
+        await addMessageProblem(
           `attachment:${attachment.attachmentId}:oversized`,
           `Downloaded Gmail attachment exceeds the 100 MiB source-file limit: ${attachment.filename}`,
           attachment,
@@ -488,7 +525,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
           committedAt: new Date(),
           lastError: null,
         }).where(eq(gmailAttachmentIntakeStagesTable.id, stageId));
-        await enqueueAutomaticVendorListProcessing({
+        if (targetState?.stage === "Stage 1") await enqueueAutomaticVendorListProcessing({
           id: committed.id,
           deliveryId: delivery.id,
           recordsRequestId: target.id,
@@ -526,9 +563,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
         state: "Problem",
         lastError: error instanceof Error ? error.message : String(error),
       }).where(eq(gmailAttachmentIntakeStagesTable.id, stageId));
-      await addProblem(
-        options,
-        message,
+      await addMessageProblem(
         `attachment:${attachment.attachmentId}:unavailable`,
         `Gmail attachment could not be downloaded or stored: ${attachment.filename}`,
         attachment,
@@ -540,9 +575,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
 
   if (!message.attachments.length) {
     const urls = messageUrls(message);
-    await addProblem(
-      options,
-      message,
+    await addMessageProblem(
       urls.length ? "linked-files-access" : "files-required",
       urls.length
         ? "Gmail response links to files; review access and retrieve them"
@@ -554,17 +587,22 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
         proposedData: { requestId: options.recordsRequestId, sourceUrls: urls },
       }).where(and(
         eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_INTAKE_PROBLEM_REVIEW_TYPE),
-        eq(reviewItemsTable.idempotencyKey, `${message.id}:${options.recordsRequestId}:linked-files-access`),
+        eq(
+          reviewItemsTable.idempotencyKey,
+          `${message.id}:${options.recordsRequestId}:${
+            targetState?.stage === "Stage 2"
+              ? "stage-two-reply-exception"
+              : "linked-files-access"
+          }`,
+        ),
       ));
     }
     problems += 1;
   }
   if (needsHumanReview(message)) {
-    await addProblem(
-      options,
-      message,
+    await addMessageProblem(
       "response-review",
-      "Review Gmail response language before taking any action",
+      stageTwoException ?? "Review Gmail response language before taking any action",
     );
     problems += 1;
   }

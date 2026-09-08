@@ -1,11 +1,12 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   db,
   recordsRequestsTable,
   stageOneGmailSendSettingsTable,
   STAGE_ONE_GMAIL_SEND_SETTINGS_ID,
 } from "@workspace/db";
-import { GmailDraftError, gmailDraftOperations } from "./gmailDrafts";
+import { GmailDraftError, gmailDraftOperations, type GmailDraftAttachment } from "./gmailDrafts";
+import { stageTwoGmailInput } from "./stage-two-records-requests";
 
 export const STAGE_ONE_GMAIL_SEND_JOB_TYPE = "stage-one.gmail.send";
 export const STAGE_ONE_GMAIL_SEND_DEFAULTS = {
@@ -69,7 +70,10 @@ export const stageOneGmailSendDependencies = {
 };
 
 function eligible(request: typeof recordsRequestsTable.$inferSelect) {
-  return request.stage === "Stage 1" && request.status === "Ready to send" &&
+  return ["Stage 1", "Stage 2"].includes(request.stage) && request.status === "Ready to send" &&
+    (request.stage !== "Stage 2" ||
+      Boolean(request.stageOneAutomationStartedAt && request.stageTwoAutomationAuthorizedAt &&
+        request.originatingStageOneRequestId)) &&
     !request.dateSent && !request.gmailSentMessageId && !request.gmailSentAt &&
     Boolean(request.gmailDraftId && request.gmailThreadId) &&
     isValidStageOneRecipient(request.recipientEmail);
@@ -78,7 +82,10 @@ function eligible(request: typeof recordsRequestsTable.$inferSelect) {
 /** Worker-only side effect: reconciles first, then sends an approved draft. */
 export async function sendStageOneGmailJob(requestId: string) {
   let attempted = false;
-  let reconciliation: { threadId: string; input: ReturnType<typeof stageOneGmailInput> } | null = null;
+  let reconciliation: {
+    threadId: string;
+    input: { to: string; subject: string; body: string; attachment?: GmailDraftAttachment };
+  } | null = null;
   const gmailReviewError = (error: unknown, fallback: string) =>
     new StageOneGmailSendError(
       error instanceof GmailDraftError && [401, 403, 429].includes(error.status)
@@ -89,8 +96,10 @@ export async function sendStageOneGmailJob(requestId: string) {
     const result = await db.transaction(async (tx) => {
       const [request] = await tx.select().from(recordsRequestsTable)
         .where(eq(recordsRequestsTable.id, requestId)).for("update", { of: recordsRequestsTable });
-      if (!request || !eligible(request)) throw new StageOneGmailSendError("Request is no longer eligible for Stage 1 Gmail sending.", false);
-      const input = stageOneGmailInput({ ...request, recipientEmail: request.recipientEmail! });
+      if (!request || !eligible(request)) throw new StageOneGmailSendError("Request is no longer eligible for controlled Gmail sending.", false);
+      const input = request.stage === "Stage 2"
+        ? await stageTwoGmailInput({ ...request, recipientEmail: request.recipientEmail! })
+        : stageOneGmailInput({ ...request, recipientEmail: request.recipientEmail! });
       reconciliation = { threadId: request.gmailThreadId!, input };
       let sent;
       try {
@@ -155,7 +164,10 @@ export async function sendStageOneGmailJob(requestId: string) {
     // before a worker can report failure. Never retry an ambiguous outcome.
     if (attempted) {
       try {
-        const context = reconciliation as unknown as { threadId: string; input: ReturnType<typeof stageOneGmailInput> };
+        const context = reconciliation as unknown as {
+          threadId: string;
+          input: { to: string; subject: string; body: string; attachment?: GmailDraftAttachment };
+        };
         const sent = await gmailDraftOperations.findSent(context.threadId, context.input);
         if (sent) {
           const updated = await db.update(recordsRequestsTable).set({
@@ -177,6 +189,10 @@ export async function sendStageOneGmailJob(requestId: string) {
 
 export async function mostRecentConfirmedStageOneSend() {
   const [row] = await db.select({ sentAt: recordsRequestsTable.gmailSentAt }).from(recordsRequestsTable)
-    .where(eq(recordsRequestsTable.stage, "Stage 1")).orderBy(desc(recordsRequestsTable.gmailSentAt)).limit(1);
+    .where(and(
+      inArray(recordsRequestsTable.stage, ["Stage 1", "Stage 2"]),
+      isNotNull(recordsRequestsTable.gmailSentAt),
+    ))
+    .orderBy(desc(recordsRequestsTable.gmailSentAt)).limit(1);
   return row?.sentAt ?? null;
 }

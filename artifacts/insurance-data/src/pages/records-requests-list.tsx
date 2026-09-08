@@ -47,6 +47,7 @@ export default function RecordsRequestsList() {
   }), [requestList, query, statusFilter, stageFilter]);
   const openCount = requestList.filter((request) => !['Complete', 'Denied or closed'].includes(request.status)).length;
   const attentionCount = requestList.filter((request) => request.status === 'Action needed' || request.followUpDate).length;
+  const stageTwoCount = requestList.filter((request) => request.stage === 'Stage 2').length;
 
   return (
     <div >
@@ -64,10 +65,11 @@ export default function RecordsRequestsList() {
           </div>
         </div>
 
-        <div className="mt-9 grid gap-3 border-y border-[#DDDDDD] py-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border/75 animate-rise-in delay-1">
+        <div className="mt-9 grid gap-3 border-y border-[#DDDDDD] py-4 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-border/75 animate-rise-in delay-1">
           <div className="px-1 sm:px-5 sm:first:pl-0"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Total requests</p><p className="mt-1 font-sans text-[24px] font-semibold text-[#111111]" data-testid="text-total-records-requests">{isLoading ? '—' : requestList.length}</p></div>
           <div className="px-1 sm:px-5"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">In progress</p><p className="mt-1 font-sans text-[24px] font-semibold text-[#111111]" data-testid="text-open-records-requests">{isLoading ? '—' : openCount}</p></div>
           <div className="px-1 sm:px-5"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Needs attention</p><p className="mt-1 font-sans text-[24px] font-semibold text-[#111111]" data-testid="text-attention-records-requests">{isLoading ? '—' : attentionCount}</p></div>
+          <div className="px-1 sm:px-5"><p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Stage 2</p><p className="mt-1 font-sans text-[24px] font-semibold text-[#111111]" data-testid="text-stage-two-records-requests">{isLoading ? '—' : stageTwoCount}</p></div>
         </div>
 
         <div className="mt-7 flex flex-col gap-3 animate-rise-in delay-2 lg:flex-row lg:items-center lg:justify-between">

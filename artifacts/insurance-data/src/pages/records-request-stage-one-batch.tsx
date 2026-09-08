@@ -115,7 +115,7 @@ function PreviewView({
       </div>
 
       <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t border-[#DDDDDD] pt-5 sm:flex-row sm:items-center">
-        <p className="max-w-[600px] text-xs leading-5 text-[#666666]">One confirmation creates requests and durably schedules draft preparation for eligible selected Custodians. A background worker later prepares drafts, completes readiness checks, and queues sends. It never resumes the sending queue.</p>
+        <p className="max-w-[600px] text-xs leading-5 text-[#666666]">One confirmation creates requests and durably schedules draft preparation for eligible selected Custodians. It also authorizes an imported Vendor List to automatically trigger its linked Stage 2 COI request under the same pause, daily limit, hours, and spacing controls. A background worker never resumes the sending queue.</p>
         <Button onClick={onConfirm} disabled={isCreating} className="gap-2" data-testid="button-confirm-stage-one-batch">
           {isCreating ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}
           {isCreating ? 'Starting Stage 1…' : 'Confirm and start Stage 1'}

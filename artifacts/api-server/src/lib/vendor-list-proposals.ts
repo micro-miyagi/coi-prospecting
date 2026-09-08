@@ -16,6 +16,7 @@ import { createReviewItem } from "./review-items";
 import { parseCsvRecords } from "./csv";
 import { readVerifiedSourceFile } from "./source-files";
 import * as XLSX from "xlsx";
+import { enqueueStageTwoCreation } from "./stage-two-records-requests";
 
 export const VENDOR_LIST_JOB_TYPE = "stage-one-vendor-list";
 export const VENDOR_LIST_REVIEW_TYPE = "stage-one-vendor-list";
@@ -982,6 +983,7 @@ async function createAndApproveAutomaticVendorList(
     const records = await db.select({ id: returnedBusinessRecordsTable.id })
       .from(returnedBusinessRecordsTable)
       .where(eq(returnedBusinessRecordsTable.sourceFileId, context.sourceFileId));
+    await enqueueStageTwoCreation(proposal);
     return {
       reviewItemId: review.id,
       importedRows: records.length,
@@ -1005,6 +1007,7 @@ async function createAndApproveAutomaticVendorList(
       const records = await db.select({ id: returnedBusinessRecordsTable.id })
         .from(returnedBusinessRecordsTable)
         .where(eq(returnedBusinessRecordsTable.sourceFileId, context.sourceFileId));
+      await enqueueStageTwoCreation(proposal);
       return {
         reviewItemId: current.id,
         importedRows: records.length,
@@ -1447,6 +1450,17 @@ export async function approveVendorList(
   readSourceFile = vendorListProcessingDependencies.readSourceFile,
 ) {
   let selectedProposal: VendorListProposal | undefined;
+  if (!selection) {
+    const [existingDecision] = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.id, reviewItemId));
+    if (
+      existingDecision?.reviewType === VENDOR_LIST_REVIEW_TYPE &&
+      existingDecision.status === "Resolved"
+    ) {
+      await enqueueStageTwoCreation(parseProposal(existingDecision.proposedData));
+      return existingDecision;
+    }
+  }
   if (selection) {
     const [review] = await db.select().from(reviewItemsTable)
       .where(eq(reviewItemsTable.id, reviewItemId));
@@ -1557,7 +1571,7 @@ export async function approveVendorList(
       throw new VendorListError(reason, 409);
     }
   }
-  return db.transaction(async (tx) => {
+  const resolved = await db.transaction(async (tx) => {
     const [review] = await tx
       .select()
       .from(reviewItemsTable)
@@ -1667,8 +1681,15 @@ export async function approveVendorList(
       })
       .where(eq(reviewItemsTable.id, review.id))
       .returning();
+    await enqueueStageTwoCreation(proposal, tx);
     return resolved;
   });
+  const proposal = selectedProposal
+    ? selectedProposal
+    : parseProposal((await db.select({ proposedData: reviewItemsTable.proposedData })
+      .from(reviewItemsTable).where(eq(reviewItemsTable.id, reviewItemId)))[0]!.proposedData);
+  await enqueueStageTwoCreation(proposal);
+  return resolved;
 }
 
 export async function rejectVendorList(reviewItemId: string, notes?: string | null) {

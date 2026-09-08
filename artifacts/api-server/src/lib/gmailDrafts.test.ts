@@ -6,6 +6,7 @@ import {
   GmailDraftError,
   gmailDraftDependencies,
   sendGmailDraft,
+  createGmailDraft,
 } from "./gmailDrafts";
 
 const originalFetch = gmailDraftDependencies.fetch;
@@ -45,6 +46,28 @@ test("sends the exact existing draft through users.drafts.send", async () => {
   assert.equal(sent.messageId, "sent-message-1");
   assert.equal(sent.threadId, "thread-1");
   assert.deepEqual(sent.sentAt, new Date(1788458400000));
+});
+
+test("builds a MIME draft with the exact supplied CSV attachment", async () => {
+  let raw = "";
+  gmailDraftDependencies.fetch = async (_input, init) => {
+    raw = (JSON.parse(String(init?.body)) as { message: { raw: string } }).message.raw;
+    return new Response(JSON.stringify({
+      id: "draft-with-csv", message: { threadId: "thread-with-csv" },
+    }), { status: 200 });
+  };
+  const bytes = Buffer.from('vendorName,vendorNumber\r\n"Hidden","9"\r\n');
+  await createGmailDraft({
+    to: "records@example.gov",
+    subject: "REQ-2 — Certificates",
+    body: "Please see attached.",
+    attachment: { filename: "complete-list.csv", contentType: "text/csv", bytes },
+  });
+  const mime = Buffer.from(raw, "base64url").toString("utf8");
+  assert.match(mime, /Content-Type: multipart\/mixed/);
+  assert.match(mime, /filename="complete-list\.csv"/);
+  assert.match(mime, /Content-Type: text\/csv; name="complete-list\.csv"/);
+  assert.match(mime, new RegExp(bytes.toString("base64")));
 });
 
 test("reconciles only a SENT message with the matching recipient and subject", async () => {

@@ -23,6 +23,7 @@ import {
 } from "./stage-one-gmail-send";
 import { logger } from "./logger";
 import { createReviewItem } from "./review-items";
+import { stageTwoGmailInput } from "./stage-two-records-requests";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type SelectionExecutor = Pick<Transaction, "select">;
@@ -498,6 +499,7 @@ export async function startAutomaticStage1RecordsRequests(
             gmailThreadId: null,
             gmailDraftCreatedAt: null,
             stageOneAutomationStartedAt: new Date(),
+            stageTwoAutomationAuthorizedAt: new Date(),
             stageOneAutomationAttentionAt: null,
             stageOneAutomationPreparingAt: null,
           })
@@ -619,8 +621,13 @@ export async function prepareAutomaticStageOneRequest(
     const [request] = await tx.select().from(recordsRequestsTable)
       .where(eq(recordsRequestsTable.id, requestId))
       .for("update", { of: recordsRequestsTable });
-    if (!request?.stageOneAutomationStartedAt || request.stageOneAutomationAttentionAt) {
-      throw new Error("Automatic Stage 1 requires manual recovery.");
+    if (
+      !request?.stageOneAutomationStartedAt ||
+      (request.stage === "Stage 2" && !request.stageTwoAutomationAuthorizedAt) ||
+      request.stageOneAutomationAttentionAt ||
+      !["Stage 1", "Stage 2"].includes(request.stage)
+    ) {
+      throw new Error("Automatic request requires manual recovery.");
     }
     if (
       request.stageOneAutomationPreparingAt &&
@@ -646,10 +653,9 @@ export async function prepareAutomaticStageOneRequest(
     if (claimed.gmailDraftId && claimed.gmailThreadId) {
       draft = { draftId: claimed.gmailDraftId, threadId: claimed.gmailThreadId };
     } else {
-      const input = stageOneGmailInput({
-        ...claimed,
-        recipientEmail: claimed.recipientEmail!,
-      });
+      const input = claimed.stage === "Stage 2"
+        ? await stageTwoGmailInput({ ...claimed, recipientEmail: claimed.recipientEmail! })
+        : stageOneGmailInput({ ...claimed, recipientEmail: claimed.recipientEmail! });
       let correlated;
       try {
         correlated = correlationIndex
@@ -671,7 +677,7 @@ export async function prepareAutomaticStageOneRequest(
           requestId,
           preparationOwner,
           "multiple-drafts",
-          "Multiple exact Gmail drafts match this automatic Stage 1 request.",
+          `Multiple exact Gmail drafts match this automatic ${claimed.stage} request.`,
           { draftIds: correlated.map((match) => match.draftId) },
         );
         throw new Error("Multiple matching Gmail drafts require manual review. Nothing was sent.");
@@ -756,7 +762,9 @@ export async function prepareAutomaticStageOneRequest(
   // This is the same Gmail refresh used by manual approval before readiness.
   const refreshed = await gmailDraftOperations.update(
     draft.draftId,
-    stageOneGmailInput({ ...claimed, recipientEmail: claimed.recipientEmail! }),
+    claimed.stage === "Stage 2"
+      ? await stageTwoGmailInput({ ...claimed, recipientEmail: claimed.recipientEmail! })
+      : stageOneGmailInput({ ...claimed, recipientEmail: claimed.recipientEmail! }),
   );
   return db.transaction(async (tx) => {
     await tx.update(recordsRequestsTable).set({

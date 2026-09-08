@@ -1,0 +1,393 @@
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import test, { after } from "node:test";
+import { and, eq, inArray } from "drizzle-orm";
+import {
+  db,
+  coiRecordsTable,
+  deliveriesTable,
+  deliverySourceFilesTable,
+  gmailAttachmentIntakeStagesTable,
+  pool,
+  processingJobsTable,
+  publicEntitiesTable,
+  recordsRequestsTable,
+  returnedBusinessRecordsTable,
+  reviewItemsTable,
+  stageOneGmailSendSettingsTable,
+} from "@workspace/db";
+import { createStage1RecordsRequests, startAutomaticStage1RecordsRequests } from "./lib/stage-one-records-requests";
+import { gmailDraftOperations } from "./lib/gmailDrafts";
+import { gmailReplyImportDependencies } from "./lib/gmail-reply-import";
+import { type ParsedGmailMessage } from "./lib/gmailReplies";
+import {
+  stageOneGmailReplyScanDependencies,
+} from "./lib/stage-one-gmail-reply-scan";
+import {
+  approveVendorList,
+  enqueueVendorListPreparation,
+  processVendorListJob,
+  VENDOR_LIST_JOB_TYPE,
+} from "./lib/vendor-list-proposals";
+import {
+  stageTwoDependencies,
+  STAGE_TWO_CREATE_JOB_TYPE,
+  STAGE_TWO_REVIEW_TYPE,
+} from "./lib/stage-two-records-requests";
+import {
+  requireWorkerTestIsolation,
+  runDefaultStageOneBackgroundPass,
+  type WorkerTestIsolation,
+} from "./worker";
+
+const prefix = `TEST-B15-WORKER-${randomUUID()}`;
+const objectBytes = new Map<string, Buffer>();
+const createdDrafts: Array<{ to: string; attachment?: Buffer }> = [];
+const original = {
+  scan: { ...stageOneGmailReplyScanDependencies },
+  intake: { ...gmailReplyImportDependencies },
+  drafts: { ...gmailDraftOperations },
+  store: stageTwoDependencies.store,
+  read: stageTwoDependencies.read,
+};
+let messages: ParsedGmailMessage[] = [];
+let stageOneId = "";
+let stageTwoId = "";
+let entityId = "";
+let deliveryId = "";
+let vendorSourceId = "";
+let replyMessageId = "";
+let priorSettings: typeof stageOneGmailSendSettingsTable.$inferSelect | undefined;
+let unrelatedJobId = "";
+
+requireWorkerTestIsolation();
+
+function installFakes() {
+  Object.assign(stageOneGmailReplyScanDependencies, {
+    getConnectedAddress: async () => "operator@example.com",
+    readStrongCandidates: async () => messages,
+    readFallbackCandidates: async () => [],
+  });
+  Object.assign(gmailReplyImportDependencies, {
+    getConnectedAddress: async () => "operator@example.com",
+    getMessage: async (id: string) => messages.find((message) => message.id === id) ?? null,
+    downloadAttachment: async (_messageId: string, attachmentId: string) => {
+      assert.equal(attachmentId, "coi-pdf");
+      return Buffer.from("%PDF-1.4 fake COI");
+    },
+    deleteAttachment: async () => {},
+    storeAttachment: async ({ bytes, objectId }: { bytes: Buffer; objectId: string }) => {
+      const objectPath = `/fake/gmail/${objectId}`;
+      objectBytes.set(objectPath, Buffer.from(bytes));
+      return { objectPath, storageGeneration: "reply-generation", sizeBytes: bytes.length };
+    },
+    verifyAttachment: async (objectPath: string) => ({
+      exists: objectBytes.has(objectPath),
+      sizeBytes: objectBytes.get(objectPath)?.length,
+    }),
+    findPublicRecordsLabel: async () => null,
+  });
+  Object.assign(gmailDraftOperations, {
+    buildCorrelationIndex: async () => ({ find: () => [], add: () => {} }),
+    findDraftByCorrelation: async () => [],
+    create: async (input: { to: string; attachment?: { bytes: Buffer } }) => {
+      createdDrafts.push({ to: input.to, attachment: input.attachment?.bytes });
+      return {
+        draftId: `fake-draft-${createdDrafts.length}`,
+        threadId: `fake-thread-${createdDrafts.length}`,
+      };
+    },
+    update: async (draftId: string) => {
+      const draftNumber = draftId.replace("fake-draft-", "");
+      return {
+        draftId,
+        threadId: `fake-thread-${draftNumber}`,
+      };
+    },
+    delete: async () => {},
+    findSent: async () => null,
+    send: async () => {
+      throw new Error("test lifecycle must not send Gmail");
+    },
+  });
+  stageTwoDependencies.store = async (bytes, objectId) => {
+    const objectPath = `/fake/stage-two/${objectId}`;
+    objectBytes.set(objectPath, Buffer.from(bytes));
+    return { objectPath, storageGeneration: "stage-two-generation", sizeBytes: bytes.length };
+  };
+  stageTwoDependencies.read = async (path) => {
+    const bytes = objectBytes.get(path);
+    if (!bytes) throw new Error(`Missing fake object ${path}`);
+    return Buffer.from(bytes);
+  };
+}
+
+const isolation: WorkerTestIsolation = {
+  verifyExternalServicesIsolated: () => {
+    assert.notEqual(stageOneGmailReplyScanDependencies.getConnectedAddress, original.scan.getConnectedAddress);
+    assert.notEqual(gmailReplyImportDependencies.getMessage, original.intake.getMessage);
+    assert.notEqual(gmailDraftOperations.create, original.drafts.create);
+    assert.notEqual(stageTwoDependencies.store, original.store);
+  },
+};
+
+function pausedSettings() {
+  return {
+    paused: true,
+    dailyLimit: 1,
+    sendingDays: [],
+    windowStart: "00:00",
+    windowEnd: "00:01",
+    minimumSpacingMinutes: 0,
+  };
+}
+
+async function addApprovedVendorList(requestId: string) {
+  const csv = "vendorName,vendorNumber\r\nVisible vendor,V-1\r\nHidden payee,V-2\r\n";
+  deliveryId = `${prefix}-DELIVERY`;
+  vendorSourceId = `${prefix}-VENDORS`;
+  const source = {
+    id: vendorSourceId,
+    deliveryId,
+    objectPath: `/fake/vendor/${vendorSourceId}`,
+    originalFilename: "vendors.csv",
+    contentType: "text/csv",
+    sizeBytes: Buffer.byteLength(csv),
+    sha256: createHash("sha256").update(csv).digest("hex"),
+    storageGeneration: "vendor-generation",
+  };
+  await db.insert(deliveriesTable).values({
+    id: deliveryId, recordsRequestId: requestId, dateReceived: "2026-01-01",
+    deliveryType: "Records produced", deliveryMethod: "Email", shortSummary: "test vendor list",
+  });
+  await db.insert(deliverySourceFilesTable).values(source);
+  const reader = async (id: string) => id === source.id
+    ? { sourceFile: { ...source, notes: null, createdAt: new Date() }, bytes: Buffer.from(csv) }
+    : null;
+  const vendorJob = await enqueueVendorListPreparation(deliveryId, source.id, undefined, reader);
+  const proposal = await processVendorListJob(vendorJob, reader);
+  await approveVendorList(proposal.reviewItemId, "Test approval.", undefined, reader);
+  // The proposal is processed directly with this fixture's reader. Mark that
+  // owned job complete so the default pass never retries it through real
+  // object storage while it is exercising the downstream Stage 2 lifecycle.
+  await db.update(processingJobsTable).set({
+    status: "Completed",
+    completedAt: new Date(),
+    result: { fixtureProcessed: true },
+  }).where(eq(processingJobsTable.id, vendorJob.id));
+  return source;
+}
+
+test("manual unmarked Stage 1 import remains in review and never prepares Stage 2", async () => {
+  installFakes();
+  const id = `${prefix}-MANUAL`;
+  const entity = `${prefix}-MANUAL-ENTITY`;
+  try {
+    await db.insert(publicEntitiesTable).values({
+      id: entity, officialName: "Manual Custodian", entityType: "School district",
+      state: "OH", publicRecordsEmail: "manual@example.gov",
+    });
+    const created = await createStage1RecordsRequests({
+      publicEntityIds: [entity], recordsStartDate: "2025-01-01", recordsEndDate: "2025-12-31",
+    });
+    assert.equal(created.createdCount, 1);
+    const requestId = created.createdRequestIds[0]!;
+    await db.update(recordsRequestsTable).set({ status: "Partial return" })
+      .where(eq(recordsRequestsTable.id, requestId));
+    await addApprovedVendorList(requestId);
+    const [pending] = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, STAGE_TWO_CREATE_JOB_TYPE),
+      eq(processingJobsTable.relatedRecordId, requestId),
+    ));
+    assert.equal(pending?.status, "Pending");
+    await runDefaultStageOneBackgroundPass({
+      workerId: `${id}-WORKER`, testRequestIds: [requestId], testIsolation: isolation,
+      settingsOverride: pausedSettings(), pauseQueue: async () => {},
+    });
+    const [stageTwo, reviews, preparation] = await Promise.all([
+      db.select().from(recordsRequestsTable)
+        .where(eq(recordsRequestsTable.originatingStageOneRequestId, requestId)),
+      db.select().from(reviewItemsTable).where(and(
+        eq(reviewItemsTable.relatedRecordId, requestId),
+        eq(reviewItemsTable.reviewType, STAGE_TWO_REVIEW_TYPE),
+      )),
+      db.select().from(processingJobsTable).where(and(
+        eq(processingJobsTable.relatedRecordId, requestId),
+        eq(processingJobsTable.jobType, "stage-one.gmail.prepare"),
+      )),
+    ]);
+    assert.equal(stageTwo.length, 0);
+    assert.equal(reviews.length, 1);
+    assert.equal(preparation.length, 0);
+  } finally {
+    const request = await db.select({ id: recordsRequestsTable.id }).from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.publicEntityId, entity));
+    const requestIds = request.map((row) => row.id);
+    const deliveries = requestIds.length ? await db.select({ id: deliveriesTable.id })
+      .from(deliveriesTable).where(inArray(deliveriesTable.recordsRequestId, requestIds)) : [];
+    await db.delete(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.sourceFileId, vendorSourceId));
+    if (deliveries.length) await db.delete(deliverySourceFilesTable)
+      .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((row) => row.id)));
+    if (requestIds.length) await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.relatedRecordId, requestIds));
+    if (requestIds.length) await db.delete(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, requestIds));
+    await db.delete(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, vendorSourceId));
+    if (deliveries.length) await db.delete(deliveriesTable)
+      .where(inArray(deliveriesTable.id, deliveries.map((row) => row.id)));
+    if (requestIds.length) await db.delete(recordsRequestsTable)
+      .where(inArray(recordsRequestsTable.id, requestIds));
+    await db.delete(publicEntitiesTable).where(eq(publicEntitiesTable.id, entity));
+  }
+});
+
+test("automatic Stage 1 authorization drains Stage 2 create and draft exactly once, then intakes a PDF reply", async () => {
+  installFakes();
+  [priorSettings] = await db.select().from(stageOneGmailSendSettingsTable)
+    .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+  entityId = `${prefix}-AUTO-ENTITY`;
+  try {
+    unrelatedJobId = `${prefix}-UNRELATED-JOB`;
+    await db.insert(processingJobsTable).values({
+      id: unrelatedJobId,
+      jobType: "unrelated-test-job",
+      idempotencyKey: unrelatedJobId,
+      payload: { untouched: true },
+    });
+    const [unrelatedBefore] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, unrelatedJobId));
+    await db.insert(publicEntitiesTable).values({
+      id: entityId, officialName: "Automatic Custodian", entityType: "School district",
+      state: "OH", publicRecordsEmail: "records@example.gov",
+    });
+    const automatic = await startAutomaticStage1RecordsRequests({
+      publicEntityIds: [entityId], recordsStartDate: "2024-01-01", recordsEndDate: "2024-12-31",
+    });
+    stageOneId = automatic.createdRequestIds[0]!;
+    const [authorized] = await db.select().from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, stageOneId));
+    assert.ok(authorized?.stageOneAutomationStartedAt);
+    assert.ok(authorized?.stageTwoAutomationAuthorizedAt);
+    const source = await addApprovedVendorList(stageOneId);
+    const [queued] = await db.select().from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, STAGE_TWO_CREATE_JOB_TYPE),
+      eq(processingJobsTable.relatedRecordId, stageOneId),
+    ));
+    assert.equal(queued?.status, "Pending", "approval commits the durable create job");
+    await runDefaultStageOneBackgroundPass({
+      workerId: `${prefix}-FIRST`, testRequestIds: [stageOneId], testIsolation: isolation,
+      settingsOverride: pausedSettings(), pauseQueue: async () => {},
+    });
+    const stageTwos = await db.select().from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.originatingStageOneRequestId, stageOneId));
+    assert.equal(stageTwos.length, 1);
+    stageTwoId = stageTwos[0]!.id;
+    assert.equal(stageTwos[0]!.stage, "Stage 2");
+    assert.equal(stageTwos[0]!.recipientEmail, "records@example.gov");
+    assert.deepEqual(
+      objectBytes.get(stageTwos[0]!.outboundAttachmentPath!),
+      Buffer.from('vendorName,vendorNumber\r\n"Visible vendor","V-1"\r\n"Hidden payee","V-2"\r\n'),
+    );
+    assert.equal(createdDrafts.filter((draft) => draft.attachment).length, 1);
+    assert.deepEqual(createdDrafts.find((draft) => draft.attachment)?.attachment,
+      objectBytes.get(stageTwos[0]!.outboundAttachmentPath!));
+    const [unrelatedAfterFirstPass] = await db.select().from(processingJobsTable)
+      .where(eq(processingJobsTable.id, unrelatedJobId));
+    assert.deepEqual(unrelatedAfterFirstPass, unrelatedBefore);
+
+    await runDefaultStageOneBackgroundPass({
+      workerId: `${prefix}-RESTART`, testRequestIds: [stageOneId], testIsolation: isolation,
+      settingsOverride: pausedSettings(), pauseQueue: async () => {},
+    });
+    assert.equal(createdDrafts.filter((draft) => draft.attachment).length, 1);
+
+    const [drafted] = await db.select().from(recordsRequestsTable)
+      .where(eq(recordsRequestsTable.id, stageTwoId));
+    // Reply scanning only considers sent requests. Model the already-confirmed
+    // fake Gmail delivery without enabling the shared send queue.
+    await db.update(recordsRequestsTable).set({
+      status: "Sent",
+      dateSent: "2026-01-02",
+      gmailSentMessageId: `${prefix}-STAGE-TWO-SENT`,
+      gmailSentAt: new Date("2026-01-02T12:00:00.000Z"),
+    }).where(eq(recordsRequestsTable.id, stageTwoId));
+    replyMessageId = `${prefix}-STAGE-TWO-REPLY`;
+    messages = [{
+      id: replyMessageId, threadId: drafted!.gmailThreadId,
+      receivedAt: new Date("2026-01-03T12:00:00.000Z"), senderName: "Records Officer",
+      senderEmail: "records@example.gov", subject: `Re: ${stageTwoId}`,
+      snippet: "Attached certificate.", bodyText: stageTwoId, labelIds: ["INBOX"],
+      attachments: [{
+        attachmentId: "coi-pdf", filename: "certificate.pdf",
+        contentType: "application/pdf", sizeBytes: Buffer.byteLength("%PDF-1.4 fake COI"),
+      }],
+    }];
+    await runDefaultStageOneBackgroundPass({
+      workerId: `${prefix}-REPLY`, testRequestIds: [stageTwoId], testIsolation: isolation,
+      settingsOverride: pausedSettings(), pauseQueue: async () => {},
+    });
+    const [files, stages, importedRows, jobs] = await Promise.all([
+      db.select().from(deliverySourceFilesTable)
+        .where(eq(deliverySourceFilesTable.gmailMessageId, replyMessageId)),
+      db.select().from(gmailAttachmentIntakeStagesTable)
+        .where(eq(gmailAttachmentIntakeStagesTable.gmailMessageId, replyMessageId)),
+      db.select().from(returnedBusinessRecordsTable)
+        .where(eq(returnedBusinessRecordsTable.sourceFileId, vendorSourceId)),
+      db.select().from(processingJobsTable)
+        .where(eq(processingJobsTable.relatedRecordId, vendorSourceId)),
+    ]);
+    assert.equal(files.length, 1);
+    assert.equal(stages.length, 1);
+    assert.equal(stages[0]!.state, "Committed");
+    assert.equal(jobs.filter((job) => job.jobType === VENDOR_LIST_JOB_TYPE).length, 1);
+    assert.equal(importedRows.length, 2, "Stage 2 PDF creates no vendor-list import");
+    const [pdfJobs, coiRecords] = await Promise.all([
+      db.select().from(processingJobsTable)
+        .where(eq(processingJobsTable.relatedRecordId, files[0]!.id)),
+      db.select().from(coiRecordsTable)
+        .where(eq(coiRecordsTable.sourceFileId, files[0]!.id)),
+    ]);
+    assert.equal(pdfJobs.length, 0, "Stage 2 intake creates no vendor-list, extraction, or profile job");
+    assert.equal(coiRecords.length, 0, "Stage 2 intake saves the source file but does not extract a COI");
+    if (priorSettings) {
+      const [currentSettings] = await db.select().from(stageOneGmailSendSettingsTable)
+        .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+      assert.deepEqual(currentSettings, priorSettings);
+    }
+  } finally {
+    const requestIds = [stageOneId, stageTwoId].filter(Boolean);
+    const deliveries = requestIds.length ? await db.select({ id: deliveriesTable.id }).from(deliveriesTable)
+      .where(inArray(deliveriesTable.recordsRequestId, requestIds)) : [];
+    if (deliveries.length) await db.delete(gmailAttachmentIntakeStagesTable)
+      .where(inArray(gmailAttachmentIntakeStagesTable.deliveryId, deliveries.map((row) => row.id)));
+    await db.delete(returnedBusinessRecordsTable)
+      .where(eq(returnedBusinessRecordsTable.sourceFileId, vendorSourceId));
+    if (deliveries.length) await db.delete(deliverySourceFilesTable)
+      .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((row) => row.id)));
+    if (requestIds.length) await db.delete(reviewItemsTable)
+      .where(inArray(reviewItemsTable.relatedRecordId, requestIds));
+    if (requestIds.length) await db.delete(processingJobsTable)
+      .where(inArray(processingJobsTable.relatedRecordId, requestIds));
+    await db.delete(processingJobsTable)
+      .where(eq(processingJobsTable.relatedRecordId, vendorSourceId));
+    await db.delete(processingJobsTable).where(eq(processingJobsTable.id, unrelatedJobId));
+    if (deliveries.length) await db.delete(deliveriesTable)
+      .where(inArray(deliveriesTable.id, deliveries.map((row) => row.id)));
+    if (requestIds.length) await db.delete(recordsRequestsTable)
+      .where(inArray(recordsRequestsTable.id, requestIds));
+    await db.delete(publicEntitiesTable).where(eq(publicEntitiesTable.id, entityId));
+    if (!priorSettings) await db.delete(stageOneGmailSendSettingsTable)
+      .where(eq(stageOneGmailSendSettingsTable.id, "stage-1-gmail"));
+  }
+});
+
+after(async () => {
+  Object.assign(stageOneGmailReplyScanDependencies, original.scan);
+  Object.assign(gmailReplyImportDependencies, original.intake);
+  Object.assign(gmailDraftOperations, original.drafts);
+  stageTwoDependencies.store = original.store;
+  stageTwoDependencies.read = original.read;
+  await pool.end();
+});
