@@ -79,7 +79,7 @@ function StageTwoRecoveryControls({ item, kind }: { item: ReviewItem; kind: Excl
           <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Stage 2 recovery</p>
           <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Authorization required</h2>
           <p className="mt-4 text-sm leading-6 text-[#111111]/80">
-            Confirmation explicitly authorizes Stage 2 for this Request, resolves this review, and requeues preparation. It does not send email, resume sending, or change pause, limits, hours, or spacing.
+            Confirmation explicitly authorizes Stage 2, resolves this review, and requeues the background worker. The worker will prepare and send the request when existing send controls permit it. Recovery does not resume a paused queue or send immediately.
           </p>
           {recover.isError && <p className="mt-3 text-sm text-destructive" data-testid="error-recover-stage-two">{serverErrorMessage(recover.error) ?? 'Stage 2 could not be continued. Please try again.'}</p>}
           <Button className="mt-5" onClick={() => setConfirming(true)} data-testid="button-authorize-stage-two">Authorize Stage 2</Button>
@@ -89,7 +89,7 @@ function StageTwoRecoveryControls({ item, kind }: { item: ReviewItem; kind: Excl
             <AlertDialogHeader>
               <AlertDialogTitle>Authorize Stage 2 for this Request?</AlertDialogTitle>
               <AlertDialogDescription>
-                This resolves the review and requeues preparation only. It does not send email or alter any sending controls.
+                This authorizes Stage 2, resolves the review, and requeues the background worker. The worker will prepare and send the request when existing send controls permit it. Recovery does not resume a paused queue or send immediately.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -126,7 +126,7 @@ function StageTwoRecoveryControls({ item, kind }: { item: ReviewItem; kind: Excl
           <AlertDialogHeader>
             <AlertDialogTitle>Continue Stage 2 with this Custodian email?</AlertDialogTitle>
             <AlertDialogDescription>
-              This validates the saved public-records email, resolves the review, and requeues preparation only. It does not send email, resume sending, or change pause, limits, hours, or spacing.
+              This validates the saved public-records email, resolves the review, and requeues the background worker. The worker will prepare and send the request when existing send controls permit it. Recovery does not resume a paused queue or send immediately.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -29,6 +29,9 @@ test("Review Queue UI keeps the routed read-only surface wired", async () => {
   assert.match(list, /error-review-items/);
   assert.match(list, /empty-review-items/);
   assert.match(detail, /useGetReviewItem/);
+  assert.match(detail, /background worker/);
+  assert.match(detail, /worker will prepare and send the request when existing send controls permit it/);
+  assert.match(detail, /does not resume a paused queue or send immediately/);
   assert.match(detail, /loading-review-item-detail/);
   assert.match(detail, /error-review-item-detail/);
   assert.doesNotMatch(
