@@ -104,6 +104,7 @@ import type {
   VendorListHeaders,
   VendorListPreparation,
   VendorListPreparationInput,
+  VendorListRejection,
   VendorWorkingListItem
 } from './api.schemas';
 
@@ -460,14 +461,14 @@ export const getRejectVendorListUrl = (id: string,) => {
  * @summary Reject a proposed Vendor List
  */
 export const rejectVendorList = async (id: string,
-    vendorListDecision: VendorListDecision, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+    vendorListRejection: VendorListRejection, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
 
   return customFetch<ReviewItem>(getRejectVendorListUrl(id),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(vendorListDecision)
+    body: JSON.stringify(vendorListRejection)
   }
 );}
 
@@ -476,8 +477,8 @@ export const rejectVendorList = async (id: string,
 
 
 export const getRejectVendorListMutationOptions = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListRejection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListRejection>}, TContext> => {
 
 const mutationKey = ['rejectVendorList'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -489,7 +490,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectVendorList>>, {id: string;data: BodyType<VendorListDecision>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectVendorList>>, {id: string;data: BodyType<VendorListRejection>}> = (props) => {
           const {id,data} = props ?? {};
 
           return  rejectVendorList(id,data,requestOptions)
@@ -503,18 +504,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RejectVendorListMutationResult = NonNullable<Awaited<ReturnType<typeof rejectVendorList>>>
-    export type RejectVendorListMutationBody = BodyType<VendorListDecision>
+    export type RejectVendorListMutationBody = BodyType<VendorListRejection>
     export type RejectVendorListMutationError = ErrorType<Error>
 
     /**
  * @summary Reject a proposed Vendor List
  */
 export const useRejectVendorList = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectVendorList>>, TError,{id: string;data: BodyType<VendorListRejection>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof rejectVendorList>>,
         TError,
-        {id: string;data: BodyType<VendorListDecision>},
+        {id: string;data: BodyType<VendorListRejection>},
         TContext
       > => {
       return useMutation(getRejectVendorListMutationOptions(options));

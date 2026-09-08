@@ -146,6 +146,7 @@ export * from './vendorListHeader';
 export * from './vendorListHeaders';
 export * from './vendorListPreparation';
 export * from './vendorListPreparationInput';
+export * from './vendorListRejection';
 export * from './vendorWorkingListItem';
 export * from './vendorWorkingListItemKind';
 export * from './vendorWorkingListRecord';
