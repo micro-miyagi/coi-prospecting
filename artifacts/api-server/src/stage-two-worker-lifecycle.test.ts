@@ -30,6 +30,11 @@ import {
   VENDOR_LIST_JOB_TYPE,
 } from "./lib/vendor-list-proposals";
 import {
+  COI_EXTRACTION_JOB_TYPE,
+  COI_EXTRACTION_REVIEW_TYPE,
+  coiExtractionDependencies,
+} from "./lib/coi-extraction";
+import {
   stageTwoDependencies,
   STAGE_TWO_CREATE_JOB_TYPE,
   STAGE_TWO_REVIEW_TYPE,
@@ -49,6 +54,7 @@ const original = {
   scan: { ...stageOneGmailReplyScanDependencies },
   intake: { ...gmailReplyImportDependencies },
   drafts: { ...gmailDraftOperations },
+  coi: { ...coiExtractionDependencies },
   store: stageTwoDependencies.store,
   read: stageTwoDependencies.read,
 };
@@ -119,6 +125,44 @@ function installFakes() {
       return sent;
     },
   });
+  Object.assign(coiExtractionDependencies, {
+    readSourceFile: async (sourceFileId: string) => {
+      const [sourceFile] = await db.select().from(deliverySourceFilesTable)
+        .where(eq(deliverySourceFilesTable.id, sourceFileId));
+      const bytes = sourceFile ? objectBytes.get(sourceFile.objectPath) : undefined;
+      return sourceFile && bytes ? { sourceFile, bytes: Buffer.from(bytes) } : null;
+    },
+    reserveAndExtract: async () => ({
+      extraction: {
+        documentType: "coi" as const,
+        insuredLegalName: "Visible vendor",
+        insuredDbas: [],
+        insuredAddress: null,
+        certificateHolder: null,
+        agencyName: null,
+        agencyAddress: null,
+        producerName: null,
+        issueDate: null,
+        insurers: [],
+        policies: [],
+        uncertainFields: ["fixture: operator verification required"],
+        evidence: [],
+      },
+      ai: {
+        provider: "openai" as const,
+        model: "gpt-5-mini" as const,
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
+        estimatedCostUsd: 0,
+        pricingEstimate: {
+          inputUsdPerMillionTokens: 0.25,
+          outputUsdPerMillionTokens: 2,
+          estimated: true as const,
+        },
+      },
+    }),
+  });
   stageTwoDependencies.store = async (bytes, objectId) => {
     const objectPath = `/fake/stage-two/${objectId}`;
     objectBytes.set(objectPath, Buffer.from(bytes));
@@ -136,6 +180,7 @@ const isolation: WorkerTestIsolation = {
     assert.notEqual(stageOneGmailReplyScanDependencies.getConnectedAddress, original.scan.getConnectedAddress);
     assert.notEqual(gmailReplyImportDependencies.getMessage, original.intake.getMessage);
     assert.notEqual(gmailDraftOperations.create, original.drafts.create);
+    assert.notEqual(coiExtractionDependencies.readSourceFile, original.coi.readSourceFile);
     assert.notEqual(stageTwoDependencies.store, original.store);
   },
 };
@@ -396,8 +441,15 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
       db.select().from(coiRecordsTable)
         .where(eq(coiRecordsTable.sourceFileId, files[0]!.id)),
     ]);
-    assert.equal(pdfJobs.length, 0, "Stage 2 intake creates no vendor-list, extraction, or profile job");
-    assert.equal(coiRecords.length, 0, "Stage 2 intake saves the source file but does not extract a COI");
+    assert.equal(pdfJobs.length, 1, "Stage 2 intake creates exactly one COI extraction job");
+    assert.equal(pdfJobs[0]!.jobType, COI_EXTRACTION_JOB_TYPE);
+    assert.equal(pdfJobs[0]!.status, "Completed");
+    const coiReviews = await db.select().from(reviewItemsTable).where(and(
+      eq(reviewItemsTable.processingJobId, pdfJobs[0]!.id),
+      eq(reviewItemsTable.reviewType, COI_EXTRACTION_REVIEW_TYPE),
+    ));
+    assert.equal(coiReviews.length, 1, "uncertain fixture extraction routes to review");
+    assert.equal(coiRecords.length, 0, "uncertain COI extraction creates no profile records");
     const [unrelatedAfterLifecycle] = await db.select().from(processingJobsTable)
       .where(eq(processingJobsTable.id, unrelatedJobId));
     assert.deepEqual(unrelatedAfterLifecycle, unrelatedBefore);
@@ -410,13 +462,14 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
     const requestIds = [stageOneId, stageTwoId].filter(Boolean);
     const deliveries = requestIds.length ? await db.select({ id: deliveriesTable.id }).from(deliveriesTable)
       .where(inArray(deliveriesTable.recordsRequestId, requestIds)) : [];
+    const sourceFiles = deliveries.length ? await db.select({ id: deliverySourceFilesTable.id })
+      .from(deliverySourceFilesTable)
+      .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((row) => row.id))) : [];
     if (deliveries.length) await db.delete(gmailAttachmentIntakeStagesTable)
       .where(inArray(gmailAttachmentIntakeStagesTable.deliveryId, deliveries.map((row) => row.id)));
     await db.delete(returnedBusinessRecordsTable)
       .where(eq(returnedBusinessRecordsTable.sourceFileId, vendorSourceId));
-    if (deliveries.length) await db.delete(deliverySourceFilesTable)
-      .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((row) => row.id)));
-    const relatedIds = [...requestIds, vendorSourceId].filter(Boolean);
+    const relatedIds = [...requestIds, vendorSourceId, ...sourceFiles.map((row) => row.id)].filter(Boolean);
     const jobs = relatedIds.length ? await db.select({ id: processingJobsTable.id })
       .from(processingJobsTable).where(inArray(processingJobsTable.relatedRecordId, relatedIds)) : [];
     if (jobs.length) await db.delete(reviewItemsTable)
@@ -426,6 +479,8 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
     if (jobs.length) await db.delete(processingJobsTable)
       .where(inArray(processingJobsTable.id, jobs.map((row) => row.id)));
     await db.delete(processingJobsTable).where(eq(processingJobsTable.id, unrelatedJobId));
+    if (deliveries.length) await db.delete(deliverySourceFilesTable)
+      .where(inArray(deliverySourceFilesTable.deliveryId, deliveries.map((row) => row.id)));
     if (deliveries.length) await db.delete(deliveriesTable)
       .where(inArray(deliveriesTable.id, deliveries.map((row) => row.id)));
     if (requestIds.length) await db.delete(recordsRequestsTable)
@@ -445,6 +500,7 @@ after(async () => {
   Object.assign(stageOneGmailReplyScanDependencies, original.scan);
   Object.assign(gmailReplyImportDependencies, original.intake);
   Object.assign(gmailDraftOperations, original.drafts);
+  Object.assign(coiExtractionDependencies, original.coi);
   stageTwoDependencies.store = original.store;
   stageTwoDependencies.read = original.read;
   await pool.end();

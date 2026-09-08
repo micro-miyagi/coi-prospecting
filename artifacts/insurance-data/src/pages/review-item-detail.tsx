@@ -16,6 +16,7 @@ import {
 import type { ReviewItem } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { VendorListReview } from '@/components/vendor-list-review';
+import { CoiExtractionReview } from '@/components/coi-extraction-review';
 import { HelpTooltip } from "@/components/help-tooltip";
 import {
   AlertDialog,
@@ -322,9 +323,13 @@ export default function ReviewItemDetail() {
               </div>
             </div>
 
-            {item.reviewType === 'stage-one-vendor-list' ? (
-              <VendorListReview item={item} />
-            ) : (
+             {item.reviewType === 'stage-one-vendor-list' && (
+               <VendorListReview item={item} />
+             )}
+             {item.reviewType === 'coi-extraction' && (
+               <CoiExtractionReview item={item} />
+             )}
+             {item.reviewType !== 'stage-one-vendor-list' && (
             <div className="mt-7 grid gap-4 lg:grid-cols-[0.92fr_1.08fr]">
               <section
                 className="rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-5 sm:px-6"
@@ -417,7 +422,7 @@ export default function ReviewItemDetail() {
                       This item does not include proposed data.
                     </p>
                   </div>
-                )}
+             )}
               </section>
             </div>
             )}

@@ -51,6 +51,26 @@ export interface StageTwoReviewRecovery {
   confirmed: boolean;
 }
 
+export interface CoiExtractionApproval {
+  /** @minLength 1 */
+  returnedBusinessRecordId: string;
+  confirmed: boolean;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  notes?: string | null;
+}
+
+export interface CoiExtractionRejection {
+  confirmed: boolean;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  notes?: string | null;
+}
+
 export interface VendorListDecision {
   confirmed: boolean;
   /**

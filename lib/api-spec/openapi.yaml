@@ -249,6 +249,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /review-items/{id}/coi-extraction/approve:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    post:
+      operationId: approveCoiExtractionReview
+      tags: [review-items]
+      summary: Approve a COI extraction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CoiExtractionApproval" }
+      responses:
+        "200":
+          description: Approved COI extraction review
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReviewItem" } } }
+        "400": { description: Invalid or unconfirmed decision, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: Review item or source not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: Review is not open or candidate is invalid, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /review-items/{id}/coi-extraction/reject:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    post:
+      operationId: rejectCoiExtractionReview
+      tags: [review-items]
+      summary: Reject a COI extraction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CoiExtractionRejection" }
+      responses:
+        "200":
+          description: Rejected COI extraction review
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReviewItem" } } }
+        "400": { description: Invalid or unconfirmed decision, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: Review item not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: Review is not open COI extraction, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /public-entities:
     get:
       operationId: listPublicEntities
@@ -3257,6 +3301,19 @@ components:
           type: boolean
       required:
         - confirmed
+    CoiExtractionApproval:
+      type: object
+      properties:
+        returnedBusinessRecordId: { type: string, minLength: 1 }
+        confirmed: { type: boolean }
+        notes: { type: ["string", "null"], maxLength: 2000 }
+      required: [returnedBusinessRecordId, confirmed]
+    CoiExtractionRejection:
+      type: object
+      properties:
+        confirmed: { type: boolean }
+        notes: { type: ["string", "null"], maxLength: 2000 }
+      required: [confirmed]
     VendorListDecision:
       type: object
       properties:

@@ -26,6 +26,7 @@ import {
 } from "./sourceFilePolicy";
 import { createReviewItem } from "./review-items";
 import { enqueueAutomaticVendorListProcessing } from "./vendor-list-proposals";
+import { enqueueCoiExtraction } from "./coi-extraction";
 
 export const STAGE_ONE_GMAIL_INTAKE_JOB_TYPE = "stage-one-gmail-intake";
 export const STAGE_ONE_GMAIL_INTAKE_PROBLEM_REVIEW_TYPE =
@@ -383,6 +384,11 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
           storageGeneration: existing.storageGeneration,
           sha256: existing.sha256,
         }, tx);
+        await enqueueCoiExtraction({
+          ...existing,
+          originalFilename: existing.originalFilename,
+          contentType: existing.contentType,
+        }, tx);
       });
       continue;
     }
@@ -531,6 +537,10 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
           recordsRequestId: target.id,
           storageGeneration: stored.storageGeneration,
           sha256: sha256!,
+        }, tx);
+        await enqueueCoiExtraction({
+          id: committed.id, deliveryId: delivery.id, storageGeneration: stored.storageGeneration,
+          sha256: sha256!, originalFilename: attachment.filename, contentType: attachment.contentType,
         }, tx);
         return Boolean(inserted);
       });

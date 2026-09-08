@@ -1,0 +1,543 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test, { afterEach } from "node:test";
+import { and, eq, inArray } from "drizzle-orm";
+import {
+  coiRecordsTable,
+  commercialRiskProfileCoiRecordsTable,
+  commercialRiskProfileInsuranceInformationTable,
+  commercialRiskProfileInsuranceNamedInsuredsTable,
+  commercialRiskProfilePolicyCoiRecordsTable,
+  commercialRiskProfilePolicyLimitRecordsTable,
+  commercialRiskProfilePolicyRecordsTable,
+  commercialRiskProfilePolicySourceReferenceLocationsTable,
+  commercialRiskProfilePolicySourceReferencesTable,
+  commercialRiskProfileReturnedBusinessRecordsTable,
+  commercialRiskProfilesTable,
+  companiesTable,
+  db,
+  deliveriesTable,
+  deliverySourceFilesTable,
+  processingJobsTable,
+  publicEntitiesTable,
+  recordsRequestsTable,
+  returnedBusinessRecordsTable,
+  reviewItemsTable,
+  type DeliverySourceFile,
+} from "@workspace/db";
+import {
+  approveCoiExtractionReview,
+  coiExtractionAiMetadata,
+  coiExtractionDependencies,
+  COI_EXTRACTION_SCHEMA_VERSION,
+  enqueueCoiExtraction,
+  processCoiExtractionJob,
+  rejectCoiExtractionReview,
+  type CoiExtraction,
+} from "./coi-extraction";
+import { runCoiExtractionWorkerOnce } from "../worker";
+
+interface Fixture {
+  token: string;
+  prefix: string;
+  entityId: string;
+  stageOneId: string;
+  stageTwoId: string;
+  laterStageTwoId: string;
+  unrelatedId: string;
+  stageOneDeliveryId: string;
+  stageTwoDeliveryId: string;
+  laterStageTwoDeliveryId: string;
+  unrelatedDeliveryId: string;
+  companyIds: string[];
+  recordIds: string[];
+  unrelatedCompanyId: string;
+  unrelatedRecordId: string;
+  sourceIds: string[];
+}
+const fixtures: Fixture[] = [];
+const originalDependencies = { ...coiExtractionDependencies };
+const pdfBytes = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Page>>endobj\n%%EOF");
+
+function extraction(
+  insuredLegalName: string,
+  overrides: Partial<CoiExtraction> = {},
+): CoiExtraction {
+  return {
+    documentType: "coi",
+    insuredLegalName,
+    insuredDbas: [],
+    insuredAddress: "TEST address",
+    certificateHolder: "TEST holder",
+    agencyName: "TEST agency",
+    agencyAddress: "TEST agency address",
+    producerName: "TEST producer",
+    issueDate: "2026-02-01",
+    insurers: ["TEST carrier"],
+    policies: [{
+      coverage: "TEST General Liability",
+      carrier: "TEST Carrier, Inc.",
+      carrierIdentifier: "TEST-NAIC",
+      policyNumber: "TEST-POL-001",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Occurrence",
+      limits: [{
+        type: "TEST Each Occurrence",
+        amount: 1000,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "TEST limit evidence" },
+      }],
+      evidence: [{ page: 1, text: "TEST policy evidence" }],
+    }],
+    uncertainFields: [],
+    evidence: [{ page: 1, text: "TEST certificate evidence" }],
+    ...overrides,
+  };
+}
+
+async function fixture(candidateCount = 1): Promise<Fixture> {
+  const token = randomUUID();
+  const prefix = `TEST-B16-${token}`;
+  const entityId = `${prefix}-ENTITY`;
+  const stageOneId = `${prefix}-STAGE1`;
+  const stageTwoId = `${prefix}-STAGE2`;
+  const laterStageTwoId = `${prefix}-STAGE2-LATER`;
+  const unrelatedId = `${prefix}-UNRELATED`;
+  const stageOneDeliveryId = `${prefix}-DELIVERY1`;
+  const stageTwoDeliveryId = `${prefix}-DELIVERY2`;
+  const laterStageTwoDeliveryId = `${prefix}-DELIVERY2-LATER`;
+  const unrelatedDeliveryId = `${prefix}-DELIVERY-U`;
+  const companyIds = Array.from(
+    { length: candidateCount },
+    (_, index) => `${prefix}-COMPANY-${index}`,
+  );
+  const recordIds = Array.from(
+    { length: candidateCount },
+    (_, index) => `${prefix}-VENDOR-${index}`,
+  );
+  const unrelatedCompanyId = `${prefix}-COMPANY-U`;
+  const unrelatedRecordId = `${prefix}-VENDOR-U`;
+  await db.insert(publicEntitiesTable).values({
+    id: entityId,
+    officialName: `${prefix} entity`,
+    entityType: "TEST",
+    state: prefix,
+  });
+  await db.insert(recordsRequestsTable).values([
+    {
+      id: stageOneId, publicEntityId: entityId, state: prefix, sequenceNumber: 1,
+      shortTitle: `${prefix} stage one`, stage: "Stage 1", status: "Open",
+      requestText: prefix,
+    },
+    {
+      id: stageTwoId, publicEntityId: entityId, state: prefix, sequenceNumber: 2,
+      shortTitle: `${prefix} stage two`, stage: "Stage 2", status: "Open",
+      requestText: prefix, originatingStageOneRequestId: stageOneId,
+    },
+    {
+      id: unrelatedId, publicEntityId: entityId, state: prefix, sequenceNumber: 3,
+      shortTitle: `${prefix} unrelated`, stage: "Stage 1", status: "Open",
+      requestText: prefix,
+    },
+    {
+      id: laterStageTwoId, publicEntityId: entityId, state: prefix, sequenceNumber: 4,
+      shortTitle: `${prefix} later stage two`, stage: "Stage 2", status: "Open",
+      requestText: prefix, originatingStageOneRequestId: stageOneId,
+    },
+  ]);
+  await db.insert(deliveriesTable).values([
+    {
+      id: stageOneDeliveryId, recordsRequestId: stageOneId,
+      dateReceived: "2026-01-01", deliveryType: "TEST",
+      deliveryMethod: "TEST", shortSummary: prefix,
+    },
+    {
+      id: stageTwoDeliveryId, recordsRequestId: stageTwoId,
+      dateReceived: "2026-01-02", deliveryType: "TEST",
+      deliveryMethod: "TEST", shortSummary: prefix,
+    },
+    {
+      id: unrelatedDeliveryId, recordsRequestId: unrelatedId,
+      dateReceived: "2026-01-03", deliveryType: "TEST",
+      deliveryMethod: "TEST", shortSummary: prefix,
+    },
+    {
+      id: laterStageTwoDeliveryId, recordsRequestId: laterStageTwoId,
+      dateReceived: "2026-01-04", deliveryType: "TEST",
+      deliveryMethod: "TEST", shortSummary: prefix,
+    },
+  ]);
+  await db.insert(companiesTable).values([
+    ...companyIds.map((id) => ({ id, legalName: `${prefix} insured` })),
+    { id: unrelatedCompanyId, legalName: `${prefix} unrelated insured` },
+  ]);
+  await db.insert(returnedBusinessRecordsTable).values([
+    ...recordIds.map((id, index) => ({
+      id, publicEntityId: entityId, recordsRequestId: stageOneId,
+      deliveryId: stageOneDeliveryId, companyId: companyIds[index]!,
+      businessName: `${prefix} insured`,
+    })),
+    {
+      id: unrelatedRecordId, publicEntityId: entityId,
+      recordsRequestId: unrelatedId, deliveryId: unrelatedDeliveryId,
+      companyId: unrelatedCompanyId, businessName: `${prefix} unrelated insured`,
+    },
+  ]);
+  const value = {
+    token, prefix, entityId, stageOneId, stageTwoId, laterStageTwoId, unrelatedId,
+    stageOneDeliveryId, stageTwoDeliveryId, laterStageTwoDeliveryId, unrelatedDeliveryId,
+    companyIds, recordIds, unrelatedCompanyId, unrelatedRecordId,
+    sourceIds: [] as string[],
+  };
+  fixtures.push(value);
+  return value;
+}
+
+async function addSource(f: Fixture, suffix: string, deliveryId = f.stageTwoDeliveryId) {
+  const source: typeof deliverySourceFilesTable.$inferInsert = {
+    id: `${f.prefix}-SOURCE-${suffix}`,
+    deliveryId,
+    objectPath: `/${f.prefix}/${suffix}`,
+    originalFilename: `${f.prefix}-${suffix}.pdf`,
+    contentType: "application/pdf",
+    sizeBytes: pdfBytes.byteLength,
+    sha256: `${f.prefix}-SHA-${suffix}`,
+    storageGeneration: `${f.prefix}-GEN-${suffix}`,
+  };
+  await db.insert(deliverySourceFilesTable).values(source);
+  f.sourceIds.push(source.id);
+  return source as DeliverySourceFile;
+}
+
+function installExtraction(source: DeliverySourceFile, value: CoiExtraction) {
+  let calls = 0;
+  coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+    ? { sourceFile: source, bytes: pdfBytes }
+    : null;
+  coiExtractionDependencies.reserveAndExtract = async () => {
+    calls += 1;
+    return {
+      extraction: value,
+      ai: coiExtractionAiMetadata({ inputTokens: 0, outputTokens: 0 }),
+      aiAttempts: [],
+    };
+  };
+  return () => calls;
+}
+
+async function enqueue(source: DeliverySourceFile) {
+  const job = await enqueueCoiExtraction(source);
+  assert.ok(job, "PDF source must enqueue an extraction job");
+  return job;
+}
+
+async function rowsFor(f: Fixture) {
+  const profiles = await db.select().from(commercialRiskProfilesTable)
+    .where(inArray(commercialRiskProfilesTable.companyId, [
+      ...f.companyIds, f.unrelatedCompanyId,
+    ]));
+  const profileIds = profiles.map((row) => row.id);
+  const insurance = profileIds.length
+    ? await db.select().from(commercialRiskProfileInsuranceInformationTable)
+      .where(inArray(commercialRiskProfileInsuranceInformationTable.profileId, profileIds))
+    : [];
+  const insuranceIds = insurance.map((row) => row.id);
+  const policies = insuranceIds.length
+    ? await db.select().from(commercialRiskProfilePolicyRecordsTable)
+      .where(inArray(commercialRiskProfilePolicyRecordsTable.insuranceInformationId, insuranceIds))
+    : [];
+  return { profiles, insurance, policies };
+}
+
+afterEach(async () => {
+  Object.assign(coiExtractionDependencies, originalDependencies);
+  while (fixtures.length) {
+    const f = fixtures.pop()!;
+    const profiles = await db.select({ id: commercialRiskProfilesTable.id })
+      .from(commercialRiskProfilesTable)
+      .where(inArray(commercialRiskProfilesTable.companyId, [
+        ...f.companyIds, f.unrelatedCompanyId,
+      ]));
+    if (profiles.length) {
+      await db.delete(commercialRiskProfilesTable)
+        .where(inArray(commercialRiskProfilesTable.id, profiles.map((row) => row.id)));
+    }
+    if (f.sourceIds.length) {
+      await db.delete(reviewItemsTable)
+        .where(inArray(reviewItemsTable.relatedRecordId, f.sourceIds));
+      await db.delete(processingJobsTable)
+        .where(inArray(processingJobsTable.relatedRecordId, f.sourceIds));
+      await db.delete(deliverySourceFilesTable)
+        .where(inArray(deliverySourceFilesTable.id, f.sourceIds));
+    }
+    await db.delete(returnedBusinessRecordsTable)
+      .where(inArray(returnedBusinessRecordsTable.id, [
+        ...f.recordIds, f.unrelatedRecordId,
+      ]));
+    await db.delete(deliveriesTable).where(inArray(deliveriesTable.id, [
+      f.stageOneDeliveryId, f.stageTwoDeliveryId, f.laterStageTwoDeliveryId,
+      f.unrelatedDeliveryId,
+    ]));
+    await db.delete(recordsRequestsTable).where(inArray(recordsRequestsTable.id, [
+      f.stageTwoId, f.laterStageTwoId,
+    ]));
+    await db.delete(recordsRequestsTable).where(inArray(recordsRequestsTable.id, [
+      f.stageOneId, f.unrelatedId,
+    ]));
+    await db.delete(companiesTable).where(inArray(companiesTable.id, [
+      ...f.companyIds, f.unrelatedCompanyId,
+    ]));
+    await db.delete(publicEntitiesTable).where(eq(publicEntitiesTable.id, f.entityId));
+  }
+});
+
+test("clear Stage 2 extraction persists a complete Stage 1 profile idempotently", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "A");
+  const value = extraction(`${f.prefix} insured`);
+  const calls = installExtraction(source, value);
+  const [first, duplicate] = await Promise.all([
+    enqueue(source),
+    enqueue(source),
+  ]);
+  assert.equal(first.id, duplicate.id);
+  assert.equal(first.status, "Pending");
+  assert.deepEqual(first.payload, {
+    sourceFileId: source.id,
+    expectedSha256: source.sha256,
+    expectedGeneration: source.storageGeneration,
+    schemaVersion: COI_EXTRACTION_SCHEMA_VERSION,
+  });
+  const scopedJobs = await db.select().from(processingJobsTable).where(and(
+    eq(processingJobsTable.relatedRecordId, source.id),
+    eq(processingJobsTable.jobType, "coi-extraction"),
+  ));
+  assert.equal(scopedJobs.length, 1);
+
+  await runCoiExtractionWorkerOnce({
+    jobIds: [first.id], maxJobs: 1, workerId: `${f.prefix}-WORKER`,
+  });
+  const [completed] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.id, first.id));
+  assert.equal(completed!.status, "Completed");
+  assert.equal(calls(), 1);
+
+  const cois = await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id));
+  assert.equal(cois.length, 1);
+  assert.equal(cois[0]!.returnedBusinessRecordId, f.recordIds[0]);
+  assert.equal(cois[0]!.insuredName, value.insuredLegalName);
+  assert.equal(cois[0]!.certificateHolder, value.certificateHolder);
+  assert.equal(cois[0]!.certificateIssueDate, value.issueDate);
+  assert.match(cois[0]!.sourceLocation!, /page 1: TEST certificate evidence/);
+  assert.match(cois[0]!.notes!, /TEST address/);
+  const { profiles, insurance, policies } = await rowsFor(f);
+  assert.equal(profiles.length, 1);
+  assert.equal(profiles[0]!.companyId, f.companyIds[0]);
+  assert.equal(insurance.length, 1);
+  assert.equal(insurance[0]!.incumbentAgency, value.agencyName);
+  assert.equal(insurance[0]!.incumbentAgencyAddress, value.agencyAddress);
+  assert.equal(insurance[0]!.incumbentProducer, value.producerName);
+  assert.equal(policies.length, 1);
+  assert.deepEqual({
+    coverage: policies[0]!.coverage, carrier: policies[0]!.carrier,
+    carrierIdentifier: policies[0]!.carrierIdentifier,
+    policyNumber: policies[0]!.policyNumber,
+    effectiveDate: policies[0]!.effectiveDate,
+    expirationDate: policies[0]!.expirationDate,
+    policyFormBasis: policies[0]!.policyFormBasis,
+  }, {
+    coverage: "TEST General Liability", carrier: "TEST Carrier, Inc.",
+    carrierIdentifier: "TEST-NAIC", policyNumber: "TEST-POL-001",
+    effectiveDate: "2026-01-01", expirationDate: "2027-01-01",
+    policyFormBasis: "Occurrence",
+  });
+  const [named, limits, profileCois, profileVendors, policyCois, refs] = await Promise.all([
+    db.select().from(commercialRiskProfileInsuranceNamedInsuredsTable)
+      .where(eq(commercialRiskProfileInsuranceNamedInsuredsTable.insuranceInformationId, insurance[0]!.id)),
+    db.select().from(commercialRiskProfilePolicyLimitRecordsTable)
+      .where(eq(commercialRiskProfilePolicyLimitRecordsTable.policyRecordId, policies[0]!.id)),
+    db.select().from(commercialRiskProfileCoiRecordsTable)
+      .where(eq(commercialRiskProfileCoiRecordsTable.coiRecordId, cois[0]!.id)),
+    db.select().from(commercialRiskProfileReturnedBusinessRecordsTable)
+      .where(eq(commercialRiskProfileReturnedBusinessRecordsTable.returnedBusinessRecordId, f.recordIds[0]!)),
+    db.select().from(commercialRiskProfilePolicyCoiRecordsTable)
+      .where(eq(commercialRiskProfilePolicyCoiRecordsTable.coiRecordId, cois[0]!.id)),
+    db.select().from(commercialRiskProfilePolicySourceReferencesTable)
+      .where(eq(commercialRiskProfilePolicySourceReferencesTable.sourceFileId, source.id)),
+  ]);
+  assert.equal(named.length, 1);
+  assert.equal(limits.length, 1);
+  assert.equal(limits[0]!.limitAmount, 1000);
+  assert.equal(profileCois.length, 1);
+  assert.equal(profileVendors.length, 1);
+  assert.equal(policyCois.length, 1);
+  assert.equal(refs.length, 7);
+  const locations = await db.select()
+    .from(commercialRiskProfilePolicySourceReferenceLocationsTable)
+    .where(inArray(
+      commercialRiskProfilePolicySourceReferenceLocationsTable.sourceReferenceId,
+      refs.map((row) => row.id),
+    ));
+  assert.equal(locations.length, 7);
+  assert.ok(locations.every((row) => row.value === "page 1: TEST policy evidence"));
+  assert.equal((await db.select().from(commercialRiskProfilesTable)
+    .where(eq(commercialRiskProfilesTable.companyId, f.unrelatedCompanyId))).length, 0);
+
+  await Promise.all([processCoiExtractionJob(completed!), processCoiExtractionJob(completed!)]);
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 1);
+
+  const laterSource = await addSource(f, "B", f.laterStageTwoDeliveryId);
+  const normalized = extraction(`${f.prefix.toLowerCase()} INSURED`, {
+    policies: [{
+      ...value.policies[0]!,
+      coverage: "test-general liability",
+      carrier: "test carrier inc",
+      policyNumber: "test pol 001",
+      limits: [{
+        type: "test each-occurrence",
+        amount: 1000,
+        statedValue: null,
+        currency: "usd",
+        evidence: { page: 1, text: "TEST limit evidence" },
+      }],
+    }],
+  });
+  installExtraction(laterSource, normalized);
+  const laterJob = await enqueue(laterSource);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [laterJob.id], maxJobs: 1, workerId: `${f.prefix}-WORKER-B`,
+  });
+  let laterRows = await rowsFor(f);
+  assert.equal((await db.select().from(coiRecordsTable).where(inArray(
+    coiRecordsTable.sourceFileId, [source.id, laterSource.id],
+  ))).length, 2);
+  assert.equal(laterRows.policies.length, 1);
+  assert.equal((await db.select().from(commercialRiskProfileInsuranceNamedInsuredsTable)
+    .where(eq(commercialRiskProfileInsuranceNamedInsuredsTable.insuranceInformationId, insurance[0]!.id))).length, 1);
+  assert.equal((await db.select().from(commercialRiskProfilePolicyLimitRecordsTable)
+    .where(eq(commercialRiskProfilePolicyLimitRecordsTable.policyRecordId, policies[0]!.id))).length, 1);
+
+  const changedSource = await addSource(f, "C", f.laterStageTwoDeliveryId);
+  installExtraction(changedSource, extraction(`${f.prefix} insured`, {
+    policies: [{ ...value.policies[0]!, expirationDate: "2028-01-01" }],
+  }));
+  const changedJob = await enqueue(changedSource);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [changedJob.id], maxJobs: 1, workerId: `${f.prefix}-WORKER-C`,
+  });
+  laterRows = await rowsFor(f);
+  assert.equal(laterRows.policies.length, 2);
+});
+
+test("ambiguous exact matches create one review and approval persists atomically", async () => {
+  const f = await fixture(2);
+  const source = await addSource(f, "AMBIGUOUS");
+  const value = extraction(`${f.prefix} insured`);
+  installExtraction(source, value);
+  const job = await enqueue(source);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-WORKER`,
+  });
+  const reviews = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  assert.equal(reviews.length, 1);
+  assert.equal(reviews[0]!.status, "Open");
+  const proposal = reviews[0]!.proposedData as {
+    candidates: Array<{ returnedBusinessRecordId: string }>;
+  };
+  assert.deepEqual(
+    proposal.candidates.map((candidate) => candidate.returnedBusinessRecordId).sort(),
+    [...f.recordIds].sort(),
+  );
+  assert.ok(!proposal.candidates.some(
+    (candidate) => candidate.returnedBusinessRecordId === f.unrelatedRecordId,
+  ));
+  assert.equal((await rowsFor(f)).profiles.length, 0);
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
+
+  const approved = await Promise.all([
+    approveCoiExtractionReview(reviews[0]!.id, f.recordIds[0]!, "TEST approval"),
+    approveCoiExtractionReview(reviews[0]!.id, f.recordIds[0]!, "TEST approval"),
+  ]);
+  assert.ok(approved.every((item) => item.status === "Approved"));
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 1);
+  await assert.rejects(
+    approveCoiExtractionReview(reviews[0]!.id, f.recordIds[1]!, "TEST conflict"),
+    /different returned business/i,
+  );
+  await assert.rejects(
+    rejectCoiExtractionReview(reviews[0]!.id, "TEST conflict"),
+    /not open/i,
+  );
+});
+
+test("uncertain extraction can only be rejected and never writes profile data", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "UNCERTAIN");
+  installExtraction(source, extraction(`${f.prefix} insured`, {
+    uncertainFields: ["TEST field uncertainty"],
+  }));
+  const job = await enqueue(source);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-WORKER`,
+  });
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  assert.equal(review!.status, "Open");
+  await assert.rejects(
+    approveCoiExtractionReview(review!.id, f.recordIds[0]!, "TEST invalid approval"),
+    /uncertain/i,
+  );
+  const rejected = await rejectCoiExtractionReview(review!.id, "TEST rejection");
+  assert.equal(rejected.status, "Rejected");
+  assert.equal((await rejectCoiExtractionReview(review!.id, "TEST repeat")).status, "Rejected");
+  assert.equal((await rowsFor(f)).profiles.length, 0);
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
+});
+
+test("source identity mismatch fails terminally without invoking extraction and review is idempotent", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "STALE");
+  let extractionCalls = 0;
+  coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+    ? {
+        sourceFile: { ...source, storageGeneration: `${source.storageGeneration}-CHANGED` },
+        bytes: pdfBytes,
+      }
+    : null;
+  coiExtractionDependencies.reserveAndExtract = async () => {
+    extractionCalls += 1;
+    return {
+      extraction: extraction(`${f.prefix} insured`),
+      ai: coiExtractionAiMetadata({ inputTokens: 1, outputTokens: 1 }),
+      aiAttempts: [],
+    };
+  };
+  const job = await enqueue(source);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-WORKER`,
+  });
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-WORKER-REPEAT`,
+  });
+  const [failed] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.id, job.id));
+  assert.equal(failed!.status, "Failed");
+  assert.equal(extractionCalls, 0);
+  const reviews = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  assert.equal(reviews.length, 1);
+  assert.equal(reviews[0]!.status, "Open");
+  assert.deepEqual(reviews[0]!.proposedData, {
+    sourceFileId: source.id,
+    error: "COI extraction job no longer matches its verified source.",
+  });
+  assert.equal((await rowsFor(f)).profiles.length, 0);
+});

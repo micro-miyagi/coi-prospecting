@@ -22,6 +22,8 @@ import type {
 import type {
   AutomaticStage1RecordsRequestBatchPreview,
   AutomaticStage1RecordsRequestBatchResult,
+  CoiExtractionApproval,
+  CoiExtractionRejection,
   CoiRecord,
   CoiRecordInput,
   CoiRecordUpdate,
@@ -593,6 +595,150 @@ export const useRejectVendorList = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getRejectVendorListMutationOptions(options));
+    }
+
+export const getApproveCoiExtractionReviewUrl = (id: string,) => {
+
+
+
+
+  return `/api/review-items/${id}/coi-extraction/approve`
+}
+
+/**
+ * @summary Approve a COI extraction
+ */
+export const approveCoiExtractionReview = async (id: string,
+    coiExtractionApproval: CoiExtractionApproval, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+
+  return customFetch<ReviewItem>(getApproveCoiExtractionReviewUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coiExtractionApproval)
+  }
+);}
+
+
+
+
+
+export const getApproveCoiExtractionReviewMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveCoiExtractionReview>>, TError,{id: string;data: BodyType<CoiExtractionApproval>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveCoiExtractionReview>>, TError,{id: string;data: BodyType<CoiExtractionApproval>}, TContext> => {
+
+const mutationKey = ['approveCoiExtractionReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveCoiExtractionReview>>, {id: string;data: BodyType<CoiExtractionApproval>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveCoiExtractionReview(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveCoiExtractionReviewMutationResult = NonNullable<Awaited<ReturnType<typeof approveCoiExtractionReview>>>
+    export type ApproveCoiExtractionReviewMutationBody = BodyType<CoiExtractionApproval>
+    export type ApproveCoiExtractionReviewMutationError = ErrorType<Error>
+
+    /**
+ * @summary Approve a COI extraction
+ */
+export const useApproveCoiExtractionReview = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveCoiExtractionReview>>, TError,{id: string;data: BodyType<CoiExtractionApproval>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveCoiExtractionReview>>,
+        TError,
+        {id: string;data: BodyType<CoiExtractionApproval>},
+        TContext
+      > => {
+      return useMutation(getApproveCoiExtractionReviewMutationOptions(options));
+    }
+
+export const getRejectCoiExtractionReviewUrl = (id: string,) => {
+
+
+
+
+  return `/api/review-items/${id}/coi-extraction/reject`
+}
+
+/**
+ * @summary Reject a COI extraction
+ */
+export const rejectCoiExtractionReview = async (id: string,
+    coiExtractionRejection: CoiExtractionRejection, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+
+  return customFetch<ReviewItem>(getRejectCoiExtractionReviewUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coiExtractionRejection)
+  }
+);}
+
+
+
+
+
+export const getRejectCoiExtractionReviewMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectCoiExtractionReview>>, TError,{id: string;data: BodyType<CoiExtractionRejection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectCoiExtractionReview>>, TError,{id: string;data: BodyType<CoiExtractionRejection>}, TContext> => {
+
+const mutationKey = ['rejectCoiExtractionReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectCoiExtractionReview>>, {id: string;data: BodyType<CoiExtractionRejection>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectCoiExtractionReview(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectCoiExtractionReviewMutationResult = NonNullable<Awaited<ReturnType<typeof rejectCoiExtractionReview>>>
+    export type RejectCoiExtractionReviewMutationBody = BodyType<CoiExtractionRejection>
+    export type RejectCoiExtractionReviewMutationError = ErrorType<Error>
+
+    /**
+ * @summary Reject a COI extraction
+ */
+export const useRejectCoiExtractionReview = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectCoiExtractionReview>>, TError,{id: string;data: BodyType<CoiExtractionRejection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rejectCoiExtractionReview>>,
+        TError,
+        {id: string;data: BodyType<CoiExtractionRejection>},
+        TContext
+      > => {
+      return useMutation(getRejectCoiExtractionReviewMutationOptions(options));
     }
 
 export const getListPublicEntitiesUrl = () => {

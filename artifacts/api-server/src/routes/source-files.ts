@@ -29,6 +29,7 @@ import {
   isValidSourceFilename,
   MAX_SOURCE_FILE_BYTES,
 } from "../lib/sourceFilePolicy";
+import { enqueueCoiExtraction } from "../lib/coi-extraction";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -136,9 +137,8 @@ router.post(
         throw new Error("Uploaded object does not match its upload intent");
       }
 
-      const [created] = await db
-        .insert(deliverySourceFilesTable)
-        .values({
+      const created = await db.transaction(async (tx) => {
+        const [inserted] = await tx.insert(deliverySourceFilesTable).values({
           id: `SRC-${randomUUID().toUpperCase()}`,
           deliveryId: params.data.deliveryId,
           objectPath: finalized.objectPath,
@@ -148,8 +148,11 @@ router.post(
           sha256: createHash("sha256").update(bytes).digest("hex"),
           storageGeneration,
           notes: normalizeOptional(parsed.data.notes),
-        })
-        .returning(sourceFileSelection);
+        }).returning(sourceFileSelection);
+        if (!inserted) throw new Error("Source file could not be recorded");
+        await enqueueCoiExtraction(inserted, tx);
+        return inserted;
+      });
 
       res.status(201).json(CreateSourceFileResponse.parse(created));
     } catch (error) {

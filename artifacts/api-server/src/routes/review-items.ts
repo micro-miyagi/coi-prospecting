@@ -8,9 +8,16 @@ import {
   RecoverStageTwoReviewBody,
   RecoverStageTwoReviewParams,
   RecoverStageTwoReviewResponse,
+  ApproveCoiExtractionReviewBody,
+  ApproveCoiExtractionReviewParams,
+  ApproveCoiExtractionReviewResponse,
+  RejectCoiExtractionReviewBody,
+  RejectCoiExtractionReviewParams,
+  RejectCoiExtractionReviewResponse,
 } from "@workspace/api-zod";
 import { db, reviewItemsTable } from "@workspace/db";
 import { recoverStageTwoReview } from "../lib/stage-two-records-requests";
+import { approveCoiExtractionReview, CoiExtractionReviewError, rejectCoiExtractionReview } from "../lib/coi-extraction";
 
 const router: IRouter = Router();
 const hiddenGmailReplyFields = new Set([
@@ -112,6 +119,44 @@ router.post("/review-items/:id/stage-two/recover", async (req, res): Promise<voi
     return;
   }
   res.json(RecoverStageTwoReviewResponse.parse(responseReviewItem(result.review)));
+});
+
+function coiDecisionError(error: unknown) {
+  return error instanceof CoiExtractionReviewError
+    ? error
+    : new CoiExtractionReviewError("COI extraction decision could not be saved.");
+}
+
+router.post("/review-items/:id/coi-extraction/approve", async (req, res): Promise<void> => {
+  const params = ApproveCoiExtractionReviewParams.safeParse(req.params);
+  const body = ApproveCoiExtractionReviewBody.safeParse(req.body);
+  if (!params.success || !body.success || body.data.confirmed !== true) {
+    res.status(400).json({ error: !params.success ? params.error.message : !body.success ? body.error.message : "confirmed must be true" });
+    return;
+  }
+  try {
+    res.json(ApproveCoiExtractionReviewResponse.parse(await approveCoiExtractionReview(
+      params.data.id, body.data.returnedBusinessRecordId, body.data.notes,
+    )));
+  } catch (error) {
+    const handled = coiDecisionError(error);
+    res.status(handled.status).json({ error: handled.message });
+  }
+});
+
+router.post("/review-items/:id/coi-extraction/reject", async (req, res): Promise<void> => {
+  const params = RejectCoiExtractionReviewParams.safeParse(req.params);
+  const body = RejectCoiExtractionReviewBody.safeParse(req.body);
+  if (!params.success || !body.success || body.data.confirmed !== true) {
+    res.status(400).json({ error: !params.success ? params.error.message : !body.success ? body.error.message : "confirmed must be true" });
+    return;
+  }
+  try {
+    res.json(RejectCoiExtractionReviewResponse.parse(await rejectCoiExtractionReview(params.data.id, body.data.notes)));
+  } catch (error) {
+    const handled = coiDecisionError(error);
+    res.status(handled.status).json({ error: handled.message });
+  }
 });
 
 export default router;

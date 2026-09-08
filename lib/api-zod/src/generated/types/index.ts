@@ -12,6 +12,8 @@ export * from './automaticStage1RecordsRequestBatchPreview';
 export * from './automaticStage1RecordsRequestBatchResult';
 export * from './automaticStage1RecordsRequestBatchResultItem';
 export * from './automaticStage1RecordsRequestBatchResultItemStatus';
+export * from './coiExtractionApproval';
+export * from './coiExtractionRejection';
 export * from './coiRecord';
 export * from './coiRecordInput';
 export * from './coiRecordReturnedBusinessReference';

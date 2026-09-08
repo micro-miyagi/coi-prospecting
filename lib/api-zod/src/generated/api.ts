@@ -196,6 +196,80 @@ export const RejectVendorListResponse = zod.object({
 
 
 /**
+ * @summary Approve a COI extraction
+ */
+
+
+
+export const ApproveCoiExtractionReviewParams = zod.object({
+  "id": zod.coerce.string().min(1)
+})
+
+
+export const approveCoiExtractionReviewBodyNotesMax = 2000;
+
+
+
+export const ApproveCoiExtractionReviewBody = zod.object({
+  "returnedBusinessRecordId": zod.string().min(1),
+  "confirmed": zod.boolean(),
+  "notes": zod.string().max(approveCoiExtractionReviewBodyNotesMax).nullish()
+})
+
+export const ApproveCoiExtractionReviewResponse = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Reject a COI extraction
+ */
+
+
+
+export const RejectCoiExtractionReviewParams = zod.object({
+  "id": zod.coerce.string().min(1)
+})
+
+export const rejectCoiExtractionReviewBodyNotesMax = 2000;
+
+
+
+export const RejectCoiExtractionReviewBody = zod.object({
+  "confirmed": zod.boolean(),
+  "notes": zod.string().max(rejectCoiExtractionReviewBodyNotesMax).nullish()
+})
+
+export const RejectCoiExtractionReviewResponse = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+
+
+/**
  * Returns all public entities ordered by official name.
  * @summary List public entities
  */

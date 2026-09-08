@@ -556,7 +556,7 @@ test("an ineligible selected entity is blocked while an eligible item continues"
 test("an unexpired preparation lease defers without consuming attempts and resumes normally", async () => {
   const entity = await createEntity();
   const originalLeaseTtl = automaticStageOneDependencies.preparationLeaseTtlMs;
-  automaticStageOneDependencies.preparationLeaseTtlMs = 40;
+  automaticStageOneDependencies.preparationLeaseTtlMs = 500;
   try {
     const response = await api("/records-requests/stage-1-automatic", {
       publicEntityIds: [entity.id],
@@ -583,7 +583,7 @@ test("an unexpired preparation lease defers without consuming attempts and resum
     assert.equal(deferred?.status, "Pending");
     assert.equal(deferred?.attemptCount, 0);
 
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await new Promise((resolve) => setTimeout(resolve, 550));
     const resumed = await runStageOneGmailPreparationWorkerOnce({
       jobIds: [job!.id],
       testIsolation: { verifyExternalServicesIsolated: () => {} },

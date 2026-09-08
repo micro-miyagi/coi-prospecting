@@ -47,6 +47,12 @@ import {
   processStageTwoCreateJob,
   STAGE_TWO_CREATE_JOB_TYPE,
 } from "./lib/stage-two-records-requests";
+import {
+  COI_EXTRACTION_JOB_TYPE,
+  CoiExtractionError,
+  createCoiExtractionFailureReview,
+  processCoiExtractionJob,
+} from "./lib/coi-extraction";
 
 export interface WorkerHandlerContext {
   workerId: string;
@@ -210,7 +216,9 @@ export async function runWorkerOnce(
         error: message,
         retryDelayMs,
         retryable:
-          error instanceof StageOneGmailSendError
+          error instanceof CoiExtractionError
+            ? error.retryable
+            : error instanceof StageOneGmailSendError
             ? error.retryable
             : error instanceof GmailReplyImportError
               ? error.retryable
@@ -218,6 +226,9 @@ export async function runWorkerOnce(
               ? error.retryable
             : !(error instanceof VendorListError),
       });
+      if (error instanceof CoiExtractionError && finalJob.status === "Failed") {
+        await createCoiExtractionFailureReview(job, error);
+      }
       workerLogger.error(
         {
           err: error,
@@ -565,6 +576,17 @@ export async function runVendorListWorkerOnce(
   });
 }
 
+/** Processes bounded, server-side COI extractions. */
+export async function runCoiExtractionWorkerOnce(
+  options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
+) {
+  return runWorkerOnce({
+    ...options,
+    jobType: COI_EXTRACTION_JOB_TYPE,
+    handlers: { [COI_EXTRACTION_JOB_TYPE]: (job) => processCoiExtractionJob(job) },
+  });
+}
+
 /** Drains the durable Stage 2 creation queue before automatic draft preparation. */
 export async function runStageTwoCreateWorkerOnce(
   options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
@@ -588,6 +610,9 @@ export async function runWorkerProcess(options: RunOnceOptions = {}) {
     }
     if (process.argv.includes("vendor-list")) {
       return await runVendorListWorkerOnce(options);
+    }
+    if (process.argv.includes("coi-extraction")) {
+      return await runCoiExtractionWorkerOnce(options);
     }
     return await runDefaultStageOneBackgroundPass(options);
   } finally {
@@ -664,6 +689,18 @@ export async function runDefaultStageOneBackgroundPass(
           maxJobs: options.maxJobs ?? 1000,
           maxRuntimeMs: options.maxRuntimeMs ?? 10 * 60 * 1000,
         });
+  let coiScoped = scoped;
+  if (options.testIsolation) {
+    const jobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .innerJoin(deliverySourceFilesTable, eq(processingJobsTable.relatedRecordId, deliverySourceFilesTable.id))
+      .innerJoin(deliveriesTable, eq(deliverySourceFilesTable.deliveryId, deliveriesTable.id))
+      .where(and(eq(processingJobsTable.jobType, COI_EXTRACTION_JOB_TYPE), inArray(deliveriesTable.recordsRequestId, [...options.testRequestIds!])));
+    coiScoped = { ...options, jobIds: jobs.map((job) => job.id) };
+  }
+  const cois = options.testIsolation && !coiScoped.jobIds?.length
+    ? { workerId: scan.workerId, processed: 0 }
+    : await runCoiExtractionWorkerOnce({ ...coiScoped, maxJobs: options.maxJobs ?? 10 });
   let stageTwoScoped = scoped;
   if (options.testIsolation) {
     const jobs = await db.select({ id: processingJobsTable.id })
@@ -711,7 +748,7 @@ export async function runDefaultStageOneBackgroundPass(
   return {
     workerId: scan.workerId,
     processed:
-      scan.processed + intake.processed + vendorLists.processed + stageTwo.processed +
+      scan.processed + intake.processed + vendorLists.processed + cois.processed + stageTwo.processed +
       preparation.processed + sending.processed,
   };
 }
