@@ -1,0 +1,49 @@
+Build 14: Automatically process returned vendor lists.
+
+Read the current code first. Build on the existing application. Do not overbuild.
+
+Goal
+When a custodian returns a clear vendor list, the existing background worker should read it and make its entries appear on the existing Vendors page without me selecting columns or approving a routine import.
+
+Scope
+1. After Stage 1 reply intake saves an attachment, automatically check whether it contains a vendor list.
+
+2. Support CSV, TSV, and Excel files (.xls and .xlsx). Use ordinary spreadsheet parsing. PDFs, ZIP files, and unreadable files should go to the existing Review Queue for now.
+
+3. Automatically identify the vendor-name and vendor-number columns when the headers clearly identify them. If the correct file, worksheet, or columns are unclear, ask for that specific decision through Review Queue. Do not guess.
+
+4. For a valid list, use the existing validation and record-creation process to import it automatically. Remove the requirement for a person to approve every clean list. Preserve all other validation and relationship checks.
+
+5. Preserve original names, vendor numbers, and existing source tracking in the background. Retain every vendor/payee entry, including entries hidden from the normal Vendors view. Do not automatically merge businesses or require business matching before importing.
+
+6. Ignore completely blank rows. If a nonblank row is incomplete or invalid, hold that list for review and explain the problem. Do not silently drop rows or import only part of the list.
+
+7. Repeated runs, retries, or receipt of the same attachment must not create duplicate entries or duplicate review items. One problem list must not stop other lists.
+
+8. Ensure this processing actually runs within the existing recurring worker. It must continue while outgoing sending is paused.
+
+Keep it small
+Reuse the existing queue, worker, source files, import logic, records, Review Queue, and Vendors page.
+
+Preserve the current navigation and design. Do not create another Vendor Lists page, worker deployment, queue, or approval dashboard.
+
+Do not add Stage 2 sending, COI extraction, AI, OCR, enrichment, or business matching in this build.
+
+Verification
+Use fake Gmail and isolated test records only.
+
+Verify:
+- Clear CSV and Excel attachments become Vendors automatically.
+- Unclear files enter Review Queue with a specific reason.
+- Blank rows do not block an otherwise valid list.
+- Retries do not duplicate records.
+- Unrelated jobs and sending settings remain unchanged.
+- The complete flow works through the recurring worker.
+
+Run the affected tests, typecheck, production build, and health check.
+
+Keep the application private on Reserved VM. Keep sending paused. Send no live email. Do not publish.
+
+Commit and push. Confirm Replit and GitHub synchronization by comparing tracked file trees.
+
+Report what changed, tests passed, final commit, sync state, and any remaining blocker.
