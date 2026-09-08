@@ -101,10 +101,37 @@ router.post(
       res.status(400).json({ error: "Valid confirmation is required." });
       return;
     }
+    const selectionValues = [
+      body.data.sourceFileId,
+      body.data.nameColumn,
+      body.data.numberColumn,
+    ];
+    if (
+      selectionValues.some((value) => value !== undefined) &&
+      selectionValues.some((value) => value === undefined)
+    ) {
+      res.status(400).json({
+        error: "Source file, name column, and number column must be selected together.",
+      });
+      return;
+    }
     try {
       res.json(
         ApproveVendorListResponse.parse(
-          await approveVendorList(params.data.id, body.data.notes),
+          await approveVendorList(
+            params.data.id,
+            body.data.notes,
+            body.data.sourceFileId !== undefined &&
+              body.data.nameColumn !== undefined &&
+              body.data.numberColumn !== undefined
+              ? {
+                  sourceFileId: body.data.sourceFileId,
+                  worksheet: body.data.worksheet,
+                  nameColumn: body.data.nameColumn,
+                  numberColumn: body.data.numberColumn,
+                }
+              : undefined,
+          ),
         ),
       );
     } catch (error) {

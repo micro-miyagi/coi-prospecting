@@ -126,23 +126,37 @@ export function enqueueAutomaticVendorListProcessing(
     deliveryId: string;
     storageGeneration: string;
     sha256: string;
+    recordsRequestId?: string;
   },
   executor: JobExecutor = db,
 ) {
-  return enqueueJob({
+  const enqueue = async () => {
+    const recordsRequestId = source.recordsRequestId ?? (await executor
+      .select({ recordsRequestId: deliveriesTable.recordsRequestId })
+      .from(deliveriesTable)
+      .where(eq(deliveriesTable.id, source.deliveryId))
+      .limit(1))[0]?.recordsRequestId;
+    if (!recordsRequestId) {
+      throw new VendorListError("Records request not found for automatic processing.", 404);
+    }
+    return enqueueJob({
     jobType: VENDOR_LIST_JOB_TYPE,
-    idempotencyKey:
-      `automatic:${source.id}:${source.storageGeneration}:${source.sha256}`,
+    // Content dedupe is intentionally request-scoped. Source evidence remains
+    // separate, while retries and concurrent Gmail commits converge here.
+    idempotencyKey: `automatic:${recordsRequestId}:${source.sha256}`,
     relatedRecordType: "source_file",
     relatedRecordId: source.id,
     payload: {
       automatic: true,
+      recordsRequestId,
       sourceFileId: source.id,
       deliveryId: source.deliveryId,
       expectedGeneration: source.storageGeneration,
       expectedSha256: source.sha256,
     },
-  }, executor);
+    }, executor);
+  };
+  return enqueue();
 }
 
 async function sourceContext(
@@ -843,6 +857,52 @@ function inspectAutomaticFile(filename: string, bytes: Buffer): AutomaticInspect
   };
 }
 
+function inspectSelectedAutomaticFile(
+  filename: string,
+  bytes: Buffer,
+  worksheetName: string | undefined,
+  nameColumnIndex: number,
+  numberColumnIndex: number,
+): AutomaticInspection {
+  const sheets = automaticSheets(filename, bytes);
+  const ext = extension(filename);
+  const sheet = ext === "xls" || ext === "xlsx"
+    ? sheets.find((candidate) => candidate.name === worksheetName)
+    : sheets[0];
+  if (!sheet) throw new VendorListError("Selected worksheet was not found.");
+  const header = sheet.rows.find((row) => !row.blank);
+  if (!header) throw new VendorListError("Selected worksheet has no header row.");
+  const headers = header.values.map((name, index) => ({ index, name }));
+  const selected = validateColumnSelection(headers, {
+    vendorNameColumn: nameColumnIndex,
+    vendorNumberColumn: numberColumnIndex,
+  });
+  return {
+    sheet,
+    header,
+    nameColumn: selected.vendorNameColumn,
+    numberColumn: selected.vendorNumberColumn,
+    report: parseAutomaticRows(
+      sheet,
+      header,
+      selected.vendorNameColumn,
+      selected.vendorNumberColumn,
+    ),
+  };
+}
+
+function boundedSheetCandidates(filename: string, bytes: Buffer) {
+  return automaticSheets(filename, bytes).map((sheet) => {
+    const header = sheet.rows.find((row) => !row.blank);
+    return {
+      name: sheet.name,
+      headerRow: header?.rowNumber ?? null,
+      headers: (header?.values ?? []).slice(0, MAX_WORKSHEET_COLUMNS)
+        .map((name, index) => ({ index, name: name.slice(0, 500) })),
+    };
+  });
+}
+
 async function automaticReview(
   job: ProcessingJob,
   context: NonNullable<Awaited<ReturnType<typeof sourceContext>>>,
@@ -988,7 +1048,22 @@ async function processAutomaticVendorListJob(
     inspection = inspectAutomaticFile(context.originalFilename, verified.bytes);
   } catch (error) {
     if (error instanceof AutomaticReviewRequired) {
-      return automaticReview(job, context, error.reason, error.message, error.details);
+      let candidateFiles: unknown[] = [];
+      try {
+        candidateFiles = [{
+          sourceFileId: context.sourceFileId,
+          sourceFileName: context.originalFilename,
+          sourceFileGeneration: context.storageGeneration,
+          sourceFileSha256: context.sha256,
+          worksheets: boundedSheetCandidates(context.originalFilename, verified.bytes),
+        }];
+      } catch {
+        // Resource-limited/unreadable files remain reviewable for rejection.
+      }
+      return automaticReview(job, context, error.reason, error.message, {
+        ...error.details,
+        candidateFiles,
+      });
     }
     return automaticReview(
       job,
@@ -1031,12 +1106,29 @@ async function processAutomaticVendorListJob(
     }
   }
   if (inspection.report.rows.length > 0 && clearFiles.length > 1) {
+    const candidateFiles = [];
+    for (const sibling of siblingSources) {
+      if (!AUTOMATIC_EXTENSIONS.has(extension(sibling.originalFilename))) continue;
+      const file = await readSourceFile(sibling.id);
+      if (!file) continue;
+      try {
+        candidateFiles.push({
+          sourceFileId: sibling.id,
+          sourceFileName: sibling.originalFilename,
+          sourceFileGeneration: file.sourceFile.storageGeneration,
+          sourceFileSha256: file.sourceFile.sha256,
+          worksheets: boundedSheetCandidates(sibling.originalFilename, file.bytes),
+        });
+      } catch {
+        // Only readable spreadsheet candidates are offered to the operator.
+      }
+    }
     return automaticReview(
       job,
       context,
       "ambiguous-file",
       "more than one attached file has a clear vendor-list mapping",
-      { candidateFiles: clearFiles },
+      { candidateFileNames: clearFiles, candidateFiles },
     );
   }
   if (inspection.report.invalidRows > 0) {
@@ -1341,7 +1433,130 @@ function parseProposal(value: Record<string, unknown> | null): VendorListProposa
   return { ...(value as unknown as VendorListProposal), rows };
 }
 
-export async function approveVendorList(reviewItemId: string, notes?: string | null) {
+export interface VendorListReviewSelection {
+  sourceFileId: string;
+  worksheet?: string;
+  nameColumn: number;
+  numberColumn: number;
+}
+
+export async function approveVendorList(
+  reviewItemId: string,
+  notes?: string | null,
+  selection?: VendorListReviewSelection,
+  readSourceFile = vendorListProcessingDependencies.readSourceFile,
+) {
+  let selectedProposal: VendorListProposal | undefined;
+  if (selection) {
+    const [review] = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.id, reviewItemId));
+    if (!review || review.reviewType !== VENDOR_LIST_REVIEW_TYPE || review.status !== "Open") {
+      throw new VendorListError("Vendor List review is not open.", 409);
+    }
+    const original = review.proposedData;
+    if (
+      !original ||
+      original.automatic !== true ||
+      typeof original.recordsRequestId !== "string" ||
+      typeof original.deliveryId !== "string"
+    ) {
+      throw new VendorListError("This review does not accept a source selection.", 409);
+    }
+    const verified = await readSourceFile(selection.sourceFileId);
+    if (!verified) throw new VendorListError("Selected Source File not found.", 404);
+    const context = await sourceContext(selection.sourceFileId, undefined);
+    if (
+      !context ||
+      context.recordsRequestId !== original.recordsRequestId ||
+      context.deliveryId !== original.deliveryId
+    ) {
+      throw new VendorListError(
+        "Selected Source File must belong to this request and delivery.",
+        409,
+      );
+    }
+    const offered = Array.isArray(original.candidateFiles)
+      ? original.candidateFiles.find((candidate) =>
+        candidate && typeof candidate === "object" &&
+        candidate.sourceFileId === selection.sourceFileId
+      ) as Record<string, unknown> | undefined
+      : selection.sourceFileId === original.sourceFileId
+        ? {
+            sourceFileGeneration: original.sourceFileGeneration,
+            sourceFileSha256: original.sourceFileSha256,
+          }
+        : undefined;
+    if (
+      !offered ||
+      offered.sourceFileGeneration !== verified.sourceFile.storageGeneration ||
+      offered.sourceFileSha256 !== verified.sourceFile.sha256
+    ) {
+      throw new VendorListError("Selected Source File changed or was not offered.", 409);
+    }
+    const inspection = inspectSelectedAutomaticFile(
+      context.originalFilename,
+      verified.bytes,
+      selection.worksheet,
+      selection.nameColumn,
+      selection.numberColumn,
+    );
+    selectedProposal = {
+      version: 2,
+      custodian: context.custodian,
+      publicEntityId: context.publicEntityId,
+      recordsRequestId: context.recordsRequestId,
+      requestTitle: context.requestTitle,
+      deliveryId: context.deliveryId,
+      sourceFileId: context.sourceFileId,
+      sourceFileName: context.originalFilename,
+      sourceFileSha256: context.sha256,
+      sourceFileGeneration: context.storageGeneration,
+      vendorNameColumn: inspection.nameColumn,
+      vendorNumberColumn: inspection.numberColumn,
+      ...inspection.report,
+      ...({ automatic: true, worksheetName: inspection.sheet.name } as Record<string, unknown>),
+    } as VendorListProposal;
+    if (inspection.report.invalidRows > 0 || inspection.report.validRows === 0) {
+      const reason = inspection.report.invalidRows > 0
+        ? `Selected mapping has incomplete nonblank rows (${inspection.report.rows.filter((row) => !row.valid).map((row) => row.rowNumber).join(", ")}).`
+        : "Selected mapping contains no valid nonblank rows.";
+      const held = await db.transaction(async (tx) => {
+        const [current] = await tx.select().from(reviewItemsTable)
+          .where(eq(reviewItemsTable.id, reviewItemId)).for("update");
+        if (!current) throw new VendorListError("Review item not found", 404);
+        if (current.status !== "Open") {
+          // A concurrent valid decision wins; returning its terminal review is
+          // safer than overwriting it with stale invalid-selection details.
+          if (current.status === "Resolved") return current;
+          throw new VendorListError("Vendor List review is not open.", 409);
+        }
+        const currentData = current.proposedData;
+        if (
+          !currentData ||
+          currentData.sourceFileId !== original.sourceFileId ||
+          JSON.stringify(currentData.candidateFiles ?? null) !==
+            JSON.stringify(original.candidateFiles ?? null)
+        ) {
+          throw new VendorListError(
+            "Vendor List review changed before the selected mapping could be held.",
+            409,
+          );
+        }
+        const [updated] = await tx.update(reviewItemsTable).set({
+          summary: `Vendor List from ${context.originalFilename}: ${reason}`,
+          proposedData: {
+            ...(selectedProposal as unknown as Record<string, unknown>),
+            reason: inspection.report.invalidRows > 0 ? "invalid-rows" : "no-valid-rows",
+            candidateFiles: original.candidateFiles,
+          },
+          updatedAt: new Date(),
+        }).where(eq(reviewItemsTable.id, reviewItemId)).returning();
+        return updated!;
+      });
+      if (held.status === "Resolved") return held;
+      throw new VendorListError(reason, 409);
+    }
+  }
   return db.transaction(async (tx) => {
     const [review] = await tx
       .select()
@@ -1352,7 +1567,14 @@ export async function approveVendorList(reviewItemId: string, notes?: string | n
     if (review.reviewType !== VENDOR_LIST_REVIEW_TYPE || review.status !== "Open") {
       throw new VendorListError("Vendor List review is not open.", 409);
     }
-    const proposal = parseProposal(review.proposedData);
+    const proposal = parseProposal(
+      selectedProposal
+        ? selectedProposal as unknown as Record<string, unknown>
+        : review.proposedData,
+    );
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`${proposal.recordsRequestId}:${proposal.sourceFileSha256}`}, 1414))`,
+    );
     const invalidRows = proposal.rows.filter((row) => !row.valid);
     if (invalidRows.length > 0 || proposal.invalidRows > 0) {
       throw new VendorListError(
@@ -1387,11 +1609,18 @@ export async function approveVendorList(reviewItemId: string, notes?: string | n
     const existingRecords = await tx
       .select({ id: returnedBusinessRecordsTable.id })
       .from(returnedBusinessRecordsTable)
-      .where(eq(returnedBusinessRecordsTable.sourceFileId, proposal.sourceFileId))
+      .innerJoin(
+        deliverySourceFilesTable,
+        eq(returnedBusinessRecordsTable.sourceFileId, deliverySourceFilesTable.id),
+      )
+      .where(and(
+        eq(returnedBusinessRecordsTable.recordsRequestId, proposal.recordsRequestId),
+        eq(deliverySourceFilesTable.sha256, proposal.sourceFileSha256),
+      ))
       .limit(1);
     if (existingRecords.length) {
       throw new VendorListError(
-        "This Source File already has an imported Vendor List.",
+        "These file bytes already have an imported Vendor List for this request.",
         409,
       );
     }
@@ -1417,6 +1646,13 @@ export async function approveVendorList(reviewItemId: string, notes?: string | n
       );
     }
     const now = new Date();
+    if (selectedProposal) {
+      await tx.update(reviewItemsTable).set({
+        proposedData: selectedProposal as unknown as Record<string, unknown>,
+        summary: `Vendor List from ${proposal.sourceFileName}`,
+        updatedAt: now,
+      }).where(eq(reviewItemsTable.id, review.id));
+    }
     const [resolved] = await tx
       .update(reviewItemsTable)
       .set({

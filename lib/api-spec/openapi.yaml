@@ -172,7 +172,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VendorListDecision"
+              $ref: "#/components/schemas/VendorListRejection"
       responses:
         "200":
           description: Rejected Vendor List review
@@ -3200,6 +3200,33 @@ components:
         - updatedAt
         - resolvedAt
     VendorListDecision:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        notes:
+          type: ["string", "null"]
+          maxLength: 2000
+        sourceFileId:
+          type: string
+          minLength: 1
+        worksheet:
+          type: string
+          minLength: 1
+          maxLength: 500
+        nameColumn:
+          type: number
+          minimum: 0
+          maximum: 255
+          multipleOf: 1
+        numberColumn:
+          type: number
+          minimum: 0
+          maximum: 255
+          multipleOf: 1
+      required:
+        - confirmed
+    VendorListRejection:
       type: object
       properties:
         confirmed:

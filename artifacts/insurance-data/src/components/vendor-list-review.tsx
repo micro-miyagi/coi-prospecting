@@ -45,6 +45,18 @@ type VendorProposal = {
   vendorNameColumn?: { index: number; name: string };
   vendorNumberColumn?: { index: number; name: string };
   rows: VendorRow[];
+  automatic?: boolean;
+  reason?: string;
+  worksheetName?: string;
+  candidateFiles?: Array<{
+    sourceFileId: string;
+    sourceFileName: string;
+    worksheets: Array<{
+      name: string;
+      headerRow: number | null;
+      headers: Array<{ index: number; name: string }>;
+    }>;
+  }>;
 };
 
 function proposalFrom(item: ReviewItem): VendorProposal | null {
@@ -72,36 +84,66 @@ export function VendorListReview({ item }: { item: ReviewItem }) {
   const reject = useRejectVendorList();
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null);
   const [notes, setNotes] = useState('');
+  const candidates = proposal?.candidateFiles ?? [];
+  const [sourceFileId, setSourceFileId] = useState(
+    candidates[0]?.sourceFileId ?? proposal?.sourceFileId ?? '',
+  );
+  const selectedFile = candidates.find((file) => file.sourceFileId === sourceFileId);
+  const [worksheet, setWorksheet] = useState(
+    selectedFile?.worksheets[0]?.name ?? proposal?.worksheetName ?? '',
+  );
+  const selectedSheet = selectedFile?.worksheets.find((sheet) => sheet.name === worksheet)
+    ?? selectedFile?.worksheets[0];
+  const [nameColumn, setNameColumn] = useState<number | ''>('');
+  const [numberColumn, setNumberColumn] = useState<number | ''>('');
 
   if (!proposal) {
     return <p className="mt-7 text-sm text-destructive">This Vendor List proposal is malformed and cannot be reviewed.</p>;
   }
 
   const isOpen = item.status === 'Open';
-  const canApprove =
-    isOpen && proposal.invalidRows === 0 && proposal.validRows > 0;
+  const needsSelection = proposal.automatic === true &&
+    (['ambiguous-file', 'ambiguous-worksheet', 'unclear-worksheet', 'unclear-columns']
+      .includes(proposal.reason ?? '') ||
+      (candidates.length > 0 && ['invalid-rows', 'no-valid-rows'].includes(proposal.reason ?? '')));
+  const canApprove = isOpen && (needsSelection
+    ? Boolean(sourceFileId && selectedSheet && nameColumn !== '' && numberColumn !== '' &&
+      nameColumn !== numberColumn)
+    : proposal.invalidRows === 0 && proposal.validRows > 0);
   const decide = async () => {
     if (!decision) return;
     const mutation = decision === 'approve' ? approve : reject;
     try {
       const updated = await mutation.mutateAsync({
         id: item.id,
-        data: { confirmed: true, notes: notes.trim() || null },
+        data: {
+          confirmed: true,
+          notes: notes.trim() || null,
+          ...(decision === 'approve' && needsSelection
+            ? {
+                sourceFileId,
+                worksheet: worksheet || undefined,
+                nameColumn: nameColumn as number,
+                numberColumn: numberColumn as number,
+              }
+            : {}),
+        },
       });
       queryClient.setQueryData(getGetReviewItemQueryKey(item.id), updated);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListReviewItemsQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getListReturnedBusinessRecordsQueryKey() }),
-      ]);
+      setDecision(null);
+      setNotes('');
       toast({
         title: decision === 'approve' ? 'Vendor List approved' : 'Vendor List rejected',
         description: decision === 'approve'
-          ? `${proposal.validRows} Returned Business ${proposal.validRows === 1 ? 'Record was' : 'Records were'} created.`
+          ? `${((updated.proposedData as Partial<VendorProposal> | null)?.validRows ?? proposal.validRows)} Returned Business ${((updated.proposedData as Partial<VendorProposal> | null)?.validRows ?? proposal.validRows) === 1 ? 'Record was' : 'Records were'} created.`
           : 'No Vendor Lists were created.',
       });
-      setDecision(null);
-      setNotes('');
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListReviewItemsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListReturnedBusinessRecordsQueryKey() }),
+      ]);
     } catch (error) {
+      await queryClient.invalidateQueries({ queryKey: getGetReviewItemQueryKey(item.id) });
       toast({
         variant: 'destructive',
         title: 'Decision could not be saved',
@@ -171,12 +213,78 @@ export function VendorListReview({ item }: { item: ReviewItem }) {
         </div>
       </section>
 
+      {isOpen && needsSelection && candidates.length > 0 && (
+        <section className="space-y-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5" data-testid="vendor-list-mapping">
+          <div>
+            <h2 className="font-semibold">Confirm source and columns</h2>
+            <p className="mt-1 text-xs text-[#666666]">Choose from the preserved files and worksheet headers. The original file will be read and fully validated again.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Source file</span>
+              <select
+                className="h-10 w-full rounded-md border bg-background px-3"
+                value={sourceFileId}
+                onChange={(event) => {
+                  const file = candidates.find((candidate) => candidate.sourceFileId === event.target.value);
+                  setSourceFileId(event.target.value);
+                  setWorksheet(file?.worksheets[0]?.name ?? '');
+                  setNameColumn('');
+                  setNumberColumn('');
+                }}
+                data-testid="select-vendor-list-source"
+              >
+                {candidates.map((file) => <option key={file.sourceFileId} value={file.sourceFileId}>{file.sourceFileName}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Worksheet</span>
+              <select
+                className="h-10 w-full rounded-md border bg-background px-3"
+                value={selectedSheet?.name ?? ''}
+                onChange={(event) => {
+                  setWorksheet(event.target.value);
+                  setNameColumn('');
+                  setNumberColumn('');
+                }}
+                disabled={!selectedFile || selectedFile.worksheets.length <= 1}
+                data-testid="select-vendor-list-worksheet"
+              >
+                {selectedFile?.worksheets.map((sheet) => <option key={sheet.name} value={sheet.name}>{sheet.name}</option>)}
+              </select>
+            </label>
+            {(['name', 'number'] as const).map((kind) => {
+              const value = kind === 'name' ? nameColumn : numberColumn;
+              const setter = kind === 'name' ? setNameColumn : setNumberColumn;
+              return (
+                <label className="text-sm" key={kind}>
+                  <span className="mb-1 block font-medium">Vendor {kind} column</span>
+                  <select
+                    className="h-10 w-full rounded-md border bg-background px-3"
+                    value={value}
+                    onChange={(event) => setter(event.target.value === '' ? '' : Number(event.target.value))}
+                    data-testid={`select-vendor-${kind}-column`}
+                  >
+                    <option value="">Select column</option>
+                    {selectedSheet?.headers.map((header) => (
+                      <option key={header.index} value={header.index}>{header.name || `Column ${header.index + 1}`}</option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {isOpen && (
         <section className="flex flex-col justify-between gap-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-5 sm:flex-row sm:items-center">
           <div>
             <p className="font-semibold">Operator decision</p>
             <p className="mt-1 text-xs text-[#666666]">
-              {proposal.invalidRows > 0
+              {needsSelection
+                ? 'Confirm the preserved source, worksheet, and two distinct columns.'
+                : proposal.invalidRows > 0
                 ? 'Correct the source data and prepare a new immutable Source File before approval.'
                 : proposal.validRows === 0
                   ? 'At least one valid vendor row is required before approval.'
@@ -196,7 +304,9 @@ export function VendorListReview({ item }: { item: ReviewItem }) {
             <AlertDialogTitle>{decision === 'approve' ? 'Approve this Vendor List?' : 'Reject this Vendor List?'}</AlertDialogTitle>
             <AlertDialogDescription>
               {decision === 'approve'
-                ? `This will create ${proposal.validRows} authoritative Returned Business ${proposal.validRows === 1 ? 'Record' : 'Records'}.`
+                ? needsSelection
+                  ? 'This will validate the selected worksheet and import the complete valid list.'
+                  : `This will create ${proposal.validRows} authoritative Returned Business ${proposal.validRows === 1 ? 'Record' : 'Records'}.`
                 : 'No Vendor Lists will be created.'}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -13,4 +13,21 @@ export interface VendorListDecision {
      * @nullable
      */
   notes?: string | null;
+  /** @minLength 1 */
+  sourceFileId?: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  worksheet?: string;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  nameColumn?: number;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  numberColumn?: number;
 }

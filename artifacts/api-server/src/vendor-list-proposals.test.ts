@@ -672,7 +672,7 @@ test("multiple real files are ambiguous while a zero-row template does not compe
   try {
     const first = await automaticFixture(
       "first.csv",
-      Buffer.from("Vendor Name,Vendor Number\nFirst,1\n"),
+      Buffer.from("Vendor Name,Vendor Number,Other\nFirst,1,\n"),
       deliveryId,
     );
     const second = await automaticFixture(
@@ -685,7 +685,7 @@ test("multiple real files are ambiguous while a zero-row template does not compe
       item.sourceId,
       { sourceFile: { ...item.source, notes: null, createdAt: new Date() },
         bytes: item.sourceId === first.sourceId
-          ? Buffer.from("Vendor Name,Vendor Number\nFirst,1\n")
+          ? Buffer.from("Vendor Name,Vendor Number,Other\nFirst,1,\n")
           : Buffer.from("Supplier Name\tSupplier ID\nSecond\t2\n") },
     ]));
     const reader = async (id: string) => byId.get(id) ?? null;
@@ -694,12 +694,69 @@ test("multiple real files are ambiguous while a zero-row template does not compe
       processVendorListJob(second.job, reader),
     ]);
     assert.ok(results.every((result) => result.reviewReason === "ambiguous-file"));
-    let records = await db.select().from(returnedBusinessRecordsTable)
+    const [firstReview] = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.processingJobId, first.job.id));
+    const candidateFiles = (firstReview!.proposedData as {
+      candidateFiles: Array<{
+        sourceFileId: string;
+        worksheets: Array<{ name: string; headers: Array<{ index: number; name: string }> }>;
+      }>;
+    }).candidateFiles;
+    assert.equal(candidateFiles.length, 2);
+    assert.deepEqual(
+      candidateFiles.map((file) => file.sourceFileId).sort(),
+      [first.sourceId, second.sourceId].sort(),
+    );
+    assert.deepEqual(candidateFiles[0]!.worksheets[0]!.headers, [
+      { index: 0, name: "Vendor Name" },
+      { index: 1, name: "Vendor Number" },
+      { index: 2, name: "Other" },
+    ]);
+    let records: Array<typeof returnedBusinessRecordsTable.$inferSelect>;
+    await assert.rejects(
+      approveVendorList(
+        firstReview!.id,
+        "bad mapping",
+        {
+          sourceFileId: first.sourceId,
+          worksheet: "CSV",
+          nameColumn: 2,
+          numberColumn: 1,
+        },
+        reader,
+      ),
+      /incomplete nonblank rows/,
+    );
+    const [heldReview] = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.id, firstReview!.id));
+    assert.equal(heldReview!.status, "Open");
+    assert.equal(
+      ((heldReview!.proposedData as { candidateFiles: unknown[] }).candidateFiles).length,
+      2,
+    );
+    records = await db.select().from(returnedBusinessRecordsTable)
+      .where(inArray(returnedBusinessRecordsTable.sourceFileId, [
+        first.sourceId, second.sourceId,
+      ]));
+    assert.equal(records.length, 0);
+    const selection = {
+      sourceFileId: first.sourceId,
+      worksheet: "CSV",
+      nameColumn: 0,
+      numberColumn: 1,
+    };
+    const submissions = await Promise.allSettled([
+      approveVendorList(firstReview!.id, "operator confirmed mapping", selection, reader),
+      approveVendorList(firstReview!.id, "operator confirmed mapping", selection, reader),
+    ]);
+    assert.equal(submissions.filter((result) => result.status === "fulfilled").length, 1);
+    records = await db.select().from(returnedBusinessRecordsTable)
       .where(inArray(returnedBusinessRecordsTable.sourceFileId, [
         first.sourceId,
         second.sourceId,
       ]));
-    assert.equal(records.length, 0);
+    assert.equal(records.length, 1);
+    assert.equal(records[0]!.businessName, "First");
 
     await db.delete(reviewItemsTable)
       .where(eq(reviewItemsTable.processingJobId, second.job.id));
@@ -721,7 +778,7 @@ test("multiple real files are ambiguous while a zero-row template does not compe
       deliveryId,
     );
     fixtures.push(template);
-    const realBytes = Buffer.from("Vendor Name,Vendor Number\nFirst,1\n");
+    const realBytes = Buffer.from("Vendor Name,Vendor Number,Other\nFirst,1,\n");
     const templateBytes = Buffer.from(XLSX.write({
       SheetNames: ["Template"],
       Sheets: {
@@ -738,10 +795,7 @@ test("multiple real files are ambiguous while a zero-row template does not compe
         bytes: id === first.sourceId ? realBytes : templateBytes,
       };
     };
-    // The prior ambiguous review remains an audit item, but retrying the same
-    // immutable job now imports once after the competing source is removed.
-    const imported = await processVendorListJob(first.job, noncompetingReader);
-    assert.equal(imported.importedRows, 1);
+    // The operator-selected original source remains the one authoritative import.
     records = await db.select().from(returnedBusinessRecordsTable)
       .where(eq(returnedBusinessRecordsTable.sourceFileId, first.sourceId));
     assert.equal(records.length, 1);

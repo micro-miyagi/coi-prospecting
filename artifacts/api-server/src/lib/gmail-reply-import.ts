@@ -336,6 +336,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
         await enqueueAutomaticVendorListProcessing({
           id: existing.id,
           deliveryId: existing.deliveryId,
+          recordsRequestId: target.id,
           storageGeneration: existing.storageGeneration,
           sha256: existing.sha256,
         }, tx);
@@ -490,6 +491,7 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
         await enqueueAutomaticVendorListProcessing({
           id: committed.id,
           deliveryId: delivery.id,
+          recordsRequestId: target.id,
           storageGeneration: stored.storageGeneration,
           sha256: sha256!,
         }, tx);

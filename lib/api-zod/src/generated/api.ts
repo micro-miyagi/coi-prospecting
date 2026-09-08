@@ -88,10 +88,25 @@ export const ApproveVendorListParams = zod.object({
 export const approveVendorListBodyNotesMax = 2000;
 
 
+export const approveVendorListBodyWorksheetMax = 500;
+
+export const approveVendorListBodyNameColumnMin = 0;
+export const approveVendorListBodyNameColumnMax = 255;
+export const approveVendorListBodyNameColumnMultipleOf = 1;
+
+export const approveVendorListBodyNumberColumnMin = 0;
+export const approveVendorListBodyNumberColumnMax = 255;
+export const approveVendorListBodyNumberColumnMultipleOf = 1;
+
+
 
 export const ApproveVendorListBody = zod.object({
   "confirmed": zod.boolean(),
-  "notes": zod.string().max(approveVendorListBodyNotesMax).nullish()
+  "notes": zod.string().max(approveVendorListBodyNotesMax).nullish(),
+  "sourceFileId": zod.string().min(1).optional(),
+  "worksheet": zod.string().min(1).max(approveVendorListBodyWorksheetMax).optional(),
+  "nameColumn": zod.number().min(approveVendorListBodyNameColumnMin).max(approveVendorListBodyNameColumnMax).multipleOf(approveVendorListBodyNameColumnMultipleOf).optional(),
+  "numberColumn": zod.number().min(approveVendorListBodyNumberColumnMin).max(approveVendorListBodyNumberColumnMax).multipleOf(approveVendorListBodyNumberColumnMultipleOf).optional()
 })
 
 export const ApproveVendorListResponse = zod.object({
