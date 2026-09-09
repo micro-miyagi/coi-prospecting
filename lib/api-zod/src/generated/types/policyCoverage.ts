@@ -16,4 +16,11 @@ export const PolicyCoverage = {
   Workers_compensation: 'Workers compensation',
   'Employers_liability_/_stop-gap': 'Employers liability / stop-gap',
   'Property_/_equipment': 'Property / equipment',
+  Commercial_General_Liability: 'Commercial General Liability',
+  Automobile_Liability: 'Automobile Liability',
+  Umbrella_Liability: 'Umbrella Liability',
+  Excess_Liability: 'Excess Liability',
+  'Workers_Compensation_and_Employers\'_Liability': 'Workers Compensation and Employers\' Liability',
+  Crime: 'Crime',
+  Employment_Practices_Liability: 'Employment Practices Liability',
 } as const;

@@ -5537,15 +5537,15 @@ export const CreateCommercialRiskProfileBody = zod.object({
 
 
 
-export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -5734,7 +5734,7 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(createCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -5825,15 +5825,15 @@ export const GetCommercialRiskProfileParams = zod.object({
 
 
 
-export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -6022,7 +6022,7 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(getCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -6121,15 +6121,15 @@ export const UpdateCommercialRiskProfileBody = zod.object({
 
 
 
-export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -6318,7 +6318,7 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(updateCommercialRiskProfileResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -6428,15 +6428,15 @@ export const UpsertCommercialRiskProfileInsuranceInformationBody = zod.object({
 
 
 
-export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -6625,7 +6625,7 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(upsertCommercialRiskProfileInsuranceInformationResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -6717,7 +6717,7 @@ export const createCommercialRiskProfilePolicyRecordBodyDeductibleAmountsItemMin
 
 
 export const CreateCommercialRiskProfilePolicyRecordBody = zod.object({
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string().min(1),
   "carrierIdentifier": zod.string().nullish(),
   "policyNumber": zod.string().nullish(),
@@ -6732,15 +6732,15 @@ export const CreateCommercialRiskProfilePolicyRecordBody = zod.object({
 
 
 
-export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -6929,7 +6929,7 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(createCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -7011,7 +7011,7 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
 /**
  * @summary Edit a Policy Record
  */
-export const updateCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const UpdateCommercialRiskProfilePolicyRecordParams = zod.object({
@@ -7025,7 +7025,7 @@ export const updateCommercialRiskProfilePolicyRecordBodyDeductibleAmountsItemMin
 
 
 export const UpdateCommercialRiskProfilePolicyRecordBody = zod.object({
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string().min(1),
   "carrierIdentifier": zod.string().nullish(),
   "policyNumber": zod.string().nullish(),
@@ -7040,15 +7040,15 @@ export const UpdateCommercialRiskProfilePolicyRecordBody = zod.object({
 
 
 
-export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -7237,7 +7237,7 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(updateCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -7320,7 +7320,7 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
  * Removes only the Policy Record and its child relationships; profile and source evidence remain.
  * @summary Remove a Policy Record
  */
-export const deleteCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const DeleteCommercialRiskProfilePolicyRecordParams = zod.object({
@@ -7333,15 +7333,15 @@ export const DeleteCommercialRiskProfilePolicyRecordParams = zod.object({
 
 
 
-export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -7530,7 +7530,7 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(deleteCommercialRiskProfilePolicyRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -7613,7 +7613,7 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
  * Returns manual references to Source Files connected through the Policy Record's COI evidence.
  * @summary List Policy Record Source References
  */
-export const listCommercialRiskProfilePolicySourceReferencesPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const listCommercialRiskProfilePolicySourceReferencesPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const ListCommercialRiskProfilePolicySourceReferencesParams = zod.object({
@@ -7622,8 +7622,8 @@ export const ListCommercialRiskProfilePolicySourceReferencesParams = zod.object(
 })
 
 
-export const listCommercialRiskProfilePolicySourceReferencesResponsePolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const listCommercialRiskProfilePolicySourceReferencesResponseRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const listCommercialRiskProfilePolicySourceReferencesResponsePolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const listCommercialRiskProfilePolicySourceReferencesResponseRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -7662,7 +7662,7 @@ export const ListCommercialRiskProfilePolicySourceReferencesResponse = zod.array
  * Adds one manual reference to a Source File already connected to the Policy Record through a COI.
  * @summary Add a Policy Record Source Reference
  */
-export const createCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const CreateCommercialRiskProfilePolicySourceReferenceParams = zod.object({
@@ -7691,15 +7691,15 @@ export const CreateCommercialRiskProfilePolicySourceReferenceBody = zod.object({
 
 
 
-export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -7888,7 +7888,7 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(createCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -7970,7 +7970,7 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
 /**
  * @summary Edit a Policy Record Source Reference
  */
-export const updateCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -8001,15 +8001,15 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceBody = zod.object({
 
 
 
-export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -8198,7 +8198,7 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(updateCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -8280,7 +8280,7 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
 /**
  * @summary Remove a Policy Record Source Reference
  */
-export const deleteCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicySourceReferencePathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -8295,15 +8295,15 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceParams = zod.object
 
 
 
-export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -8492,7 +8492,7 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(deleteCommercialRiskProfilePolicySourceReferenceResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -8575,7 +8575,7 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
  * Adds one limit record to exactly one parent Policy Record. The server requires exactly one value form: a monetary limit with currency, or a stated limit without currency.
  * @summary Add a Limit Record to a Policy Record
  */
-export const createCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const CreateCommercialRiskProfilePolicyLimitRecordParams = zod.object({
@@ -8598,15 +8598,15 @@ export const CreateCommercialRiskProfilePolicyLimitRecordBody = zod.object({
 
 
 
-export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -8795,7 +8795,7 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(createCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -8878,8 +8878,8 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
  * Replaces the editable values of a Limit Record. Switching between monetary and stated values clears the obsolete fields.
  * @summary Edit a Limit Record
  */
-export const updateCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const UpdateCommercialRiskProfilePolicyLimitRecordParams = zod.object({
@@ -8903,15 +8903,15 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordBody = zod.object({
 
 
 
-export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -9100,7 +9100,7 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(updateCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -9183,8 +9183,8 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
  * Removes only the selected Limit Record; its parent Policy Record and sibling limits remain.
  * @summary Remove a Limit Record
  */
-export const deleteCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const deleteCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const deleteCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const DeleteCommercialRiskProfilePolicyLimitRecordParams = zod.object({
@@ -9198,15 +9198,15 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordParams = zod.object({
 
 
 
-export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -9395,7 +9395,7 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(deleteCommercialRiskProfilePolicyLimitRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -9477,7 +9477,7 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
 /**
  * @summary Connect supporting COI evidence to a Policy Record
  */
-export const linkCommercialRiskProfilePolicyRecordCoiRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const LinkCommercialRiskProfilePolicyRecordCoiRecordParams = zod.object({
@@ -9497,15 +9497,15 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordBody = zod.object({
 
 
 
-export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -9694,7 +9694,7 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(linkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -9776,7 +9776,7 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
 /**
  * @summary Disconnect supporting COI evidence from a Policy Record
  */
-export const unlinkCommercialRiskProfilePolicyRecordCoiRecordPathPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordPathPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordParams = zod.object({
@@ -9790,15 +9790,15 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordParams = zod.object
 
 
 
-export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -9987,7 +9987,7 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(unlinkCommercialRiskProfilePolicyRecordCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -10086,15 +10086,15 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordBody = zod.object({
 
 
 
-export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -10283,7 +10283,7 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(linkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -10376,15 +10376,15 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordParams = zod.objec
 
 
 
-export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -10573,7 +10573,7 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(unlinkCommercialRiskProfileReturnedBusinessRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -10672,15 +10672,15 @@ export const LinkCommercialRiskProfileCoiRecordBody = zod.object({
 
 
 
-export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -10869,7 +10869,7 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(linkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),
@@ -10962,15 +10962,15 @@ export const UnlinkCommercialRiskProfileCoiRecordParams = zod.object({
 
 
 
-export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemDeductibleAmountsItemMin = 0;
 
-export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-[0-9]{6}$');
-export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemIdRegExp = new RegExp('^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemLimitRecordsItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
-export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
-export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-[0-9]{6}$');
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemPolicyRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
+export const unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemSourceReferencesItemRelatedRecordIdRegExp = new RegExp('^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$');
 
 
 
@@ -11159,7 +11159,7 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "producerEmailAddresses": zod.array(zod.string().min(1)),
   "policyRecords": zod.array(zod.object({
   "id": zod.string().regex(unlinkCommercialRiskProfileCoiRecordResponseTwoInsuranceInformationOnePolicyRecordsItemIdRegExp),
-  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment']),
+  "coverage": zod.enum(['General liability', 'Commercial auto', 'Umbrella / excess', 'Workers compensation', 'Employers liability / stop-gap', 'Property / equipment', 'Commercial General Liability', 'Automobile Liability', 'Umbrella Liability', 'Excess Liability', 'Workers Compensation and Employers\' Liability', 'Crime', 'Employment Practices Liability']),
   "carrier": zod.string(),
   "carrierIdentifier": zod.string().nullable(),
   "policyNumber": zod.string().nullable(),

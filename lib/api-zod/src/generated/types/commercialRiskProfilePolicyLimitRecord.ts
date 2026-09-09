@@ -12,12 +12,12 @@
 export interface CommercialRiskProfilePolicyLimitRecord {
   /**
      * Immutable permanent Limit Record ID
-     * @pattern ^LIMIT-[0-9]{6}$
+     * @pattern ^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$
      */
   id: string;
   /**
      * Permanent parent Policy Record ID
-     * @pattern ^POL-[0-9]{6}$
+     * @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$
      */
   policyRecordId: string;
   /**

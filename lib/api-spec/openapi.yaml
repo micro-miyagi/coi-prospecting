@@ -2459,7 +2459,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
     patch:
       operationId: updateCommercialRiskProfilePolicyRecord
       tags: [commercial-risk-profiles]
@@ -2520,7 +2520,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
     get:
       operationId: listCommercialRiskProfilePolicySourceReferences
       tags: [commercial-risk-profiles]
@@ -2584,7 +2584,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
       - name: sourceReferenceId
         in: path
         required: true
@@ -2649,7 +2649,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
     post:
       operationId: createCommercialRiskProfilePolicyLimitRecord
       tags: [commercial-risk-profiles]
@@ -2692,13 +2692,13 @@ paths:
         required: true
         schema:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
       - name: limitRecordId
         in: path
         required: true
         schema:
           type: string
-          pattern: "^LIMIT-[0-9]{6}$"
+          pattern: "^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
     patch:
       operationId: updateCommercialRiskProfilePolicyLimitRecord
       tags: [commercial-risk-profiles]
@@ -2759,7 +2759,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
     post:
       operationId: linkCommercialRiskProfilePolicyRecordCoiRecord
       tags: [commercial-risk-profiles]
@@ -2807,7 +2807,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
       - name: coiRecordId
         in: path
         required: true
@@ -5568,7 +5568,7 @@ components:
       properties:
         id:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
         coverage:
           $ref: "#/components/schemas/PolicyCoverage"
         carrier:
@@ -5639,13 +5639,13 @@ components:
           description: Stable internal Source Reference ID
         policyRecordId:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
         relatedInformationGroup:
           type: string
           enum: [Insurance Information]
         relatedRecordId:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
         sourceFileId:
           type: string
           minLength: 1
@@ -5769,11 +5769,11 @@ components:
       properties:
         id:
           type: string
-          pattern: "^LIMIT-[0-9]{6}$"
+          pattern: "^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
           description: Immutable permanent Limit Record ID
         policyRecordId:
           type: string
-          pattern: "^POL-[0-9]{6}$"
+          pattern: "^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$"
           description: Permanent parent Policy Record ID
         limitType:
           type: string
@@ -5827,6 +5827,13 @@ components:
         - Workers compensation
         - Employers liability / stop-gap
         - Property / equipment
+        - Commercial General Liability
+        - Automobile Liability
+        - Umbrella Liability
+        - Excess Liability
+        - Workers Compensation and Employers' Liability
+        - Crime
+        - Employment Practices Liability
     ProfileReturnedBusinessRecordConnectionInput:
       type: object
       properties:

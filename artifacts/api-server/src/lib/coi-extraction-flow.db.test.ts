@@ -512,7 +512,23 @@ test("uncertain extraction saves only after explicit correction", async () => {
   const proposed = extraction(`${f.prefix} insured`, {
     policies: [{
       ...extraction(`${f.prefix} insured`).policies[0]!,
+      coverage: "Excess Liability",
       carrier: null,
+      formBasis: "Follow form; Additional Insured",
+      limits: [
+        ...extraction(`${f.prefix} insured`).policies[0]!.limits,
+        {
+          type: "Retention",
+          amount: 0,
+          statedValue: null,
+          currency: "USD",
+          evidence: { page: 1, text: "Retention $0" },
+        },
+      ],
+      evidence: [
+        { page: 1, text: "Excess Liability (follow form)" },
+        { page: 1, text: "ADDL INSD column visibly shows Y" },
+      ],
     }],
     uncertainFields: ["TEST field uncertainty"],
   });
@@ -557,6 +573,20 @@ test("uncertain extraction saves only after explicit correction", async () => {
   const persisted = await rowsFor(f);
   assert.equal(persisted.profiles.length, 1);
   assert.equal(persisted.policies[0]!.carrier, "TEST Corrected Carrier");
+  assert.equal(
+    persisted.policies[0]!.policyFormBasis,
+    "Excess Liability (follow form); Additional Insured; Retention $0",
+  );
+  const persistedLimits = await db.select()
+    .from(commercialRiskProfilePolicyLimitRecordsTable)
+    .where(eq(
+      commercialRiskProfilePolicyLimitRecordsTable.policyRecordId,
+      persisted.policies[0]!.id,
+    ));
+  assert.deepEqual(
+    persistedLimits.map((limit) => limit.limitType),
+    ["TEST Each Occurrence"],
+  );
 });
 
 test("rejected uncertain extraction is idempotent and writes nothing", async () => {

@@ -1628,6 +1628,13 @@ export const PolicyCoverage = {
   Workers_compensation: 'Workers compensation',
   'Employers_liability_/_stop-gap': 'Employers liability / stop-gap',
   'Property_/_equipment': 'Property / equipment',
+  Commercial_General_Liability: 'Commercial General Liability',
+  Automobile_Liability: 'Automobile Liability',
+  Umbrella_Liability: 'Umbrella Liability',
+  Excess_Liability: 'Excess Liability',
+  'Workers_Compensation_and_Employers\'_Liability': 'Workers Compensation and Employers\' Liability',
+  Crime: 'Crime',
+  Employment_Practices_Liability: 'Employment Practices Liability',
 } as const;
 
 export type CommercialRiskProfilePolicyRecordPolicyStatus = typeof CommercialRiskProfilePolicyRecordPolicyStatus[keyof typeof CommercialRiskProfilePolicyRecordPolicyStatus];
@@ -1646,12 +1653,12 @@ export const CommercialRiskProfilePolicyRecordPolicyStatus = {
 export interface CommercialRiskProfilePolicyLimitRecord {
   /**
      * Immutable permanent Limit Record ID
-     * @pattern ^LIMIT-[0-9]{6}$
+     * @pattern ^LIMIT-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$
      */
   id: string;
   /**
      * Permanent parent Policy Record ID
-     * @pattern ^POL-[0-9]{6}$
+     * @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$
      */
   policyRecordId: string;
   /**
@@ -1717,10 +1724,10 @@ export interface CommercialRiskProfilePolicySourceReference {
      * @minLength 1
      */
   id: string;
-  /** @pattern ^POL-[0-9]{6}$ */
+  /** @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$ */
   policyRecordId: string;
   relatedInformationGroup: CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup;
-  /** @pattern ^POL-[0-9]{6}$ */
+  /** @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$ */
   relatedRecordId: string;
   /** @minLength 1 */
   sourceFileId: string;
@@ -1741,7 +1748,7 @@ export interface CommercialRiskProfilePolicySourceReference {
 }
 
 export interface CommercialRiskProfilePolicyRecord {
-  /** @pattern ^POL-[0-9]{6}$ */
+  /** @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$ */
   id: string;
   coverage: PolicyCoverage;
   carrier: string;

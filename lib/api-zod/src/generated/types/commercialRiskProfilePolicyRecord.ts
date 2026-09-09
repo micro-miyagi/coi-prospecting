@@ -12,7 +12,7 @@ import type { CommercialRiskProfilePolicySourceReference } from './commercialRis
 import type { PolicyCoverage } from './policyCoverage';
 
 export interface CommercialRiskProfilePolicyRecord {
-  /** @pattern ^POL-[0-9]{6}$ */
+  /** @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$ */
   id: string;
   coverage: PolicyCoverage;
   carrier: string;

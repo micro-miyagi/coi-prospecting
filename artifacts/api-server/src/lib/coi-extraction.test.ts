@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  PolicyCoverage,
+  updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp,
+  updateCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp,
+} from "@workspace/api-zod";
+import {
   addRenderedPageBytes,
   COI_EXTRACTION_PROMPT,
   CoiExtractionError,
@@ -10,15 +15,48 @@ import {
   coiExtractionAiMetadata,
   completeCoiCheckboxAdjudication,
   markIncompleteCoiExtraction,
-  maximumCoiExtractionEstimatedCost,
+  normalizePolicyRetentionTerms,
   parseCoiProviderResponse,
   parseCoiVerificationProviderResponse,
   reconcileCoiCheckboxAudits,
-  remainingCoiDailyBudget,
   validateCorrectedCoiExtraction,
   withCoiAiAttempt,
   withCoiAiReservation,
 } from "./coi-extraction";
+
+test("Risk Profile contracts accept Stage 2 permanent IDs and coverage labels", () => {
+  const policyUuid = "POL-4F5EAD84-7B7C-4308-AF8E-24F193B7967E";
+  const limitUuid = "LIMIT-AAE97FB1-F384-48D8-AD4E-2728158066CB";
+
+  assert.match("POL-123456", updateCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp);
+  assert.match(policyUuid, updateCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp);
+  assert.doesNotMatch(
+    "POL-4f5ead84-7b7c-4308-af8e-24f193b7967e",
+    updateCommercialRiskProfilePolicyRecordPathPolicyRecordIdRegExp,
+  );
+  assert.match(
+    "LIMIT-123456",
+    updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp,
+  );
+  assert.match(limitUuid, updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp);
+  assert.doesNotMatch(
+    "LIMIT-not-a-permanent-id",
+    updateCommercialRiskProfilePolicyLimitRecordPathLimitRecordIdRegExp,
+  );
+
+  const supportedCoverage = new Set<string>(Object.values(PolicyCoverage));
+  for (const coverage of [
+    "Commercial General Liability",
+    "Automobile Liability",
+    "Umbrella Liability",
+    "Excess Liability",
+    "Workers Compensation and Employers' Liability",
+    "Crime",
+    "Employment Practices Liability",
+  ]) {
+    assert.ok(supportedCoverage.has(coverage), `${coverage} must remain API-compatible`);
+  }
+});
 
 const base = {
   documentType: "coi" as const,
@@ -42,6 +80,49 @@ test("COI schema keeps holder separate and allows explicitly missing fields", ()
   assert.equal(result.certificateHolder, "TEST HOLDER (not the insured)");
   assert.equal(result.issueDate, null);
   assert.equal(result.insuredAddress, null);
+});
+
+test("retention stays a policy term instead of becoming a coverage limit", () => {
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "Umbrella Liability",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "TEST-UMBRELLA",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Umbrella Liability; Occurrence",
+      limits: [
+        {
+          type: "Each occurrence",
+          amount: 3_000_000,
+          statedValue: null,
+          currency: "USD",
+          evidence: { page: 1, text: "EACH OCCURRENCE $3,000,000" },
+        },
+        {
+          type: "RETENTION",
+          amount: 0,
+          statedValue: null,
+          currency: "USD",
+          evidence: { page: 1, text: "X RETENTION $0" },
+        },
+      ],
+      evidence: [{ page: 1, text: "UMBRELLA LIAB X OCCUR" }],
+    }],
+  });
+  const normalized = normalizePolicyRetentionTerms(extraction);
+  assert.deepEqual(
+    normalized.policies[0]!.limits.map((limit) => limit.type),
+    ["Each occurrence"],
+  );
+  assert.match(normalized.policies[0]!.formBasis ?? "", /RETENTION \$0/i);
+  assert.ok(
+    normalized.policies[0]!.evidence.some((entry) =>
+      entry.text === "X RETENTION $0"
+    ),
+  );
 });
 
 test("COI schema rejects malformed years before persistence", () => {
@@ -334,7 +415,6 @@ test("COI usage metadata uses explicit estimated input/output pricing", () => {
     {
       inputUsdPerMillionTokens: 0.25,
       outputUsdPerMillionTokens: 2,
-      dailyCapUsd: 5,
     },
   );
   assert.deepEqual(ai, {
@@ -356,7 +436,7 @@ test("COI usage metadata rejects malformed response token counts", () => {
   assert.throws(
     () => coiExtractionAiMetadata(
       { inputTokens: 2, outputTokens: 3, totalTokens: 4 },
-      { inputUsdPerMillionTokens: 0.25, outputUsdPerMillionTokens: 2, dailyCapUsd: 5 },
+      { inputUsdPerMillionTokens: 0.25, outputUsdPerMillionTokens: 2 },
     ),
     /usage is invalid/i,
   );
@@ -388,7 +468,10 @@ test("provider parsing separates total-coverage commentary from policy fields", 
     usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
   });
   assert.equal(parsed.extraction.policies[0]!.policyNumber, "EX-12345");
-  assert.equal(parsed.extraction.policies[0]!.formBasis, "Follow form");
+  assert.equal(
+    parsed.extraction.policies[0]!.formBasis,
+    "Excess Liability (follow form)",
+  );
   assert.deepEqual(parsed.extraction.uncertainFields, []);
 });
 
@@ -402,6 +485,43 @@ test("provider parsing does not persist informational-purpose text as a holder",
     usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
   });
   assert.equal(parsed.extraction.certificateHolder, null);
+});
+
+test("standalone Excess follow-form basis preserves the exact printed phrase", () => {
+  const parsed = parseCoiProviderResponse({
+    status: "completed",
+    output_text: JSON.stringify({
+      ...base,
+      policies: [{
+        coverage: "Excess Liability",
+        carrier: "TEST CARRIER",
+        carrierIdentifier: "12345",
+        policyNumber: "EX-123",
+        effectiveDate: "2026-01-01",
+        expirationDate: "2027-01-01",
+        formBasis: "Follow form",
+        limits: [{
+          type: "Each Occurrence",
+          amount: 2_000_000,
+          statedValue: null,
+          currency: "USD",
+          evidence: {
+            page: 1,
+            text: "Excess Liability / Each $2,000,000",
+          },
+        }],
+        evidence: [{
+          page: 1,
+          text: "Excess Liability (follow form)",
+        }],
+      }],
+    }),
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  });
+  assert.equal(
+    parsed.extraction.policies[0]?.formBasis,
+    "Excess Liability (follow form)",
+  );
 });
 
 test("structured checkbox audit cross-checks selected and unmarked form basis", () => {
@@ -583,6 +703,26 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
     ).some((item) => item.selection === "Owned Auto"),
     false,
   );
+  const ambiguousNegativeEvidence = xIsVisiblyAligned.checkboxAudit!.map(
+    (item) => (
+      item.selection === "Owned Auto"
+        ? {
+            ...item,
+            evidence: {
+              page: 1,
+              text: "Owned Auto checkbox alignment is unclear.",
+            },
+          }
+        : item
+    ),
+  );
+  assert.equal(
+    completeCoiCheckboxAdjudication(
+      ambiguousNegativeEvidence,
+      omittedOwnedAudit,
+    ).some((item) => item.selection === "Owned Auto"),
+    false,
+  );
   assert.match(
     parseCoiVerificationProviderResponse(
       providerResponse(`${extraction.policies[0]!.formBasis}; Any Auto`),
@@ -647,6 +787,54 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
       checkedAnyAutoResponse("ANY AUTO: no X visible"),
     ).extraction.uncertainFields.join(" "),
     /checked Any Auto lacks a tightly aligned visible mark/i,
+  );
+  assert.match(
+    parseCoiVerificationProviderResponse(
+      checkedAnyAutoResponse("ANY AUTO column visibly shows Y"),
+    ).extraction.uncertainFields.join(" "),
+    /checked Any Auto lacks a tightly aligned visible mark/i,
+  );
+  const checkedAdditionalInsuredResponse = (evidenceText: string) => ({
+    status: "completed",
+    output_text: JSON.stringify({
+      extraction: {
+        ...extraction,
+        policies: [{
+          ...extraction.policies[0]!,
+          formBasis: `${extraction.policies[0]!.formBasis}; Additional Insured`,
+        }],
+      },
+      checkboxAudit: checkboxAudit.map((item) => (
+        item.selection === "Additional Insured"
+          ? { ...item, state: "checked", evidence: { page: 1, text: evidenceText } }
+          : item
+      )),
+    }),
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  });
+  assert.doesNotMatch(
+    parseCoiVerificationProviderResponse(
+      checkedAdditionalInsuredResponse(
+        "Commercial General Liability row: ADDL INSD column visibly shows Y.",
+      ),
+    ).extraction.uncertainFields.join(" "),
+    /checked Additional Insured lacks a tightly aligned visible mark/i,
+  );
+  assert.doesNotMatch(
+    parseCoiVerificationProviderResponse(
+      checkedAdditionalInsuredResponse(
+        "General Liability — printed Y in the ADDL INSD column.",
+      ),
+    ).extraction.uncertainFields.join(" "),
+    /checked Additional Insured lacks a tightly aligned visible mark/i,
+  );
+  assert.match(
+    parseCoiVerificationProviderResponse(
+      checkedAdditionalInsuredResponse(
+        "ADDL INSD label; neighboring SUBR WVD column visibly shows Y.",
+      ),
+    ).extraction.uncertainFields.join(" "),
+    /checked Additional Insured lacks a tightly aligned visible mark/i,
   );
 
   const ownedFromNonOwned = {
@@ -793,6 +981,55 @@ test("corrected approval cannot clear completeness errors without correcting the
   );
 });
 
+test("corrected approval accepts exact ACORD Y and normalizes retention and follow form", () => {
+  const original = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "Excess Liability",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "TEST-EXCESS",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Follow form; Additional Insured",
+      limits: [
+        {
+          type: "Each occurrence",
+          amount: 1_000_000,
+          statedValue: null,
+          currency: "USD",
+          evidence: { page: 1, text: "Each occurrence $1,000,000" },
+        },
+        {
+          type: "Retention",
+          amount: 0,
+          statedValue: null,
+          currency: "USD",
+          evidence: { page: 1, text: "Retention $0" },
+        },
+      ],
+      evidence: [
+        { page: 1, text: "Excess Liability (follow form)" },
+        { page: 1, text: "ADDL INSD column visibly shows Y" },
+      ],
+    }],
+    uncertainFields: ["TEST business match must be reviewed"],
+  });
+  const validated = validateCorrectedCoiExtraction(
+    original,
+    { ...original, uncertainFields: [] },
+    original.uncertainFields,
+  );
+  assert.equal(
+    validated.policies[0]!.formBasis,
+    "Excess Liability (follow form); Additional Insured; Retention $0",
+  );
+  assert.deepEqual(
+    validated.policies[0]!.limits.map((limit) => limit.type),
+    ["Each occurrence"],
+  );
+});
+
 test("truncated provider response is retryable and retains usage", () => {
   assert.throws(
     () => parseCoiProviderResponse({
@@ -803,7 +1040,6 @@ test("truncated provider response is retryable and retains usage", () => {
     }, {
       inputUsdPerMillionTokens: 0.25,
       outputUsdPerMillionTokens: 2,
-      dailyCapUsd: 5,
     }),
     (error) => {
       assert.ok(error instanceof CoiExtractionError);
@@ -820,7 +1056,6 @@ test("accounting includes failed usage in successful aggregate and clears reserv
   const pricing = {
     inputUsdPerMillionTokens: 0.25,
     outputUsdPerMillionTokens: 2,
-    dailyCapUsd: 5,
   };
   const failed = coiExtractionAiMetadata(
     { inputTokens: 100, outputTokens: 5000 },
@@ -851,34 +1086,4 @@ test("accounting includes failed usage in successful aggregate and clears reserv
     { input: 300, output: 5100, total: 5400 },
   );
   assert.equal(aggregate.estimatedCostUsd, failed.estimatedCostUsd + succeeded.estimatedCostUsd);
-});
-
-test("daily cap decision blocks calls at or above cap", () => {
-  let modelCalls = 0;
-  const callWhenAllowed = (spent: number) => {
-    if (remainingCoiDailyBudget(spent, 5) > 0) modelCalls += 1;
-  };
-  callWhenAllowed(4.99);
-  callWhenAllowed(5);
-  callWhenAllowed(6);
-  assert.equal(modelCalls, 1, "at/above-cap paths do not invoke the model");
-});
-
-test("conditional checkbox adjudication requires a conservative maximum reservation", () => {
-  assert.equal(
-    maximumCoiExtractionEstimatedCost({
-      inputUsdPerMillionTokens: 0.25,
-      outputUsdPerMillionTokens: 2,
-      dailyCapUsd: 5,
-    }),
-    0.136,
-  );
-  assert.ok(
-    remainingCoiDailyBudget(4.88, 5) <
-      maximumCoiExtractionEstimatedCost({
-        inputUsdPerMillionTokens: 0.25,
-        outputUsdPerMillionTokens: 2,
-        dailyCapUsd: 5,
-      }),
-  );
 });

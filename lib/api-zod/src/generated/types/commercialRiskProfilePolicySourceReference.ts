@@ -19,10 +19,10 @@ export interface CommercialRiskProfilePolicySourceReference {
      * @minLength 1
      */
   id: string;
-  /** @pattern ^POL-[0-9]{6}$ */
+  /** @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$ */
   policyRecordId: string;
   relatedInformationGroup: CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup;
-  /** @pattern ^POL-[0-9]{6}$ */
+  /** @pattern ^POL-(?:[0-9]{6}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$ */
   relatedRecordId: string;
   /** @minLength 1 */
   sourceFileId: string;
