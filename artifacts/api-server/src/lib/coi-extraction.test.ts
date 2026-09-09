@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  addRenderedPageBytes,
   COI_EXTRACTION_PROMPT,
   CoiExtractionError,
   CoiExtractionSchema,
   aggregateCoiAiAttempts,
   coiAiAccounting,
   coiExtractionAiMetadata,
+  completeCoiCheckboxAdjudication,
   markIncompleteCoiExtraction,
   maximumCoiExtractionEstimatedCost,
   parseCoiProviderResponse,
+  parseCoiVerificationProviderResponse,
+  reconcileCoiCheckboxAudits,
   remainingCoiDailyBudget,
   validateCorrectedCoiExtraction,
   withCoiAiAttempt,
@@ -198,6 +202,75 @@ test("COI completeness accepts aligned marks and explicit endorsement evidence",
   );
 });
 
+test("COI completeness accepts policy-scoped explicit checked-selection evidence", () => {
+  const checkedSelections = markIncompleteCoiExtraction(CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "Automobile Liability",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "TEST-POLICY",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Scheduled Autos; Hired Autos Only; Non-Owned Autos Only",
+      limits: [{
+        type: "Combined Single Limit",
+        amount: 1_000_000,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "COMBINED SINGLE LIMIT $ 1,000,000" },
+      }],
+      evidence: [{
+        page: 1,
+        text: "Visible checked selections: SCHEDULED AUTOS; HIRED AUTOS ONLY; NON-OWNED AUTOS ONLY.",
+      }],
+    }],
+  }));
+  assert.deepEqual(checkedSelections.uncertainFields, []);
+
+  const markedCheckboxes = markIncompleteCoiExtraction(CoiExtractionSchema.parse({
+    ...checkedSelections,
+    policies: [{
+      ...checkedSelections.policies[0]!,
+      evidence: [{
+        page: 1,
+        text: "Marked checkbox: SCHEDULED AUTOS; marked checkbox: HIRED AUTOS ONLY; marked checkbox: NON-OWNED AUTOS ONLY.",
+      }],
+    }],
+  }));
+  assert.deepEqual(markedCheckboxes.uncertainFields, []);
+
+  const visiblyAlignedCheckboxes = markIncompleteCoiExtraction(CoiExtractionSchema.parse({
+    ...checkedSelections,
+    policies: [{
+      ...checkedSelections.policies[0]!,
+      evidence: [{
+        page: 1,
+        text: "Visible X marks: SCHEDULED AUTOS, HIRED AUTOS ONLY, and NON-OWNED AUTOS ONLY; ANY AUTO and OWNED AUTOS ONLY are unmarked.",
+      }],
+    }],
+  }));
+  assert.deepEqual(visiblyAlignedCheckboxes.uncertainFields, []);
+
+  const unsupportedAnyAuto = markIncompleteCoiExtraction(CoiExtractionSchema.parse({
+    ...visiblyAlignedCheckboxes,
+    policies: [{
+      ...visiblyAlignedCheckboxes.policies[0]!,
+      formBasis: `${visiblyAlignedCheckboxes.policies[0]!.formBasis}; Any Auto`,
+    }],
+  }));
+  assert.match(unsupportedAnyAuto.uncertainFields.join(" "), /Any Auto form basis lacks exact marked-box/i);
+
+  const sharedLimits = markIncompleteCoiExtraction(CoiExtractionSchema.parse({
+    ...checkedSelections,
+    policies: [{
+      ...checkedSelections.policies[0]!,
+      policyNumber: "AUTO-1; AUTO-2",
+    }],
+  }));
+  assert.match(sharedLimits.uncertainFields.join(" "), /multiple policy numbers share one limits block/i);
+});
+
 test("COI completeness rejects negated endorsement evidence", () => {
   const extraction = CoiExtractionSchema.parse({
     ...base,
@@ -266,7 +339,7 @@ test("COI usage metadata uses explicit estimated input/output pricing", () => {
   );
   assert.deepEqual(ai, {
     provider: "openai",
-    model: "gpt-5-mini",
+    model: "gpt-5.6-sol",
     inputTokens: 2_000_000,
     outputTokens: 500_000,
     totalTokens: 2_500_000,
@@ -286,6 +359,376 @@ test("COI usage metadata rejects malformed response token counts", () => {
       { inputUsdPerMillionTokens: 0.25, outputUsdPerMillionTokens: 2, dailyCapUsd: 5 },
     ),
     /usage is invalid/i,
+  );
+});
+
+test("provider parsing separates total-coverage commentary from policy fields", () => {
+  const parsed = parseCoiProviderResponse({
+    status: "completed",
+    output_text: JSON.stringify({
+      ...base,
+      policies: [{
+        coverage: "Excess Liability",
+        carrier: "TEST CARRIER",
+        carrierIdentifier: null,
+        policyNumber: "EX-12345 (total $5M w/Umb)",
+        effectiveDate: "2026-01-01",
+        expirationDate: "2027-01-01",
+        formBasis: "Follow form; policy annotation: total $5M w/Umb; total $5M with Umbrella",
+        limits: [{
+          type: "Each Occurrence",
+          amount: 2_000_000,
+          statedValue: null,
+          currency: "USD",
+          evidence: { page: 1, text: "Each Occurrence $2,000,000" },
+        }],
+        evidence: [{ page: 1, text: "Excess Liability (follow form) | EX-12345 (total $5M w/Umb)" }],
+      }],
+    }),
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  });
+  assert.equal(parsed.extraction.policies[0]!.policyNumber, "EX-12345");
+  assert.equal(parsed.extraction.policies[0]!.formBasis, "Follow form");
+  assert.deepEqual(parsed.extraction.uncertainFields, []);
+});
+
+test("provider parsing does not persist informational-purpose text as a holder", () => {
+  const parsed = parseCoiProviderResponse({
+    status: "completed",
+    output_text: JSON.stringify({
+      ...base,
+      certificateHolder: "FOR INFORMATIONAL PURPOSES ONLY",
+    }),
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  });
+  assert.equal(parsed.extraction.certificateHolder, null);
+});
+
+test("structured checkbox audit cross-checks selected and unmarked form basis", () => {
+  const extraction = {
+    ...base,
+    policies: [{
+      coverage: "Automobile Liability",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "AUTO-123",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Scheduled Autos; Hired Autos Only; Non-Owned Autos Only",
+      limits: [{
+        type: "Combined Single Limit",
+        amount: 1_000_000,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "COMBINED SINGLE LIMIT $1,000,000" },
+      }],
+      evidence: [{ page: 1, text: "AUTOMOBILE LIABILITY AUTO-123" }],
+    }],
+  };
+  const checkboxAudit = [
+    ["Any Auto", "unmarked"],
+    ["Owned Auto", "unmarked"],
+    ["Scheduled Auto", "checked"],
+    ["Hired Auto", "checked"],
+    ["Non-Owned Auto", "checked"],
+    ["Additional Insured", "unmarked"],
+    ["Waiver of Subrogation", "unmarked"],
+  ].map(([selection, state]) => ({
+    policyIndex: 0,
+    selection,
+    state,
+    evidence: { page: 1, text: `${selection}: ${state === "checked" ? "X checked" : state}` },
+  }));
+  const providerResponse = (formBasis: string) => ({
+    status: "completed",
+    output_text: JSON.stringify({
+      extraction: {
+        ...extraction,
+        policies: [{ ...extraction.policies[0]!, formBasis }],
+      },
+      checkboxAudit,
+    }),
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  });
+  const verified = parseCoiVerificationProviderResponse(
+    providerResponse(extraction.policies[0]!.formBasis),
+  );
+  assert.deepEqual(verified.extraction.uncertainFields, []);
+  assert.equal(verified.checkboxAudit?.length, checkboxAudit.length);
+  const explicitlyAlignedAudit = checkboxAudit.map((item) => (
+    item.state === "checked"
+      ? {
+          ...item,
+          evidence: {
+            page: 1,
+            text: `Visible X aligned with ${item.selection}.`,
+          },
+        }
+      : item
+  ));
+  assert.deepEqual(
+    parseCoiVerificationProviderResponse({
+      ...providerResponse(extraction.policies[0]!.formBasis),
+      output_text: JSON.stringify({
+        extraction,
+        checkboxAudit: explicitlyAlignedAudit,
+      }),
+    }).extraction.uncertainFields,
+    [],
+  );
+  const xIsVisiblyAlignedAudit = checkboxAudit.map((item) => (
+    item.state === "checked"
+      ? {
+          ...item,
+          evidence: {
+            page: 1,
+            text: `X is visibly aligned with ${item.selection}.`,
+          },
+        }
+      : item
+  ));
+  const xIsVisiblyAligned = parseCoiVerificationProviderResponse({
+    ...providerResponse(extraction.policies[0]!.formBasis),
+    output_text: JSON.stringify({
+      extraction,
+      checkboxAudit: xIsVisiblyAlignedAudit,
+    }),
+  });
+  assert.deepEqual(xIsVisiblyAligned.extraction.uncertainFields, []);
+  const labelFirstAlignedAudit = checkboxAudit.map((item) => (
+    item.state === "checked"
+      ? {
+          ...item,
+          evidence: {
+            page: 1,
+            text: `${item.selection} has a visibly aligned X mark.`,
+          },
+        }
+      : item
+  ));
+  assert.deepEqual(
+    parseCoiVerificationProviderResponse({
+      ...providerResponse(extraction.policies[0]!.formBasis),
+      output_text: JSON.stringify({
+        extraction,
+        checkboxAudit: labelFirstAlignedAudit,
+      }),
+    }).extraction.uncertainFields,
+    [],
+  );
+  const disagreeingAudit = xIsVisiblyAligned.checkboxAudit!.map((item) => (
+    item.selection === "Owned Auto"
+      ? {
+          ...item,
+          state: "checked" as const,
+          evidence: {
+            page: 1,
+            text: "X is visibly aligned with Owned Auto.",
+          },
+        }
+      : item
+  ));
+  assert.match(
+    reconcileCoiCheckboxAudits(
+      xIsVisiblyAligned.extraction,
+      xIsVisiblyAligned.checkboxAudit!,
+      disagreeingAudit,
+    ).uncertainFields.join(" "),
+    /independent checkbox audits disagree for Owned Auto/i,
+  );
+  const negativeEquivalentAudit = xIsVisiblyAligned.checkboxAudit!.map((item) => (
+    item.selection === "Owned Auto"
+      ? {
+          ...item,
+          state: "not-present" as const,
+          evidence: {
+            page: 1,
+            text: "OWNED AUTOS ONLY option is not present.",
+          },
+        }
+      : item
+  ));
+  assert.doesNotMatch(
+    reconcileCoiCheckboxAudits(
+      xIsVisiblyAligned.extraction,
+      xIsVisiblyAligned.checkboxAudit!,
+      negativeEquivalentAudit,
+    ).uncertainFields.join(" "),
+    /independent checkbox audits disagree for Owned Auto/i,
+  );
+  const omittedOwnedAudit = xIsVisiblyAligned.checkboxAudit!.filter(
+    (item) => item.selection !== "Owned Auto",
+  );
+  assert.equal(
+    completeCoiCheckboxAdjudication(
+      xIsVisiblyAligned.checkboxAudit!,
+      omittedOwnedAudit,
+    ).find((item) => item.selection === "Owned Auto")?.state,
+    "unmarked",
+  );
+  const unsupportedNegativeEvidence = xIsVisiblyAligned.checkboxAudit!.map(
+    (item) => (
+      item.selection === "Owned Auto"
+        ? {
+            ...item,
+            evidence: { page: 1, text: "Owned Auto option." },
+          }
+        : item
+    ),
+  );
+  assert.equal(
+    completeCoiCheckboxAdjudication(
+      unsupportedNegativeEvidence,
+      omittedOwnedAudit,
+    ).some((item) => item.selection === "Owned Auto"),
+    false,
+  );
+  assert.match(
+    parseCoiVerificationProviderResponse(
+      providerResponse(`${extraction.policies[0]!.formBasis}; Any Auto`),
+    ).extraction.uncertainFields.join(" "),
+    /Any Auto form basis lacks exact marked-box/i,
+  );
+  const cleaned = parseCoiVerificationProviderResponse(
+    providerResponse(`${extraction.policies[0]!.formBasis}; Any Auto blank`),
+  ).extraction;
+  assert.equal(cleaned.policies[0]!.formBasis, extraction.policies[0]!.formBasis);
+  assert.deepEqual(cleaned.uncertainFields, []);
+
+  const unsafePrintedAudit = checkboxAudit.map((item) => (
+    item.selection === "Any Auto"
+      ? { ...item, state: "printed-applicable", evidence: { page: 1, text: "ANY AUTO printed on the form" } }
+      : item
+  ));
+  assert.match(
+    parseCoiVerificationProviderResponse({
+      status: "completed",
+      output_text: JSON.stringify({
+        extraction: {
+          ...extraction,
+          policies: [{
+            ...extraction.policies[0]!,
+            formBasis: `${extraction.policies[0]!.formBasis}; Any Auto`,
+          }],
+        },
+        checkboxAudit: unsafePrintedAudit,
+      }),
+      usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+    }).extraction.uncertainFields.join(" "),
+    /printed wording cannot establish Any Auto/i,
+  );
+
+  const checkedAnyAutoResponse = (evidenceText: string) => ({
+    status: "completed",
+    output_text: JSON.stringify({
+      extraction: {
+        ...extraction,
+        policies: [{
+          ...extraction.policies[0]!,
+          formBasis: `${extraction.policies[0]!.formBasis}; Any Auto`,
+        }],
+      },
+      checkboxAudit: checkboxAudit.map((item) => (
+        item.selection === "Any Auto"
+          ? { ...item, state: "checked", evidence: { page: 1, text: evidenceText } }
+          : item
+      )),
+    }),
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  });
+  assert.match(
+    parseCoiVerificationProviderResponse(
+      checkedAnyAutoResponse("ANY AUTO; X OWNED AUTOS"),
+    ).extraction.uncertainFields.join(" "),
+    /checked Any Auto lacks a tightly aligned visible mark/i,
+  );
+  assert.match(
+    parseCoiVerificationProviderResponse(
+      checkedAnyAutoResponse("ANY AUTO: no X visible"),
+    ).extraction.uncertainFields.join(" "),
+    /checked Any Auto lacks a tightly aligned visible mark/i,
+  );
+
+  const ownedFromNonOwned = {
+    ...checkedAnyAutoResponse("ANY AUTO: unmarked"),
+    output_text: JSON.stringify({
+      extraction: {
+        ...extraction,
+        policies: [{
+          ...extraction.policies[0]!,
+          formBasis: `${extraction.policies[0]!.formBasis}; Owned Auto`,
+        }],
+      },
+      checkboxAudit: checkboxAudit.map((item) => (
+        item.selection === "Owned Auto"
+          ? {
+              ...item,
+              state: "checked",
+              evidence: { page: 1, text: "NON-OWNED AUTOS ONLY X" },
+            }
+          : item
+      )),
+    }),
+  };
+  assert.match(
+    parseCoiVerificationProviderResponse(ownedFromNonOwned)
+      .extraction.uncertainFields.join(" "),
+    /(?:does not identify|lacks a tightly aligned visible mark).*Owned Auto|Owned Auto.*(?:does not identify|lacks a tightly aligned visible mark)/i,
+  );
+
+  const deniedPrintedExcess = {
+    ...base,
+    policies: [{
+      coverage: "Excess Liability",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "EXCESS-1",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Excess Liability; Follow form",
+      limits: [{
+        type: "Each Occurrence",
+        amount: 5_000_000,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "EACH OCCURRENCE $5,000,000" },
+      }],
+      evidence: [{ page: 1, text: "Excess Liability (follow form)" }],
+    }],
+  };
+  const excessAudit = [
+    ["Umbrella", "not-present", "UMBRELLA: not present"],
+    ["Excess Liability", "printed-applicable", "Excess Liability (follow form) not provided"],
+    ["Claims-Made", "not-present", "CLAIMS-MADE: not present"],
+    ["Occurrence", "not-present", "OCCURRENCE: not present"],
+    ["Follow Form", "printed-applicable", "Excess Liability (follow form)"],
+    ["Additional Insured", "not-present", "ADDITIONAL INSURED: not present"],
+    ["Waiver of Subrogation", "not-present", "WAIVER OF SUBROGATION: not present"],
+  ].map(([selection, state, text]) => ({
+    policyIndex: 0,
+    selection,
+    state,
+    evidence: { page: 1, text },
+  }));
+  assert.match(
+    parseCoiVerificationProviderResponse({
+      status: "completed",
+      output_text: JSON.stringify({
+        extraction: deniedPrintedExcess,
+        checkboxAudit: excessAudit,
+      }),
+      usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+    }).extraction.uncertainFields.join(" "),
+    /printed wording cannot establish Excess Liability/i,
+  );
+});
+
+test("rendered page budget rejects the page that crosses 50 MiB", () => {
+  const underLimit = addRenderedPageBytes(49 * 1024 * 1024, 1024 * 1024);
+  assert.equal(underLimit, 50 * 1024 * 1024);
+  assert.throws(
+    () => addRenderedPageBytes(underLimit, 1),
+    /50 MiB extraction limit/i,
   );
 });
 
@@ -421,17 +864,17 @@ test("daily cap decision blocks calls at or above cap", () => {
   assert.equal(modelCalls, 1, "at/above-cap paths do not invoke the model");
 });
 
-test("two-pass extraction requires a conservative maximum reservation", () => {
+test("conditional checkbox adjudication requires a conservative maximum reservation", () => {
   assert.equal(
     maximumCoiExtractionEstimatedCost({
       inputUsdPerMillionTokens: 0.25,
       outputUsdPerMillionTokens: 2,
       dailyCapUsd: 5,
     }),
-    0.22,
+    0.136,
   );
   assert.ok(
-    remainingCoiDailyBudget(4.79, 5) <
+    remainingCoiDailyBudget(4.88, 5) <
       maximumCoiExtractionEstimatedCost({
         inputUsdPerMillionTokens: 0.25,
         outputUsdPerMillionTokens: 2,

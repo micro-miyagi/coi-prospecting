@@ -296,7 +296,9 @@ afterEach(async () => {
 test("clear Stage 2 extraction persists a complete Stage 1 profile idempotently", async () => {
   const f = await fixture();
   const source = await addSource(f, "A");
-  const value = extraction(`${f.prefix} insured`);
+  const value = extraction(`${f.prefix} insured`, {
+    insuredDbas: [`${f.prefix} DBA`],
+  });
   const calls = installExtraction(source, value);
   const [first, duplicate] = await Promise.all([
     enqueue(source),
@@ -368,7 +370,10 @@ test("clear Stage 2 extraction persists a complete Stage 1 profile idempotently"
     db.select().from(commercialRiskProfilePolicySourceReferencesTable)
       .where(eq(commercialRiskProfilePolicySourceReferencesTable.sourceFileId, source.id)),
   ]);
-  assert.equal(named.length, 1);
+  assert.deepEqual(
+    named.map((item) => item.namedInsuredAsShown).sort(),
+    [`${f.prefix} DBA`, `${f.prefix} insured`].sort(),
+  );
   assert.equal(limits.length, 1);
   assert.equal(limits[0]!.limitAmount, 1000);
   assert.equal(profileCois.length, 1);
@@ -417,7 +422,7 @@ test("clear Stage 2 extraction persists a complete Stage 1 profile idempotently"
   ))).length, 2);
   assert.equal(laterRows.policies.length, 1);
   assert.equal((await db.select().from(commercialRiskProfileInsuranceNamedInsuredsTable)
-    .where(eq(commercialRiskProfileInsuranceNamedInsuredsTable.insuranceInformationId, insurance[0]!.id))).length, 1);
+    .where(eq(commercialRiskProfileInsuranceNamedInsuredsTable.insuranceInformationId, insurance[0]!.id))).length, 2);
   assert.equal((await db.select().from(commercialRiskProfilePolicyLimitRecordsTable)
     .where(eq(commercialRiskProfilePolicyLimitRecordsTable.policyRecordId, policies[0]!.id))).length, 1);
 

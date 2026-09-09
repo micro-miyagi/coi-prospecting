@@ -150,7 +150,7 @@ function installFakes() {
       },
       ai: {
         provider: "openai" as const,
-        model: "gpt-5-mini" as const,
+        model: "gpt-5.6-sol" as const,
         inputTokens: 0,
         outputTokens: 0,
         totalTokens: 0,
