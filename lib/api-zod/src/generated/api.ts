@@ -206,6 +206,60 @@ export const ApproveCoiExtractionReviewParams = zod.object({
 })
 
 
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsuredDbasMax = 20;
+
+
+
+
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionIssueDateRegExp = new RegExp('^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurersMax = 20;
+
+
+
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEffectiveDateRegExp = new RegExp('^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemExpirationDateRegExp = new RegExp('^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemAmountMin = 0;
+
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemEvidencePageMax = 25;
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemEvidencePageMultipleOf = 1;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemEvidenceTextMax = 500;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsMax = 40;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceItemPageMax = 25;
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceItemPageMultipleOf = 1;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceItemTextMax = 500;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceMax = 20;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesMax = 40;
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionUncertainFieldsMax = 30;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionEvidenceItemPageMax = 25;
+export const approveCoiExtractionReviewBodyCorrectedExtractionEvidenceItemPageMultipleOf = 1;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionEvidenceItemTextMax = 500;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionEvidenceMax = 30;
+
+
+export const approveCoiExtractionReviewBodyResolvedUncertaintiesMax = 30;
+
 export const approveCoiExtractionReviewBodyNotesMax = 2000;
 
 
@@ -213,6 +267,47 @@ export const approveCoiExtractionReviewBodyNotesMax = 2000;
 export const ApproveCoiExtractionReviewBody = zod.object({
   "returnedBusinessRecordId": zod.string().min(1),
   "confirmed": zod.boolean(),
+  "correctedExtraction": zod.object({
+  "documentType": zod.enum(['coi', 'other']),
+  "insuredLegalName": zod.string().min(1).nullable(),
+  "insuredDbas": zod.array(zod.string().min(1)).max(approveCoiExtractionReviewBodyCorrectedExtractionInsuredDbasMax),
+  "insuredAddress": zod.string().min(1).nullable(),
+  "certificateHolder": zod.string().min(1).nullable(),
+  "agencyName": zod.string().min(1).nullable(),
+  "agencyAddress": zod.string().min(1).nullable(),
+  "producerName": zod.string().min(1).nullable(),
+  "issueDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionIssueDateRegExp).nullable(),
+  "insurers": zod.array(zod.string().min(1)).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurersMax),
+  "policies": zod.array(zod.object({
+  "coverage": zod.string().min(1).nullable(),
+  "carrier": zod.string().min(1).nullable(),
+  "carrierIdentifier": zod.string().min(1).nullable(),
+  "policyNumber": zod.string().min(1).nullable(),
+  "effectiveDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEffectiveDateRegExp).nullable(),
+  "expirationDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemExpirationDateRegExp).nullable(),
+  "formBasis": zod.string().min(1).nullable(),
+  "limits": zod.array(zod.object({
+  "type": zod.string().min(1),
+  "amount": zod.number().min(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemAmountMin).nullable(),
+  "statedValue": zod.string().min(1).nullable(),
+  "currency": zod.string().min(1).nullable(),
+  "evidence": zod.object({
+  "page": zod.number().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemEvidencePageMax).multipleOf(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemEvidencePageMultipleOf),
+  "text": zod.string().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemEvidenceTextMax)
+})
+})).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsMax),
+  "evidence": zod.array(zod.object({
+  "page": zod.number().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceItemPageMax).multipleOf(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceItemPageMultipleOf),
+  "text": zod.string().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceItemTextMax)
+})).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEvidenceMax)
+})).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesMax),
+  "uncertainFields": zod.array(zod.string().min(1)).max(approveCoiExtractionReviewBodyCorrectedExtractionUncertainFieldsMax),
+  "evidence": zod.array(zod.object({
+  "page": zod.number().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionEvidenceItemPageMax).multipleOf(approveCoiExtractionReviewBodyCorrectedExtractionEvidenceItemPageMultipleOf),
+  "text": zod.string().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionEvidenceItemTextMax)
+})).max(approveCoiExtractionReviewBodyCorrectedExtractionEvidenceMax)
+}),
+  "resolvedUncertainties": zod.array(zod.string().min(1)).max(approveCoiExtractionReviewBodyResolvedUncertaintiesMax),
   "notes": zod.string().max(approveCoiExtractionReviewBodyNotesMax).nullish()
 })
 

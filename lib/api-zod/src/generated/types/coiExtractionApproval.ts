@@ -5,11 +5,18 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CoiExtraction } from './coiExtraction';
 
 export interface CoiExtractionApproval {
   /** @minLength 1 */
   returnedBusinessRecordId: string;
   confirmed: boolean;
+  correctedExtraction: CoiExtraction;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     */
+  resolvedUncertainties: string[];
   /**
      * @maxLength 2000
      * @nullable

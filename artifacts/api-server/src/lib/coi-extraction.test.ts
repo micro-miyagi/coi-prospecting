@@ -10,8 +10,8 @@ import {
   markIncompleteCoiExtraction,
   maximumCoiExtractionEstimatedCost,
   parseCoiProviderResponse,
-  requireMultiPageCoiReview,
   remainingCoiDailyBudget,
+  validateCorrectedCoiExtraction,
   withCoiAiAttempt,
   withCoiAiReservation,
 } from "./coi-extraction";
@@ -94,12 +94,144 @@ test("COI completeness blocks a merged multi-coverage policy row", () => {
   );
 });
 
-test("multi-page COIs require review even when model uncertainty is empty", () => {
-  const extraction = CoiExtractionSchema.parse(base);
-  assert.deepEqual(requireMultiPageCoiReview(extraction, 1), extraction);
-  const reviewed = requireMultiPageCoiReview(extraction, 2);
-  assert.match(reviewed.uncertainFields[0] ?? "", /multi-page coi/i);
-  assert.equal(requireMultiPageCoiReview(reviewed, 2).uncertainFields.length, 1);
+test("COI completeness blocks unsupported checkbox-based form selections", () => {
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "Automobile Liability",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "TEST-AUTO",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: [
+        "Any Auto",
+        "Owned Autos",
+        "Scheduled Autos",
+        "Hired Autos Only",
+        "Non-Owned Autos Only",
+        "Claims-Made",
+        "Occurrence",
+        "Umbrella Liability",
+        "Excess Liability",
+        "aggregate applies per Policy",
+        "aggregate applies per Project",
+        "aggregate applies per Location",
+        "Per Statute",
+        "Other",
+        "Follow Form",
+        "Additional Insured",
+        "Waiver of Subrogation",
+      ].join("; "),
+      limits: [{
+        type: "Combined single limit",
+        amount: 1,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "Combined single limit 1" },
+      }],
+      evidence: [{ page: 1, text: "AUTOMOBILE LIABILITY" }],
+    }],
+  });
+  const issues = markIncompleteCoiExtraction(extraction).uncertainFields.join(" ");
+  for (const selection of [
+    "Any Auto", "Owned Auto", "Scheduled Auto", "Hired Auto", "Non-Owned Auto",
+    "Claims-Made", "Occurrence", "Umbrella", "Excess Liability",
+    "Policy Aggregate", "Project Aggregate", "Location Aggregate",
+    "Per Statute", "Other", "Follow Form", "Additional Insured",
+    "Waiver of Subrogation",
+  ]) {
+    assert.match(issues, new RegExp(`${selection} form basis lacks exact marked-box`, "i"));
+  }
+});
+
+test("COI completeness accepts aligned marks and explicit endorsement evidence", () => {
+  const policy = {
+    coverage: "TEST COVERAGE",
+    carrier: "TEST CARRIER",
+    carrierIdentifier: null,
+    policyNumber: "TEST-POLICY",
+    effectiveDate: "2026-01-01",
+    expirationDate: "2027-01-01",
+    formBasis: [
+      "Any Auto", "Owned Autos", "Scheduled Autos", "Hired Autos Only",
+      "Non-Owned Autos Only", "Claims-Made", "Occurrence", "Umbrella Liability",
+      "Excess Liability", "aggregate applies per Policy",
+      "aggregate applies per Project", "aggregate applies per Location",
+      "Per Statute", "Other", "Follow Form", "Additional Insured",
+      "Waiver of Subrogation",
+    ].join("; "),
+    limits: [{
+      type: "Each occurrence",
+      amount: 1,
+      statedValue: null,
+      currency: "USD",
+      evidence: { page: 1, text: "Each occurrence 1" },
+    }],
+    evidence: [
+      { page: 1, text: "☒ ANY AUTO" },
+      { page: 1, text: "OWNED AUTOS X" },
+      { page: 1, text: "✓ SCHEDULED AUTOS" },
+      { page: 1, text: "HIRED AUTOS ONLY ✔" },
+      { page: 1, text: "X NON-OWNED AUTOS ONLY" },
+      { page: 1, text: "CLAIMS-MADE ☒" },
+      { page: 1, text: "OCCUR X" },
+      { page: 1, text: "UMBRELLA LIAB X" },
+      { page: 1, text: "X EXCESS LIAB" },
+      { page: 1, text: "POLICY X" },
+      { page: 1, text: "X PROJ" },
+      { page: 1, text: "LOC X" },
+      { page: 1, text: "X PER STATUTE" },
+      { page: 1, text: "OTHER X" },
+      { page: 2, text: "Excess coverage follows form as provided by endorsement." },
+      { page: 2, text: "Additional Insured is included as required by contract pursuant to endorsement." },
+      { page: 2, text: "Waiver of Subrogation is included as required by contract pursuant to endorsement." },
+    ],
+  };
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    policies: [policy],
+  });
+  assert.doesNotMatch(
+    markIncompleteCoiExtraction(extraction).uncertainFields.join(" "),
+    /form basis lacks exact marked-box/i,
+  );
+});
+
+test("COI completeness rejects negated endorsement evidence", () => {
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "TEST COVERAGE",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "TEST-POLICY",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Follow Form; Additional Insured; Waiver of Subrogation",
+      limits: [{
+        type: "Each occurrence",
+        amount: 1,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "Each occurrence 1" },
+      }],
+      evidence: [
+        { page: 2, text: "Coverage follows form but is not provided." },
+        { page: 2, text: "Additional Insured is not included by endorsement." },
+        { page: 2, text: "Waiver of Subrogation is excluded by endorsement." },
+      ],
+    }],
+  });
+  const issues = markIncompleteCoiExtraction(extraction).uncertainFields.join(" ");
+  assert.match(issues, /Follow Form form basis lacks exact marked-box/i);
+  assert.match(issues, /Additional Insured form basis lacks exact marked-box/i);
+  assert.match(issues, /Waiver of Subrogation form basis lacks exact marked-box/i);
+});
+
+test("multi-page COIs require page-specific evidence instead of blanket uncertainty", () => {
+  assert.match(COI_EXTRACTION_PROMPT, /inspect every page in order/i);
+  assert.doesNotMatch(COI_EXTRACTION_PROMPT, /multi-page COIs require review/i);
 });
 
 test("COI schema rejects guessed/structurally-invalid limit values", () => {
@@ -160,6 +292,62 @@ test("COI usage metadata rejects malformed response token counts", () => {
 test("COI prompt requires policy-specific uncertainty for omitted limits", () => {
   assert.match(COI_EXTRACTION_PROMPT, /policy-specific uncertainFields entry/i);
   assert.match(COI_EXTRACTION_PROMPT, /blank bodily-injury or property-damage cells/i);
+});
+
+test("corrected approval requires explicit resolution and remains complete", () => {
+  const original = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "TEST COVERAGE",
+      carrier: null,
+      carrierIdentifier: null,
+      policyNumber: "TEST-POLICY",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: null,
+      limits: [{
+        type: "Each occurrence",
+        amount: 1,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "Each occurrence 1" },
+      }],
+      evidence: [{ page: 1, text: "TEST COVERAGE" }],
+    }],
+    uncertainFields: ["TEST carrier must be corrected"],
+  });
+  const corrected = CoiExtractionSchema.parse({
+    ...original,
+    policies: [{ ...original.policies[0]!, carrier: "TEST CARRIER" }],
+    uncertainFields: [],
+  });
+  assert.throws(
+    () => validateCorrectedCoiExtraction(original, corrected, []),
+    /explicitly reviewed/i,
+  );
+  assert.equal(
+    validateCorrectedCoiExtraction(
+      original,
+      corrected,
+      original.uncertainFields,
+    ).policies[0]!.carrier,
+    "TEST CARRIER",
+  );
+});
+
+test("corrected approval cannot clear completeness errors without correcting them", () => {
+  const original = CoiExtractionSchema.parse({
+    ...base,
+    uncertainFields: ["TEST policies must be corrected"],
+  });
+  assert.throws(
+    () => validateCorrectedCoiExtraction(
+      original,
+      { ...original, uncertainFields: [] },
+      original.uncertainFields,
+    ),
+    /still has unresolved material uncertainty/i,
+  );
 });
 
 test("truncated provider response is retryable and retains usage", () => {

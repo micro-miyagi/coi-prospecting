@@ -89,7 +89,7 @@ function extraction(
         currency: "USD",
         evidence: { page: 1, text: "TEST limit evidence" },
       }],
-      evidence: [{ page: 1, text: "TEST policy evidence" }],
+      evidence: [{ page: 1, text: "☒ OCCUR TEST policy evidence" }],
     }],
     uncertainFields: [],
     evidence: [{ page: 1, text: "TEST certificate evidence" }],
@@ -382,7 +382,7 @@ test("clear Stage 2 extraction persists a complete Stage 1 profile idempotently"
       refs.map((row) => row.id),
     ));
   assert.equal(locations.length, 7);
-  assert.ok(locations.every((row) => row.value === "page 1: TEST policy evidence"));
+  assert.ok(locations.every((row) => row.value === "page 1: ☒ OCCUR TEST policy evidence"));
   assert.equal((await db.select().from(commercialRiskProfilesTable)
     .where(eq(commercialRiskProfilesTable.companyId, f.unrelatedCompanyId))).length, 0);
 
@@ -461,15 +461,39 @@ test("ambiguous exact matches create one review and approval persists atomically
     .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
 
   const approved = await Promise.all([
-    approveCoiExtractionReview(reviews[0]!.id, f.recordIds[0]!, "TEST approval"),
-    approveCoiExtractionReview(reviews[0]!.id, f.recordIds[0]!, "TEST approval"),
+    approveCoiExtractionReview(reviews[0]!.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: value,
+      resolvedUncertainties: [],
+      notes: "TEST approval",
+    }),
+    approveCoiExtractionReview(reviews[0]!.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: value,
+      resolvedUncertainties: [],
+      notes: "TEST approval",
+    }),
   ]);
   assert.ok(approved.every((item) => item.status === "Approved"));
   assert.equal((await db.select().from(coiRecordsTable)
     .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 1);
   await assert.rejects(
-    approveCoiExtractionReview(reviews[0]!.id, f.recordIds[1]!, "TEST conflict"),
+    approveCoiExtractionReview(reviews[0]!.id, {
+      returnedBusinessRecordId: f.recordIds[1]!,
+      correctedExtraction: value,
+      resolvedUncertainties: [],
+      notes: "TEST conflict",
+    }),
     /different returned business/i,
+  );
+  await assert.rejects(
+    approveCoiExtractionReview(reviews[0]!.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: { ...value, insuredAddress: "TEST conflicting correction" },
+      resolvedUncertainties: [],
+      notes: "TEST approval",
+    }),
+    /different corrected payload/i,
   );
   await assert.rejects(
     rejectCoiExtractionReview(reviews[0]!.id, "TEST conflict"),
@@ -477,12 +501,17 @@ test("ambiguous exact matches create one review and approval persists atomically
   );
 });
 
-test("uncertain extraction can only be rejected and never writes profile data", async () => {
+test("uncertain extraction saves only after explicit correction", async () => {
   const f = await fixture();
   const source = await addSource(f, "UNCERTAIN");
-  installExtraction(source, extraction(`${f.prefix} insured`, {
+  const proposed = extraction(`${f.prefix} insured`, {
+    policies: [{
+      ...extraction(`${f.prefix} insured`).policies[0]!,
+      carrier: null,
+    }],
     uncertainFields: ["TEST field uncertainty"],
-  }));
+  });
+  installExtraction(source, proposed);
   const job = await enqueue(source);
   await runCoiExtractionWorkerOnce({
     jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-WORKER`,
@@ -491,15 +520,114 @@ test("uncertain extraction can only be rejected and never writes profile data", 
     .where(eq(reviewItemsTable.relatedRecordId, source.id));
   assert.equal(review!.status, "Open");
   await assert.rejects(
-    approveCoiExtractionReview(review!.id, f.recordIds[0]!, "TEST invalid approval"),
-    /uncertain/i,
+    approveCoiExtractionReview(review!.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: {
+        ...proposed,
+        uncertainFields: [],
+        policies: [{
+          ...proposed.policies[0]!,
+          carrier: "TEST Corrected Carrier",
+        }],
+      },
+      resolvedUncertainties: [],
+      notes: "TEST invalid approval",
+    }),
+    /explicitly reviewed/i,
   );
+  const approved = await approveCoiExtractionReview(review!.id, {
+    returnedBusinessRecordId: f.recordIds[0]!,
+    correctedExtraction: {
+      ...proposed,
+      uncertainFields: [],
+      policies: [{
+        ...proposed.policies[0]!,
+        carrier: "TEST Corrected Carrier",
+      }],
+    },
+    resolvedUncertainties: proposed.uncertainFields,
+    notes: "TEST corrected approval",
+  });
+  assert.equal(approved.status, "Approved");
+  const persisted = await rowsFor(f);
+  assert.equal(persisted.profiles.length, 1);
+  assert.equal(persisted.policies[0]!.carrier, "TEST Corrected Carrier");
+});
+
+test("rejected uncertain extraction is idempotent and writes nothing", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "REJECT");
+  installExtraction(source, extraction(`${f.prefix} insured`, {
+    uncertainFields: ["TEST unresolved field"],
+  }));
+  const job = await enqueue(source);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-WORKER`,
+  });
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
   const rejected = await rejectCoiExtractionReview(review!.id, "TEST rejection");
   assert.equal(rejected.status, "Rejected");
   assert.equal((await rejectCoiExtractionReview(review!.id, "TEST repeat")).status, "Rejected");
   assert.equal((await rowsFor(f)).profiles.length, 0);
   assert.equal((await db.select().from(coiRecordsTable)
     .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
+});
+
+test("changed source cannot accept an old corrected extraction", async () => {
+  const f = await fixture(2);
+  const source = await addSource(f, "CHANGED-AFTER-REVIEW");
+  const value = extraction(`${f.prefix} insured`);
+  installExtraction(source, value);
+  const job = await enqueue(source);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-WORKER`,
+  });
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+    ? {
+        sourceFile: {
+          ...source,
+          sha256: `${source.sha256}-CHANGED`,
+          storageGeneration: `${source.storageGeneration}-CHANGED`,
+        },
+        bytes: pdfBytes,
+      }
+    : null;
+  await assert.rejects(
+    approveCoiExtractionReview(review!.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: value,
+      resolvedUncertainties: [],
+      notes: "TEST stale approval",
+    }),
+    /source file changed.*new extraction/i,
+  );
+  assert.equal((await rowsFor(f)).profiles.length, 0);
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
+
+  const revisedSource = {
+    ...source,
+    sha256: `${source.sha256}-REVISED`,
+    storageGeneration: `${source.storageGeneration}-REVISED`,
+  };
+  await db.update(deliverySourceFilesTable).set({
+    sha256: revisedSource.sha256,
+    storageGeneration: revisedSource.storageGeneration,
+  }).where(eq(deliverySourceFilesTable.id, source.id));
+  installExtraction(revisedSource, value);
+  const revisedJob = await enqueue(revisedSource);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [revisedJob.id], maxJobs: 1, workerId: `${f.prefix}-WORKER-REVISED`,
+  });
+  const reviews = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  assert.equal(reviews.length, 2);
+  assert.ok(reviews.some((item) => (
+    item.proposedData as { sourceSha256?: string }
+  ).sourceSha256 === revisedSource.sha256));
 });
 
 test("source identity mismatch fails terminally without invoking extraction and review is idempotent", async () => {

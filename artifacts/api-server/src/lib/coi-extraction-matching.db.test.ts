@@ -95,4 +95,33 @@ test("Stage 2 COI matching is scoped to its exact originating Stage 1 request", 
   assert.ok(!candidates.some(
     (candidate) => candidate.returnedBusinessRecordId === recordIds[1],
   ), "an unrelated request's returned business is not approval-eligible");
+  assert.deepEqual(
+    await deliveryCandidates(stageOneDeliveryId),
+    [],
+    "a delivery for a Stage 1 request is not eligible for Stage 2 COI matching",
+  );
+
+  try {
+    await db.update(recordsRequestsTable)
+      .set({ originatingStageOneRequestId: null })
+      .where(eq(recordsRequestsTable.id, stageTwoId));
+    assert.deepEqual(
+      await deliveryCandidates(stageTwoDeliveryId),
+      [],
+      "a Stage 2 request without an explicit Stage 1 origin has no eligible Vendor",
+    );
+
+    await db.update(recordsRequestsTable)
+      .set({ originatingStageOneRequestId: stageTwoId })
+      .where(eq(recordsRequestsTable.id, stageTwoId));
+    assert.deepEqual(
+      await deliveryCandidates(stageTwoDeliveryId),
+      [],
+      "a Stage 2 request cannot use a non-Stage-1 origin",
+    );
+  } finally {
+    await db.update(recordsRequestsTable)
+      .set({ originatingStageOneRequestId: stageOneId })
+      .where(eq(recordsRequestsTable.id, stageTwoId));
+  }
 });

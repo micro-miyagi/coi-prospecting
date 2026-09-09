@@ -17,3 +17,4 @@
 - [Production Stage 1 worker](production-stage-one-worker.md) — keep the private API and full Stage 1 recurrence together on one Reserved VM; initialize absent settings safely and let the send worker enforce policy.
 - [Operator recovery and worker leases](operator-recovery-worker-leases.md) — never requeue by clearing a live processing-job claim; wait for its lease to expire.
 - [Wouter path and query hooks](wouter-path-query-hooks.md) — Wouter 3 useLocation returns pathname only; read query flags through useSearch.
+- [COI checkbox evidence safety](coi-checkbox-evidence-safety.md) — checkbox-derived insurance selections need aligned marks or unambiguously affirmative endorsement evidence.

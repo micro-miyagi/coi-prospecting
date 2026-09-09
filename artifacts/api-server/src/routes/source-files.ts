@@ -201,7 +201,7 @@ router.get(
       res.setHeader("Cache-Control", "private, no-store");
       res.setHeader(
         "Content-Disposition",
-        `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(sourceFile.originalFilename)}`,
+        `${req.query.inline === "true" ? "inline" : "attachment"}; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(sourceFile.originalFilename)}`,
       );
       res.send(bytes);
     } catch (error) {

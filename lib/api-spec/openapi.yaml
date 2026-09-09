@@ -3306,8 +3306,89 @@ components:
       properties:
         returnedBusinessRecordId: { type: string, minLength: 1 }
         confirmed: { type: boolean }
+        correctedExtraction: { $ref: "#/components/schemas/CoiExtraction" }
+        resolvedUncertainties:
+          type: array
+          maxItems: 30
+          items: { type: string, minLength: 1 }
         notes: { type: ["string", "null"], maxLength: 2000 }
-      required: [returnedBusinessRecordId, confirmed]
+      required: [returnedBusinessRecordId, confirmed, correctedExtraction, resolvedUncertainties]
+    CoiEvidence:
+      type: object
+      additionalProperties: false
+      properties:
+        page: { type: number, minimum: 1, maximum: 25, multipleOf: 1 }
+        text: { type: string, minLength: 1, maxLength: 500 }
+      required: [page, text]
+    CoiLimit:
+      type: object
+      additionalProperties: false
+      properties:
+        type: { type: string, minLength: 1 }
+        amount: { type: ["number", "null"], minimum: 0 }
+        statedValue: { type: ["string", "null"], minLength: 1 }
+        currency: { type: ["string", "null"], minLength: 1 }
+        evidence: { $ref: "#/components/schemas/CoiEvidence" }
+      required: [type, amount, statedValue, currency, evidence]
+    CoiPolicy:
+      type: object
+      additionalProperties: false
+      properties:
+        coverage: { type: ["string", "null"], minLength: 1 }
+        carrier: { type: ["string", "null"], minLength: 1 }
+        carrierIdentifier: { type: ["string", "null"], minLength: 1 }
+        policyNumber: { type: ["string", "null"], minLength: 1 }
+        effectiveDate:
+          type: ["string", "null"]
+          pattern: "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        expirationDate:
+          type: ["string", "null"]
+          pattern: "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        formBasis: { type: ["string", "null"], minLength: 1 }
+        limits:
+          type: array
+          maxItems: 40
+          items: { $ref: "#/components/schemas/CoiLimit" }
+        evidence:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/CoiEvidence" }
+      required: [coverage, carrier, carrierIdentifier, policyNumber, effectiveDate, expirationDate, formBasis, limits, evidence]
+    CoiExtraction:
+      type: object
+      additionalProperties: false
+      properties:
+        documentType: { type: string, enum: [coi, other] }
+        insuredLegalName: { type: ["string", "null"], minLength: 1 }
+        insuredDbas:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1 }
+        insuredAddress: { type: ["string", "null"], minLength: 1 }
+        certificateHolder: { type: ["string", "null"], minLength: 1 }
+        agencyName: { type: ["string", "null"], minLength: 1 }
+        agencyAddress: { type: ["string", "null"], minLength: 1 }
+        producerName: { type: ["string", "null"], minLength: 1 }
+        issueDate:
+          type: ["string", "null"]
+          pattern: "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        insurers:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1 }
+        policies:
+          type: array
+          maxItems: 40
+          items: { $ref: "#/components/schemas/CoiPolicy" }
+        uncertainFields:
+          type: array
+          maxItems: 30
+          items: { type: string, minLength: 1 }
+        evidence:
+          type: array
+          maxItems: 30
+          items: { $ref: "#/components/schemas/CoiEvidence" }
+      required: [documentType, insuredLegalName, insuredDbas, insuredAddress, certificateHolder, agencyName, agencyAddress, producerName, issueDate, insurers, policies, uncertainFields, evidence]
     CoiExtractionRejection:
       type: object
       properties:

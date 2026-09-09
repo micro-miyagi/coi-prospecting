@@ -51,10 +51,158 @@ export interface StageTwoReviewRecovery {
   confirmed: boolean;
 }
 
+export type CoiExtractionDocumentType = typeof CoiExtractionDocumentType[keyof typeof CoiExtractionDocumentType];
+
+
+export const CoiExtractionDocumentType = {
+  coi: 'coi',
+  other: 'other',
+} as const;
+
+export interface CoiEvidence {
+  /**
+     * @minimum 1
+     * @maximum 25
+     */
+  page: number;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  text: string;
+}
+
+export interface CoiLimit {
+  /** @minLength 1 */
+  type: string;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  amount: number | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  statedValue: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  currency: string | null;
+  evidence: CoiEvidence;
+}
+
+export interface CoiPolicy {
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  coverage: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  carrier: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  carrierIdentifier: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  policyNumber: string | null;
+  /**
+     * @nullable
+     * @pattern ^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$
+     */
+  effectiveDate: string | null;
+  /**
+     * @nullable
+     * @pattern ^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$
+     */
+  expirationDate: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  formBasis: string | null;
+  /** @maxItems 40 */
+  limits: CoiLimit[];
+  /** @maxItems 20 */
+  evidence: CoiEvidence[];
+}
+
+export interface CoiExtraction {
+  documentType: CoiExtractionDocumentType;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  insuredLegalName: string | null;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     */
+  insuredDbas: string[];
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  insuredAddress: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  certificateHolder: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  agencyName: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  agencyAddress: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  producerName: string | null;
+  /**
+     * @nullable
+     * @pattern ^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$
+     */
+  issueDate: string | null;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     */
+  insurers: string[];
+  /** @maxItems 40 */
+  policies: CoiPolicy[];
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     */
+  uncertainFields: string[];
+  /** @maxItems 30 */
+  evidence: CoiEvidence[];
+}
+
 export interface CoiExtractionApproval {
   /** @minLength 1 */
   returnedBusinessRecordId: string;
   confirmed: boolean;
+  correctedExtraction: CoiExtraction;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     */
+  resolvedUncertainties: string[];
   /**
      * @maxLength 2000
      * @nullable

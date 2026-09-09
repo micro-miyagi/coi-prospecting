@@ -17,7 +17,12 @@ import {
 } from "@workspace/api-zod";
 import { db, reviewItemsTable } from "@workspace/db";
 import { recoverStageTwoReview } from "../lib/stage-two-records-requests";
-import { approveCoiExtractionReview, CoiExtractionReviewError, rejectCoiExtractionReview } from "../lib/coi-extraction";
+import {
+  approveCoiExtractionReview,
+  CoiExtractionReviewError,
+  CoiExtractionSchema,
+  rejectCoiExtractionReview,
+} from "../lib/coi-extraction";
 
 const router: IRouter = Router();
 const hiddenGmailReplyFields = new Set([
@@ -136,7 +141,13 @@ router.post("/review-items/:id/coi-extraction/approve", async (req, res): Promis
   }
   try {
     res.json(ApproveCoiExtractionReviewResponse.parse(await approveCoiExtractionReview(
-      params.data.id, body.data.returnedBusinessRecordId, body.data.notes,
+      params.data.id,
+      {
+        returnedBusinessRecordId: body.data.returnedBusinessRecordId,
+        correctedExtraction: CoiExtractionSchema.parse(body.data.correctedExtraction),
+        resolvedUncertainties: body.data.resolvedUncertainties,
+        notes: body.data.notes,
+      },
     )));
   } catch (error) {
     const handled = coiDecisionError(error);

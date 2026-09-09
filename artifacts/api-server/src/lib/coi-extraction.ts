@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import {
@@ -12,7 +13,8 @@ import {
   commercialRiskProfilePolicySourceReferencesTable,
   commercialRiskProfileReturnedBusinessRecordsTable, commercialRiskProfilesTable,
   companiesTable, companyAlternateNamesTable, db, deliveriesTable, pool,
-  deliverySourceFilesTable, recordsRequestsTable, returnedBusinessRecordsTable, type ProcessingJob,
+  deliverySourceFilesTable, recordsRequestsTable, returnedBusinessRecordsTable,
+  type DeliverySourceFile, type ProcessingJob,
   reviewItemsTable,
 } from "@workspace/db";
 import { enqueueJob } from "../jobs/queue";
@@ -21,7 +23,7 @@ import { readVerifiedSourceFile } from "./source-files";
 
 export const COI_EXTRACTION_JOB_TYPE = "coi-extraction";
 export const COI_EXTRACTION_REVIEW_TYPE = "coi-extraction";
-export const COI_EXTRACTION_SCHEMA_VERSION = "1";
+export const COI_EXTRACTION_SCHEMA_VERSION = "2";
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_PAGES = 25;
 const MODEL = "gpt-5-mini";
@@ -71,7 +73,7 @@ const policy = z.object({
   coverage: nullableText, carrier: nullableText, carrierIdentifier: nullableText,
   policyNumber: nullableText, effectiveDate: isoTwentyFirstCenturyDate.nullable(),
   expirationDate: isoTwentyFirstCenturyDate.nullable(), formBasis: nullableText,
-  limits: z.array(limit).max(24), evidence: z.array(evidence).max(6),
+  limits: z.array(limit).max(40), evidence: z.array(evidence).max(20),
 }).strict();
 export const CoiExtractionSchema = z.object({
   documentType: z.enum(["coi", "other"]),
@@ -80,7 +82,7 @@ export const CoiExtractionSchema = z.object({
   agencyName: nullableText, agencyAddress: nullableText, producerName: nullableText,
   issueDate: isoTwentyFirstCenturyDate.nullable(), insurers: z.array(z.string().trim().min(1)).max(20),
   policies: z.array(policy).max(40), uncertainFields: z.array(z.string().trim().min(1)).max(30),
-  evidence: z.array(evidence).max(8),
+  evidence: z.array(evidence).max(30),
 }).strict();
 export type CoiExtraction = z.infer<typeof CoiExtractionSchema>;
 export type CoiExtractionAiMetadata = {
@@ -121,8 +123,13 @@ export const CoiExtractionCandidateSchema = z.object({
 }).strict();
 export const CoiExtractionReviewProposalSchema = z.object({
   sourceFileId: z.string().min(1),
+  deliveryId: z.string().min(1),
+  sourceSha256: z.string().min(1),
+  sourceStorageGeneration: z.string().min(1),
   extraction: CoiExtractionSchema,
   candidates: z.array(CoiExtractionCandidateSchema),
+  approvedExtraction: CoiExtractionSchema.optional(),
+  resolvedUncertainties: z.array(z.string().trim().min(1)).optional(),
 }).strict();
 export type CoiExtractionCandidate = z.infer<typeof CoiExtractionCandidateSchema>;
 
@@ -249,35 +256,65 @@ function sourceLocation(items: { page: number; text: string }[]) {
 }
 
 export const COI_EXTRACTION_PROMPT = [
-  "Extract this entire PDF certificate of insurance concisely.",
+  "Extract this entire PDF certificate of insurance accurately and concisely.",
   "Return only supported schema fields and never infer from filenames or folders.",
   "The certificate holder is not the insured; include each visible full address with the correct party.",
-  "Map each policy's INSR LTR to the insurer roster and populate that carrier and NAIC identifier whenever the letter is readable.",
-  "Process all certificate, remarks, schedule, and endorsement pages.",
+  "If the holder box says FOR INFORMATIONAL PURPOSES ONLY, use a null certificateHolder unless a holder entity is actually named there.",
+  "An agency is not an individual producer; leave producerName null when no person or separately labeled producer is shown.",
+  "Map each policy's INSR LTR to the insurer roster by the visible letter, not roster order or similar insurer names; populate the carrier and NAIC only from that exact letter.",
+  "A NAIC printed on one insurer-letter line does not apply to another line, even when both lines show the same insurer name.",
+  "Include the visible INSR LTR, carrier, and NAIC together in each policy's exact evidence so the mapping can be audited.",
+  "Inspect every page in order, including certificate forms, remarks, schedules, and endorsements, before returning the result.",
+  "Use top-level evidence to show that every page containing insurance data was inspected.",
   "Return one policy item per distinct coverage row found on any page, even when several coverages share one package policy number.",
   "Never merge General Liability, Auto, Umbrella/Excess, Workers Compensation, Crime, or EPL into one item.",
+  "A blank coverage row is not a policy, and printed example values on an otherwise blank certificate form are not issued coverage.",
+  "An endorsement is evidence for an existing policy, not a new policy, unless it explicitly identifies a distinct coverage row.",
   "Deduplicate only repeated references to the same coverage and policy.",
   "Keep each policy's carrier, number, coverage, effective date, expiration date, and limits together.",
-  "Populate formBasis from checked or printed claims-made, occurrence, follow-form, jurisdiction, and OTHER basis labels for the corresponding policy.",
+  "When several readable policy numbers share one coverage and one unallocated limits block, keep all numbers in one policyNumber separated by semicolons and attach the shared limits once; flag the allocation specifically.",
+  "Populate formBasis with every visibly checked or printed applicable selection for that policy, including claims-made, occurrence, follow-form, umbrella, per statute, OTHER/jurisdiction text, Any Auto, Scheduled/Hired/Non-Owned Auto, and aggregate Policy/Project/Location selections.",
+  "For each ACORD policy row, explicitly inspect every applicable selection group before returning: coverage-type check, claims-made versus occurrence, aggregate Policy/Project/Location, all Auto categories, Umbrella versus Excess plus occurrence/claims-made and deductible/retention, and Workers Per Statute/Other plus jurisdiction.",
+  "Include checked Additional Insured and Waiver of Subrogation row markers and readable operational or endorsement terms in formBasis or policy evidence for the affected policy.",
+  "A printed checkbox label is not selected unless its own box has a visible mark; use the exact spatially aligned mark and never assume Any Auto, Occurrence, or Umbrella.",
+  "For every checkbox-based formBasis value, policy evidence must quote the visible mark and nearby label together, such as X OCCUR or X HIRED AUTOS ONLY; otherwise omit the value and flag it.",
+  "A checkbox mark may appear immediately before or after its label; align each mark with its own row or column label before deciding it is ambiguous.",
   "Use formBasis for policy basis, jurisdiction, or OTHER text such as Ohio Stop Gap; those values are not limits.",
   "Convert printed MM/DD/YYYY or MM/DD/YY dates to YYYY-MM-DD with a four-digit 20xx year; never swap date components or emit another century.",
   "Extract only nonblank values from an actual LIMITS column or clearly labeled limit schedule.",
+  "Transcribe each numeric limit digit-for-digit from the source, then compare amount to an exact evidence excerpt containing both the printed label and printed value.",
+  "If the digits cannot be read confidently, omit that limit and flag the exact policy and limit label; never substitute a common industry value.",
   "Policy-number annotations such as total coverage with umbrella are not separate limits.",
   "Never copy a combined single limit into blank bodily-injury or property-damage cells.",
+  "Preserve every readable policy number listed in a schedule, even when its limits refer back to the certificate; flag only the unresolved limit allocation.",
+  "When endorsement pages show a different insured, certificate reference, policy number, cancellation term, or coverage condition, do not turn it into a DBA or silently choose one value; retain supported policy evidence and flag the exact conflict.",
   "If any relevant limit, carrier mapping, policy number, date, endorsement linkage, or conflicting source value is unreadable, missing, or uncertain, add a concise policy-specific uncertainFields entry.",
   "Missing scalar values must be null. Return each explicitly labeled DBA as one array item without the DBA label, but do not split identifiers that are part of one DBA name.",
   "Evidence text must be a short exact label/value excerpt, not a sentence.",
+  "Fields not present in this schema, such as certificate number and separate phone/fax/email fields, may be preserved in evidence but are not uncertainties by themselves.",
 ].join(" ");
 
 const COI_VERIFICATION_PROMPT = [
-  "Audit the proposed extraction against every page of the attached original PDF and return a corrected final extraction.",
+  "Independently audit the proposed extraction against every original page and return a corrected final extraction; do not trust the proposal.",
+  "First inventory each page as populated certificate, blank/duplicate form, remarks, policy schedule, or endorsement, then account for every page containing insurance data in evidence or a specific uncertainty.",
   "Remove every value not directly supported by the document, including fabricated policies, insurers, dates, checked options, and values copied into blank cells.",
   "Restore any readable carrier-letter mapping, policy row, date, actual limit, full party address, and distinct coverage omitted from the proposal.",
+  "For every numeric limit, compare every digit to the original image and include the exact printed label and value in that limit's evidence.",
+  "Zoom scanned pages before declaring printed numeric limits unreadable.",
+  "Rebuild every carrier and NAIC association from the visible INSR LTR and roster; do not carry a proposed association forward merely because the insurer names look alike.",
+  "A NAIC belongs only to the insurer-letter line where it is visibly printed; another same-named line with a blank NAIC remains blank.",
+  "Restore all visibly checked form selections, auto symbols, aggregate bases, per-statute or OTHER jurisdictions, and follow-form/umbrella bases.",
+  "Audit every applicable selection group for each policy row: coverage-type check, claims-made/occurrence, aggregate Policy/Project/Location, all Auto categories, Umbrella/Excess plus retention, and Workers Per Statute/Other plus jurisdiction.",
+  "Preserve checked Additional Insured and Waiver of Subrogation row markers and readable remarks or endorsement terms in formBasis or policy evidence for the affected policy.",
+  "For every checkbox-based formBasis value, include exact policy evidence containing the visible mark and its aligned label; a label without its own visible mark is not selected.",
+  "A checkbox mark may be printed immediately before or after its label; use the page layout to align each mark with its own row or column label.",
   "A signature date is not a certificate issue date unless the form labels it as the issue date.",
   "Blank rows are not policies and blank limit cells are not uncertain values.",
-  "For schedule or endorsement policies that refer back to certificate limits, preserve the distinct policy and add a concise uncertainty if exact limit allocation is not directly established.",
+  "For several policy numbers under one coverage with one shared limits block, preserve all identifiers in one policy item, attach the limits once, and add a concise uncertainty only when allocation remains unresolved.",
+  "Do not create a policy for an endorsement; use its exact text as evidence for the referenced policy and flag conflicting names, identifiers, certificate references, terms, or linkage.",
   "If any material source conflict or unreadable association remains, describe it specifically in uncertainFields so the result cannot auto-persist.",
   "Do not invent uncertainty for clearly printed fields.",
+  "Do not add uncertainty merely because certificate number, phone, fax, or email lacks a separate destination field; preserve it in evidence when useful.",
 ].join(" ");
 
 export function markIncompleteCoiExtraction(extraction: CoiExtraction): CoiExtraction {
@@ -304,25 +341,43 @@ export function markIncompleteCoiExtraction(extraction: CoiExtraction): CoiExtra
     if (!item.effectiveDate) issues.push(`${label}: effective date is missing or unreadable.`);
     if (!item.expirationDate) issues.push(`${label}: expiration date is missing or unreadable.`);
     if (!item.limits.length) issues.push(`${label}: no readable coverage limits were extracted.`);
+    const selectionEvidence = item.evidence.map((itemEvidence) => itemEvidence.text).join(" ");
+    const requiredMarkedSelections: Array<[RegExp, RegExp, string, RegExp?]> = [
+      [/\bany auto\b/i, /(?:[X☒✓✔]\s+ANY AUTO\b|\bANY AUTO\s+[X☒✓✔])/i, "Any Auto"],
+      [/(?:^|[;,])\s*(?:all\s+)?owned autos?\b/i, /(?:[X☒✓✔]\s+(?:ALL\s+)?OWNED AUTOS?\b|\b(?:ALL\s+)?OWNED AUTOS?\s+[X☒✓✔])/i, "Owned Auto"],
+      [/\bscheduled(?: autos?)?\b/i, /(?:[X☒✓✔]\s+SCHEDULED AUTOS?\b|\bSCHEDULED AUTOS?\s+[X☒✓✔])/i, "Scheduled Auto"],
+      [/\bhired(?: autos?)?\b/i, /(?:[X☒✓✔]\s+HIRED AUTOS?(?: ONLY)?\b|\bHIRED AUTOS?(?: ONLY)?\s+[X☒✓✔])/i, "Hired Auto"],
+      [/\bnon[- ]owned(?: autos?)?\b/i, /(?:[X☒✓✔]\s+NON[- ]OWNED AUTOS?(?: ONLY)?\b|\bNON[- ]OWNED AUTOS?(?: ONLY)?\s+[X☒✓✔])/i, "Non-Owned Auto"],
+      [/\bclaims[- ]made\b/i, /(?:[X☒✓✔]\s+CLAIMS[- ]MADE\b|\bCLAIMS[- ]MADE\s+[X☒✓✔])/i, "Claims-Made"],
+      [/\boccurr?ence\b|\boccur\b/i, /(?:[X☒✓✔]\s+(?:OCCUR|OCCURRENCE)\b|\b(?:OCCUR|OCCURRENCE)\s+[X☒✓✔])/i, "Occurrence"],
+      [/\bumbrella\b/i, /(?:[X☒✓✔]\s+UMBRELLA(?: LIAB(?:ILITY)?)?\b|\bUMBRELLA(?: LIAB(?:ILITY)?)?\s+[X☒✓✔])/i, "Umbrella"],
+      [/\bexcess liab(?:ility)?\b/i, /(?:[X☒✓✔]\s+EXCESS(?: LIAB(?:ILITY)?)?\b|\bEXCESS(?: LIAB(?:ILITY)?)?\s+[X☒✓✔])/i, "Excess Liability"],
+      [/\baggregate\b[^;]*\bpolicy\b|\bpolicy aggregate\b/i, /(?:[X☒✓✔]\s+POLICY\b|\bPOLICY\s+[X☒✓✔])/i, "Policy Aggregate"],
+      [/\baggregate\b[^;]*\b(?:proj|project)\b|\b(?:proj|project)\b[^;]*\baggregate\b/i, /(?:[X☒✓✔]\s+(?:PROJ|PROJECT)\b|\b(?:PROJ|PROJECT)\s+[X☒✓✔])/i, "Project Aggregate"],
+      [/\baggregate\b[^;]*\b(?:loc|location)\b|\b(?:loc|location)\b[^;]*\baggregate\b/i, /(?:[X☒✓✔]\s+(?:LOC|LOCATION)\b|\b(?:LOC|LOCATION)\s+[X☒✓✔])/i, "Location Aggregate"],
+      [/\bper statute\b/i, /(?:[X☒✓✔]\s+PER STATUTE\b|\bPER STATUTE\s+[X☒✓✔])/i, "Per Statute"],
+      [/(?:^|[;,])\s*other(?:\s+(?:workers?|basis|coverage))?\b/i, /(?:[X☒✓✔]\s+OTHER\b|\bOTHER\s+[X☒✓✔])/i, "Other"],
+      [/\bfollow[- ]form\b/i, /(?:[X☒✓✔]\s+FOLLOW[- ]FORM\b|\bFOLLOW[- ]FORM\s+[X☒✓✔]|\b(?:COVERAGE\s+)?FOLLOWS? FORM\b.{0,100}\b(?:ENDORSEMENT|APPLIES|PROVIDED|INCLUDED)\b|\b(?:ENDORSEMENT|APPLIES|PROVIDED|INCLUDED)\b.{0,100}\b(?:COVERAGE\s+)?FOLLOWS? FORM\b)/i, "Follow Form", /\b(?:NOT|NO|WITHOUT|EXCLUD(?:E|ED|ES|ING)|DOESN['’]?T|ISN['’]?T)\b.{0,50}\bFOLLOWS?[- ]FORM\b|\bFOLLOWS?[- ]FORM\b.{0,50}\b(?:NOT|NO|WITHOUT|EXCLUD(?:E|ED|ES|ING)|DOESN['’]?T|ISN['’]?T)\b/i],
+      [/\badditional insured\b|\baddl insd\b/i, /(?:[X☒✓✔]\s+(?:ADDL INSD|ADDITIONAL INSURED)\b|\b(?:ADDL INSD|ADDITIONAL INSURED)\s+[X☒✓✔]|\bADDITIONAL INSURED\b.{0,100}\b(?:ENDORSEMENT|REQUIRED BY CONTRACT|IS INCLUDED)\b|\b(?:ENDORSEMENT|REQUIRED BY CONTRACT|IS INCLUDED)\b.{0,100}\bADDITIONAL INSURED\b)/i, "Additional Insured", /\b(?:NOT|NO|WITHOUT|EXCLUD(?:E|ED|ES|ING)|DOESN['’]?T|ISN['’]?T)\b.{0,50}\bADDITIONAL INSURED\b|\bADDITIONAL INSURED\b.{0,50}\b(?:NOT|NO|WITHOUT|EXCLUD(?:E|ED|ES|ING)|DOESN['’]?T|ISN['’]?T)\b/i],
+      [/\bwaiver of subrogation\b|\bsubr wvd\b/i, /(?:[X☒✓✔]\s+(?:SUBR WVD|WAIVER OF SUBROGATION)\b|\b(?:SUBR WVD|WAIVER OF SUBROGATION)\s+[X☒✓✔]|\bWAIVER OF SUBROGATION\b.{0,100}\b(?:ENDORSEMENT|REQUIRED BY CONTRACT|IS INCLUDED)\b|\b(?:ENDORSEMENT|REQUIRED BY CONTRACT|IS INCLUDED)\b.{0,100}\bWAIVER OF SUBROGATION\b)/i, "Waiver of Subrogation", /\b(?:NOT|NO|WITHOUT|EXCLUD(?:E|ED|ES|ING)|DOESN['’]?T|ISN['’]?T)\b.{0,50}\bWAIVER OF SUBROGATION\b|\bWAIVER OF SUBROGATION\b.{0,50}\b(?:NOT|NO|WITHOUT|EXCLUD(?:E|ED|ES|ING)|DOESN['’]?T|ISN['’]?T)\b/i],
+    ];
+    for (const [basisPattern, evidencePattern, selection, negatedEvidencePattern] of requiredMarkedSelections) {
+      if (
+        basisPattern.test(item.formBasis ?? "") &&
+        (
+          !evidencePattern.test(selectionEvidence) ||
+          negatedEvidencePattern?.test(selectionEvidence)
+        )
+      ) {
+        issues.push(
+          `${label}: ${selection} form basis lacks exact marked-box policy evidence.`,
+        );
+      }
+    }
   });
   return {
     ...extraction,
     uncertainFields: [...new Set(issues)].slice(0, 30),
-  };
-}
-
-export function requireMultiPageCoiReview(
-  extraction: CoiExtraction,
-  pages: number,
-): CoiExtraction {
-  if (pages <= 1) return extraction;
-  const reason =
-    "source.pages: Multi-page COIs require review for endorsements, duplicate forms, and additional coverages.";
-  return {
-    ...extraction,
-    uncertainFields: extraction.uncertainFields.includes(reason)
-      ? extraction.uncertainFields
-      : [...extraction.uncertainFields, reason].slice(0, 30),
   };
 }
 
@@ -405,7 +460,7 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
     } as never);
     const corrected = parseCoiProviderResponse(verification, settings);
     return {
-      extraction: requireMultiPageCoiReview(corrected.extraction, pages),
+      extraction: corrected.extraction,
       ai: combineAiMetadata(initial.ai, corrected.ai),
     };
   } catch (error) {
@@ -434,7 +489,7 @@ export async function enqueueCoiExtraction(source: {
     !pdfSource({ originalFilename: source.originalFilename, contentType: source.contentType })) return null;
   return enqueueJob({
     jobType: COI_EXTRACTION_JOB_TYPE,
-    idempotencyKey: `${source.id}:${source.sha256}:${COI_EXTRACTION_SCHEMA_VERSION}`,
+    idempotencyKey: `${source.id}:${source.sha256}:${source.storageGeneration}:${COI_EXTRACTION_SCHEMA_VERSION}`,
     relatedRecordType: "delivery_source_file", relatedRecordId: source.id,
     payload: { sourceFileId: source.id, expectedSha256: source.sha256, expectedGeneration: source.storageGeneration, schemaVersion: COI_EXTRACTION_SCHEMA_VERSION },
     maxAttempts: 3,
@@ -443,14 +498,25 @@ export async function enqueueCoiExtraction(source: {
 
 export async function deliveryCandidates(deliveryId: string, executor: Pick<typeof db, "select"> = db): Promise<CoiExtractionCandidate[]> {
   const [scope] = await executor.select({
-    requestId: deliveriesTable.recordsRequestId,
+    requestStage: recordsRequestsTable.stage,
     originatingStageOneRequestId: recordsRequestsTable.originatingStageOneRequestId,
   }).from(deliveriesTable)
     .innerJoin(recordsRequestsTable, eq(recordsRequestsTable.id, deliveriesTable.recordsRequestId))
     .where(eq(deliveriesTable.id, deliveryId))
     .limit(1);
-  if (!scope) return [];
-  const eligibleRequestId = scope.originatingStageOneRequestId ?? scope.requestId;
+  if (
+    !scope ||
+    scope.requestStage !== "Stage 2" ||
+    !scope.originatingStageOneRequestId
+  ) return [];
+  const [originatingRequest] = await executor.select({
+    id: recordsRequestsTable.id,
+    stage: recordsRequestsTable.stage,
+  }).from(recordsRequestsTable)
+    .where(eq(recordsRequestsTable.id, scope.originatingStageOneRequestId))
+    .limit(1);
+  if (!originatingRequest || originatingRequest.stage !== "Stage 1") return [];
+  const eligibleRequestId = originatingRequest.id;
   const rows = await executor.select({
     returnedBusinessRecordId: returnedBusinessRecordsTable.id, companyId: returnedBusinessRecordsTable.companyId,
     businessName: returnedBusinessRecordsTable.businessName, legalName: companiesTable.legalName, dbaName: companiesTable.dbaName,
@@ -463,11 +529,26 @@ export async function deliveryCandidates(deliveryId: string, executor: Pick<type
   return rows.filter((row): row is typeof row & { companyId: string } => row.companyId !== null);
 }
 
-async function review(job: ProcessingJob, sourceFileId: string, summary: string, extraction: CoiExtraction, candidates: CoiExtractionCandidate[]) {
+async function review(
+  job: ProcessingJob,
+  source: Pick<DeliverySourceFile, "id" | "deliveryId" | "sha256" | "storageGeneration">,
+  summary: string,
+  extraction: CoiExtraction,
+  candidates: CoiExtractionCandidate[],
+) {
   await createReviewItem({
-    reviewType: COI_EXTRACTION_REVIEW_TYPE, idempotencyKey: `${sourceFileId}:${COI_EXTRACTION_SCHEMA_VERSION}`,
-    processingJobId: job.id, relatedRecordType: "delivery_source_file", relatedRecordId: sourceFileId,
-    summary, proposedData: { sourceFileId, extraction, candidates },
+    reviewType: COI_EXTRACTION_REVIEW_TYPE,
+    idempotencyKey: `${source.id}:${source.sha256}:${source.storageGeneration}:${COI_EXTRACTION_SCHEMA_VERSION}`,
+    processingJobId: job.id, relatedRecordType: "delivery_source_file", relatedRecordId: source.id,
+    summary,
+    proposedData: {
+      sourceFileId: source.id,
+      deliveryId: source.deliveryId,
+      sourceSha256: source.sha256,
+      sourceStorageGeneration: source.storageGeneration,
+      extraction,
+      candidates,
+    },
   });
 }
 
@@ -705,7 +786,7 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
   if (extraction.documentType === "other") return { skipped: true, reason: "other", ...aiResult };
   const candidates = await deliveryCandidates(verified.sourceFile.deliveryId);
   if (!extraction.insuredLegalName || extraction.uncertainFields.length) {
-    await review(job, sourceFileId, "COI extraction needs review: insured identity or fields are uncertain.", extraction, candidates);
+    await review(job, verified.sourceFile, "COI extraction needs review: insured identity or fields are uncertain.", extraction, candidates);
     return { reviewRequired: true, ...aiResult };
   }
   const companyIds = candidates.map((candidate) => candidate.companyId);
@@ -719,7 +800,7 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
     ...aliases.filter((alias) => alias.companyId === candidate.companyId).map((alias) => alias.name),
   ].filter(Boolean).some((name) => names.has(normalize(name!))));
   if (matches.length !== 1) {
-    await review(job, sourceFileId, matches.length ? "COI extraction matches multiple returned businesses." : "COI extraction does not match a returned business.", extraction, candidates);
+    await review(job, verified.sourceFile, matches.length ? "COI extraction matches multiple returned businesses." : "COI extraction does not match a returned business.", extraction, candidates);
     return { reviewRequired: true, ...aiResult };
   }
   const match = matches[0]!;
@@ -743,7 +824,7 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
   ) {
     await review(
       job,
-      sourceFileId,
+      verified.sourceFile,
       "COI extraction conflicts with confirmed insurance agency or producer information.",
       extraction,
       candidates,
@@ -855,33 +936,104 @@ export async function persistCoiExtraction(
     return { persisted: true, profileId, coiId };
 }
 
-export async function approveCoiExtractionReview(reviewId: string, returnedBusinessRecordId: string, notes: string | null | undefined) {
+export type CoiExtractionApproval = {
+  returnedBusinessRecordId: string;
+  correctedExtraction: CoiExtraction;
+  resolvedUncertainties: string[];
+  notes?: string | null;
+};
+
+export function validateCorrectedCoiExtraction(
+  original: CoiExtraction,
+  corrected: CoiExtraction,
+  resolvedUncertainties: string[],
+) {
+  const expected = [...new Set(original.uncertainFields)];
+  const resolved = [...new Set(resolvedUncertainties)];
+  if (
+    resolved.length !== expected.length ||
+    !expected.every((issue) => resolved.includes(issue))
+  ) {
+    throw new CoiExtractionReviewError(
+      "Every original uncertainty must be explicitly reviewed before approval.",
+    );
+  }
+  const complete = markIncompleteCoiExtraction(CoiExtractionSchema.parse(corrected));
+  if (complete.documentType !== "coi" || complete.uncertainFields.length) {
+    throw new CoiExtractionReviewError(
+      `Corrected COI still has unresolved material uncertainty: ${complete.uncertainFields.join(" ")}`,
+    );
+  }
+  return complete;
+}
+
+export async function approveCoiExtractionReview(
+  reviewId: string,
+  approval: CoiExtractionApproval,
+) {
   return db.transaction(async (tx) => {
     const [item] = await tx.select().from(reviewItemsTable).where(eq(reviewItemsTable.id, reviewId)).for("update");
     if (!item) throw new CoiExtractionReviewError("Review item not found.", 404);
     if (item.reviewType !== COI_EXTRACTION_REVIEW_TYPE) throw new CoiExtractionReviewError("Review item is not a COI extraction review.");
     const proposal = CoiExtractionReviewProposalSchema.safeParse(item.proposedData);
     if (!proposal.success) throw new CoiExtractionReviewError("COI extraction proposal is invalid.");
-    if (proposal.data.extraction.uncertainFields.length) {
+    const corrected = validateCorrectedCoiExtraction(
+      proposal.data.extraction,
+      approval.correctedExtraction,
+      approval.resolvedUncertainties,
+    );
+    const verified = await coiExtractionDependencies.readSourceFile(proposal.data.sourceFileId);
+    if (!verified) throw new CoiExtractionReviewError("COI source file not found.", 404);
+    if (
+      proposal.data.sourceFileId !== verified.sourceFile.id ||
+      proposal.data.deliveryId !== verified.sourceFile.deliveryId ||
+      proposal.data.sourceSha256 !== verified.sourceFile.sha256 ||
+      proposal.data.sourceStorageGeneration !== verified.sourceFile.storageGeneration
+    ) {
       throw new CoiExtractionReviewError(
-        "COI extraction has unresolved field uncertainty and cannot be approved unchanged. Reject it instead.",
+        "The source file changed after extraction. Run a new extraction before approving it.",
       );
     }
     if (item.status === "Approved") {
       const [persisted] = await tx.select({ returnedBusinessRecordId: coiRecordsTable.returnedBusinessRecordId })
         .from(coiRecordsTable).where(eq(coiRecordsTable.sourceFileId, proposal.data.sourceFileId)).limit(1);
-      if (persisted?.returnedBusinessRecordId === returnedBusinessRecordId) return item;
-      throw new CoiExtractionReviewError("COI extraction was already approved for a different returned business.");
+      if (persisted?.returnedBusinessRecordId !== approval.returnedBusinessRecordId) {
+        throw new CoiExtractionReviewError("COI extraction was already approved for a different returned business.");
+      }
+      const priorResolutions = [...new Set(proposal.data.resolvedUncertainties ?? [])].sort();
+      const replayResolutions = [...new Set(approval.resolvedUncertainties)].sort();
+      if (
+        !proposal.data.approvedExtraction ||
+        !isDeepStrictEqual(proposal.data.approvedExtraction, corrected) ||
+        !isDeepStrictEqual(priorResolutions, replayResolutions) ||
+        item.resolutionNotes !== (approval.notes ?? null)
+      ) {
+        throw new CoiExtractionReviewError(
+          "COI extraction was already approved with a different corrected payload.",
+        );
+      }
+      return item;
     }
     if (item.status !== "Open") throw new CoiExtractionReviewError("Review item is not open.");
-    const verified = await coiExtractionDependencies.readSourceFile(proposal.data.sourceFileId);
-    if (!verified) throw new CoiExtractionReviewError("COI source file not found.", 404);
-    if (proposal.data.sourceFileId !== verified.sourceFile.id) throw new CoiExtractionReviewError("COI source identity changed.");
     const candidates = await deliveryCandidates(verified.sourceFile.deliveryId, tx);
-    const selected = candidates.find((candidate) => candidate.returnedBusinessRecordId === returnedBusinessRecordId);
+    const selected = candidates.find((candidate) => candidate.returnedBusinessRecordId === approval.returnedBusinessRecordId);
     if (!selected) throw new CoiExtractionReviewError("Selected returned business is not eligible for this delivery.");
-    await persistCoiExtraction(proposal.data.sourceFileId, proposal.data.extraction, { recordId: selected.returnedBusinessRecordId, companyId: selected.companyId }, tx);
-    const [updated] = await tx.update(reviewItemsTable).set({ status: "Approved", resolutionNotes: notes ?? null, resolvedAt: new Date() }).where(eq(reviewItemsTable.id, item.id)).returning();
+    await persistCoiExtraction(
+      proposal.data.sourceFileId,
+      corrected,
+      { recordId: selected.returnedBusinessRecordId, companyId: selected.companyId },
+      tx,
+    );
+    const [updated] = await tx.update(reviewItemsTable).set({
+      status: "Approved",
+      proposedData: {
+        ...proposal.data,
+        approvedExtraction: corrected,
+        resolvedUncertainties: approval.resolvedUncertainties,
+      },
+      resolutionNotes: approval.notes ?? null,
+      resolvedAt: new Date(),
+    }).where(eq(reviewItemsTable.id, item.id)).returning();
     return updated!;
   });
 }
