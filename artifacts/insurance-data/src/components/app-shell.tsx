@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +27,7 @@ export function useDashboardPeriod() {
 export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [enrichmentOpen, setEnrichmentOpen] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("Today");
   const [selectedPeriod, setSelectedPeriod] = useState<DashboardPeriod>("Today");
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
@@ -59,10 +60,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isRisk = location.startsWith('/commercial-risk-profiles');
   const isWebScraping = location.startsWith('/web-scraping');
   const isClay = location.startsWith('/clay');
+  const isEnrichment = isPublicRecords || isWebScraping || isClay;
 
   useEffect(() => {
     setMobileOpen(false);
   }, [location]);
+
+  useEffect(() => {
+    if (isEnrichment) setEnrichmentOpen(true);
+  }, [isEnrichment]);
 
   const navItemClass = (isActive: boolean) =>
     `w-full flex items-center px-[12px] py-[8px] text-[12px] font-display font-bold tracking-[0.14em] transition-colors rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#111111] hover:bg-[#F5F5F5]"}`;
@@ -77,11 +83,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Link href="/public-entities" className={navItemClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
       <Link href="/companies" className={navItemClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-vendors" : "link-vendors-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
       <Link href="/commercial-risk-profiles" className={navItemClass(isRisk || isCOIs)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"} aria-current={isRisk || isCOIs ? "page" : undefined}>Risk Profiles</Link>
-      <div className="space-y-1" data-testid={idSuffix === "desktop" ? "nav-data-sources" : "nav-data-sources-mobile"}>
-        <div className="px-[12px] py-[4px] text-[12px] font-display font-bold tracking-[0.14em] text-[#111111]">Data Sources</div>
-        <Link href="/records-requests" className={navChildClass(isPublicRecords)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isPublicRecords ? "page" : undefined}>Public Records</Link>
-        <Link href="/web-scraping" className={navChildClass(isWebScraping)} data-testid={idSuffix === "desktop" ? "link-web-scraping" : "link-web-scraping-mobile"} aria-current={isWebScraping ? "page" : undefined}>Web Scraping</Link>
-        <Link href="/clay" className={navChildClass(isClay)} data-testid={idSuffix === "desktop" ? "link-clay" : "link-clay-mobile"} aria-current={isClay ? "page" : undefined}>Clay</Link>
+      <div className="space-y-1" data-testid={idSuffix === "desktop" ? "nav-enrichment" : "nav-enrichment-mobile"}>
+        <button
+          type="button"
+          className={navItemClass(isEnrichment)}
+          onClick={() => setEnrichmentOpen((open) => !open)}
+          aria-expanded={enrichmentOpen}
+          aria-controls={`enrichment-links-${idSuffix}`}
+          data-testid={idSuffix === "desktop" ? "button-enrichment" : "button-enrichment-mobile"}
+        >
+          <span className="flex-1 text-left">Enrichment</span>
+          <ChevronDown size={15} className={`transition-transform ${enrichmentOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+        {enrichmentOpen && (
+          <div id={`enrichment-links-${idSuffix}`} className="space-y-1">
+            <Link href="/records-requests" className={navChildClass(isPublicRecords)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isPublicRecords ? "page" : undefined}>Public Records</Link>
+            <Link href="/web-scraping" className={navChildClass(isWebScraping)} data-testid={idSuffix === "desktop" ? "link-web-scraping" : "link-web-scraping-mobile"} aria-current={isWebScraping ? "page" : undefined}>Web Scraping</Link>
+            <Link href="/clay" className={navChildClass(isClay)} data-testid={idSuffix === "desktop" ? "link-clay" : "link-clay-mobile"} aria-current={isClay ? "page" : undefined}>Clay</Link>
+          </div>
+        )}
       </div>
     </nav>
   );

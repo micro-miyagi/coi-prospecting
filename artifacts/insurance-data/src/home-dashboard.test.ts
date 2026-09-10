@@ -238,7 +238,12 @@ test("App shell uses requested dimensions, grouped navigation, and active states
   assert.match(shellSrc, /href="\/review-items".*navItemClass\(isReview\)/);
   assert.match(shellSrc, /href="\/commercial-risk-profiles".*navItemClass\(isRisk \|\| isCOIs\)/);
   assert.doesNotMatch(shellSrc, /href="\/coi-records".*aria-label="Primary navigation"/);
-  assert.match(shellSrc, />Data Sources<\/div>/);
+  assert.match(shellSrc, />Enrichment<\/span>/);
+  assert.doesNotMatch(shellSrc, />Data Sources</);
+  assert.match(shellSrc, /useState\(false\)/);
+  assert.match(shellSrc, /aria-expanded=\{enrichmentOpen\}/);
+  assert.match(shellSrc, /setEnrichmentOpen\(\(open\) => !open\)/);
+  assert.match(shellSrc, /\{enrichmentOpen && \(/);
   assert.match(shellSrc, /href="\/records-requests".*navChildClass\(isPublicRecords\)/);
   assert.match(shellSrc, /href="\/web-scraping".*navChildClass\(isWebScraping\)/);
   assert.match(shellSrc, /href="\/clay".*navChildClass\(isClay\)/);
