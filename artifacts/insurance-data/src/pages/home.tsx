@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { useDashboardPeriod } from "@/components/app-shell";
+import { AutomaticEngineControl } from "@/components/automatic-engine-control";
 import {
   countVendorLists,
   dashboardDateFormatter,
@@ -146,6 +147,8 @@ export default function Home() {
           </Button>
         </div>
       )}
+
+      <AutomaticEngineControl />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-[16px]">

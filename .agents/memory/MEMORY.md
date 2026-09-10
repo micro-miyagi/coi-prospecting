@@ -14,7 +14,7 @@
 - [Vendor List review granularity](vendor-list-review-granularity.md) — review a complete CSV Vendor List as one item; invalid rows block atomic approval of the whole list.
 - [Gmail worker test claim scope](gmail-worker-test-claim-scope.md) — fake Gmail is insufficient; tests must scope claim and expiry recovery to owned jobs and isolate settings.
 - [Gmail draft creation recovery](gmail-draft-creation-recovery.md) — correlate drafts locally and fence preparation leases so crashes/retries cannot create duplicates.
-- [Production Stage 1 worker](production-stage-one-worker.md) — keep the private API and full Stage 1 recurrence together on one Reserved VM; initialize absent settings safely and let the send worker enforce policy.
+- [Unified automatic engine](production-stage-one-worker.md) — one persisted flag gates full-pass admission; an admitted pass finishes from its Running snapshot.
 - [Operator recovery and worker leases](operator-recovery-worker-leases.md) — never requeue by clearing a live processing-job claim; wait for its lease to expire.
 - [Wouter path and query hooks](wouter-path-query-hooks.md) — Wouter 3 useLocation returns pathname only; read query flags through useSearch.
 - [COI checkbox evidence safety](coi-checkbox-evidence-safety.md) — checkbox-derived insurance selections need aligned marks or unambiguously affirmative endorsement evidence.

@@ -10,6 +10,7 @@ import {
   publicEntitiesTable,
   recordsRequestsTable,
   reviewItemsTable,
+  stageOneGmailSendSettingsTable,
 } from "@workspace/db";
 import type {
   Stage1RecordsRequestBatchPreview,
@@ -25,6 +26,7 @@ import {
   validateStage1BatchInput,
 } from "../lib/stage-one-records-requests";
 import { GmailDraftError, gmailDraftOperations } from "../lib/gmailDrafts";
+import { STAGE_ONE_GMAIL_SEND_DEFAULTS } from "../lib/stage-one-gmail-send";
 import {
   runDefaultStageOneBackgroundPass,
   runStageOneGmailPreparationWorkerOnce,
@@ -373,6 +375,9 @@ test("recurring full worker prepares and sends confirmed isolated records with f
     .from(recordsRequestsTable)
     .where(inArray(recordsRequestsTable.publicEntityId, input.publicEntityIds));
   assert.equal(beforeCreate.length, 0);
+  const [engineSettingsBefore] = await db.select()
+    .from(stageOneGmailSendSettingsTable)
+    .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
 
   const createResponse = await api("/records-requests/stage-1-automatic", {
     ...input,
@@ -457,7 +462,11 @@ test("recurring full worker prepares and sends confirmed isolated records with f
   const sendJobs = await db.select().from(processingJobsTable).where(
     inArray(processingJobsTable.relatedRecordId, result.createdRequestIds),
   );
-  assert.equal(result.queuePaused, true);
+  const [engineSettingsAfter] = await db.select()
+    .from(stageOneGmailSendSettingsTable)
+    .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));
+  assert.equal(result.queuePaused, engineSettingsBefore?.paused ?? true);
+  assert.deepEqual(engineSettingsAfter, engineSettingsBefore);
   const pausedPass = await runStageOneGmailWorkerOnce({
     jobIds: sendJobs.map((job) => job.id),
     testIsolation: { verifyExternalServicesIsolated: () => {} },

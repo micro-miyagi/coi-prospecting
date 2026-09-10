@@ -863,6 +863,7 @@ export interface StageOneGmailSendQueueCounts {
   running: number;
   completed: number;
   failed: number;
+  automaticFailed: number;
   openReviewItems: number;
   confirmedToday: number;
 }

@@ -993,6 +993,7 @@ export const GetStageOneGmailSendQueueResponse = zod.object({
   "running": zod.number(),
   "completed": zod.number(),
   "failed": zod.number(),
+  "automaticFailed": zod.number(),
   "openReviewItems": zod.number(),
   "confirmedToday": zod.number()
 }),

@@ -4256,9 +4256,10 @@ components:
         running: { type: number }
         completed: { type: number }
         failed: { type: number }
+        automaticFailed: { type: number }
         openReviewItems: { type: number }
         confirmedToday: { type: number }
-      required: [pending, running, completed, failed, openReviewItems, confirmedToday]
+      required: [pending, running, completed, failed, automaticFailed, openReviewItems, confirmedToday]
     StageOneGmailSendQueue:
       type: object
       properties:

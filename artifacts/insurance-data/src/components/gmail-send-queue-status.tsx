@@ -1,32 +1,18 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, PauseCircle, PlayCircle, LoaderCircle } from 'lucide-react';
+import { PauseCircle, PlayCircle, LoaderCircle } from 'lucide-react';
 import {
   getGetStageOneGmailSendQueueQueryKey,
   useGetStageOneGmailSendQueue,
-  usePauseStageOneGmailSendQueue,
-  useResumeStageOneGmailSendQueue,
   useUpdateStageOneGmailSendSettings,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
+import { Link } from 'wouter';
 
 export function StageOneGmailSendQueueStatus() {
   const queryClient = useQueryClient();
   const { data: queue, isLoading, isError } = useGetStageOneGmailSendQueue();
-  const pauseMutation = usePauseStageOneGmailSendQueue();
-  const resumeMutation = useResumeStageOneGmailSendQueue();
   const updateSettingsMutation = useUpdateStageOneGmailSendSettings();
 
   const [editingSettings, setEditingSettings] = useState(false);
@@ -52,22 +38,6 @@ export function StageOneGmailSendQueueStatus() {
   }
 
   const { settings, counts } = queue;
-
-  const handlePause = () => {
-    pauseMutation.mutate({ data: { confirmed: true } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetStageOneGmailSendQueueQueryKey() });
-      }
-    });
-  };
-
-  const handleResume = () => {
-    resumeMutation.mutate({ data: { confirmed: true } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetStageOneGmailSendQueueQueryKey() });
-      }
-    });
-  };
 
   const startEditing = () => {
     setSettingsForm({
@@ -110,47 +80,9 @@ export function StageOneGmailSendQueueStatus() {
             </div>
           </div>
           <div>
-            {settings.paused ? (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="outline" className="gap-2" data-testid="button-resume-queue">
-                    <PlayCircle size={16} /> Resume Queue
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent data-testid="dialog-resume-queue">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Resume sending queue?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This will allow eligible emails to send any day at any hour, subject to the daily limit and minimum spacing.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleResume} disabled={resumeMutation.isPending} data-testid="button-confirm-resume">Resume</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            ) : (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="outline" className="gap-2 border-chart-2/50 text-chart-2 hover:bg-chart-2/10" data-testid="button-pause-queue">
-                    <PauseCircle size={16} /> Pause Queue
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent data-testid="dialog-pause-queue">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Pause sending queue?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This will immediately stop any new emails from being sent. Jobs currently in progress may still complete.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handlePause} disabled={pauseMutation.isPending} className="bg-chart-2 hover:bg-chart-2/90 text-[#FFFFFF]" data-testid="button-confirm-pause">Pause</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            )}
+            <Link href="/" className="text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-engine-control-home">
+              Manage engine on Home
+            </Link>
           </div>
         </div>
 

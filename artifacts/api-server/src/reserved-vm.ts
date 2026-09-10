@@ -24,7 +24,7 @@ interface SupervisorLogger {
 export interface StageOneSupervisorOptions {
   readSettings?: () => Promise<StageOneGmailSendSettings | null>;
   initializeSettings?: () => Promise<StageOneGmailSendSettings>;
-  runPass?: () => Promise<{ processed: number }>;
+  runPass?: (admittedSettings: StageOneGmailSendSettings) => Promise<{ processed: number }>;
   wait?: (milliseconds: number) => Promise<void>;
   now?: () => Date;
   logger?: SupervisorLogger;
@@ -78,7 +78,8 @@ async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise
 /**
  * Serially schedules the full Stage 1 background pass. The remaining interval
  * is applied after every pass, so starts cannot overlap and are at least
- * intervalMs apart. Send policy is enforced by the existing send worker.
+ * intervalMs apart. The persisted engine state is checked before every pass.
+ * A pass that has already started is allowed to finish.
  */
 export async function runStageOneSupervisor(
   options: StageOneSupervisorOptions = {},
@@ -86,7 +87,8 @@ export async function runStageOneSupervisor(
   const readSettings = options.readSettings ?? readStageOneGmailSendSettings;
   const initializeSettings =
     options.initializeSettings ?? getStageOneGmailSendSettings;
-  const runPass = options.runPass ?? runDefaultStageOneBackgroundPass;
+  const runPass = options.runPass ?? ((admittedSettings: StageOneGmailSendSettings) =>
+    runDefaultStageOneBackgroundPass({ settingsOverride: admittedSettings }));
   const wait = options.wait ?? ((milliseconds: number) =>
     defaultWait(milliseconds, options.signal));
   const now = options.now ?? (() => new Date());
@@ -104,15 +106,11 @@ export async function runStageOneSupervisor(
     throw new Error("settingsPreflightTimeoutMs must be a positive finite number.");
   }
 
-  // Do not start a pass until settings have been read (and safely initialized
-  // when absent). Timed-out work is abandoned before the next serial retry.
   while (!isStopping()) {
+    let settings: StageOneGmailSendSettings;
     try {
-      const settings = await withTimeout(readSettings(), settingsPreflightTimeoutMs);
-      if (!settings) {
-        await withTimeout(initializeSettings(), settingsPreflightTimeoutMs);
-      }
-      break;
+      settings = await withTimeout(readSettings(), settingsPreflightTimeoutMs)
+        ?? await withTimeout(initializeSettings(), settingsPreflightTimeoutMs);
     } catch (error) {
       supervisorLogger.error(
         {
@@ -120,13 +118,21 @@ export async function runStageOneSupervisor(
           error: errorMessage(error),
           timeoutMs: settingsPreflightTimeoutMs,
         },
-        "Reserved VM Stage 1 settings preflight failed",
+        "Reserved VM automatic engine settings preflight failed",
       );
       if (!isStopping()) await wait(intervalMs);
+      continue;
     }
-  }
 
-  while (!isStopping()) {
+    if (settings.paused) {
+      supervisorLogger.info(
+        { event: "engine-paused" },
+        "Reserved VM automatic engine is paused; no background pass started",
+      );
+      if (!isStopping()) await wait(intervalMs);
+      continue;
+    }
+
     const startedAt = now();
     const startedMs = startedAt.getTime();
     supervisorLogger.info(
@@ -135,7 +141,7 @@ export async function runStageOneSupervisor(
     );
     let finishedAt: Date;
     try {
-      const result = await runPass();
+      const result = await runPass(settings);
       const completedAt = now();
       finishedAt = completedAt;
       supervisorLogger.info(

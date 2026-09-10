@@ -144,12 +144,27 @@ test("Vendor Lists count distinct Stage 1 requests with returned records", () =>
 
 test("Home page uses exact labels and 10-item limits", () => {
   const homeSrc = fs.readFileSync(new URL("./pages/home.tsx", import.meta.url), "utf-8");
+  const engineSrc = fs.readFileSync(new URL("./components/automatic-engine-control.tsx", import.meta.url), "utf-8");
+  const queueSrc = fs.readFileSync(new URL("./components/gmail-send-queue-status.tsx", import.meta.url), "utf-8");
   assert.match(homeSrc, />Custodians<\/h3>/);
   assert.match(homeSrc, />Vendor lists<\/h3>/);
   assert.match(homeSrc, />Vendors<\/h3>/);
   assert.match(homeSrc, />COIs<\/h3>/);
   assert.equal(homeSrc.match(/\.slice\(0,\s*10\)/g)?.length, 3);
   assert.match(homeSrc, /publicEntity\.officialName/);
+  assert.match(homeSrc, /<AutomaticEngineControl \/>/);
+  assert.match(engineSrc, /Start engine/);
+  assert.match(engineSrc, /Pause engine/);
+  assert.match(engineSrc, /Eligible queued requests can send any day and hour/);
+  assert.match(engineSrc, /No new automatic work starts\. Work already underway can finish\./);
+  assert.match(engineSrc, /automatic-engine-control/);
+  assert.match(engineSrc, /engine-worker-failure/);
+  assert.match(engineSrc, /refetchInterval: 15_000/);
+  assert.match(engineSrc, /onSettled/);
+  assert.match(engineSrc, /Reloading the persisted engine state/);
+  assert.doesNotMatch(queueSrc, /button-resume-queue/);
+  assert.doesNotMatch(queueSrc, /button-pause-queue/);
+  assert.match(queueSrc, /Manage engine on Home/);
 });
 
 test("App shell uses requested dimensions and active states", () => {

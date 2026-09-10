@@ -28,10 +28,13 @@ const settingsResponse = (s: Awaited<ReturnType<typeof getStageOneGmailSendSetti
 router.get("/stage-one-gmail-send-queue", async (_req, res) => {
   const settings = await getStageOneGmailSendSettings();
   const jobs = await db.select().from(processingJobsTable).where(eq(processingJobsTable.jobType, STAGE_ONE_GMAIL_SEND_JOB_TYPE));
+  const automaticFailures = await db.select({ count: sql<number>`count(*)` })
+    .from(processingJobsTable)
+    .where(eq(processingJobsTable.status, "Failed"));
   const reviews = await db.select({ count: sql<number>`count(*)` }).from(reviewItemsTable).where(and(eq(reviewItemsTable.status, "Open"), eq(reviewItemsTable.reviewType, STAGE_ONE_GMAIL_SEND_JOB_TYPE)));
   const today = newYorkCalendarDate(new Date());
   const confirmed = await db.select({ count: sql<number>`count(*)` }).from(recordsRequestsTable).where(and(eq(recordsRequestsTable.stage, "Stage 1"), eq(recordsRequestsTable.dateSent, today)));
-  res.json(GetStageOneGmailSendQueueResponse.parse({ settings: settingsResponse(settings), counts: { pending: jobs.filter(j => j.status === "Pending").length, running: jobs.filter(j => j.status === "Running").length, completed: jobs.filter(j => j.status === "Completed").length, failed: jobs.filter(j => j.status === "Failed").length, openReviewItems: Number(reviews[0]?.count ?? 0), confirmedToday: Number(confirmed[0]?.count ?? 0) }, jobs: jobs.map(j => ({ id: j.id, requestId: j.relatedRecordId!, status: j.status, attemptCount: j.attemptCount, lastError: j.lastError, createdAt: j.createdAt, completedAt: j.completedAt })) }));
+  res.json(GetStageOneGmailSendQueueResponse.parse({ settings: settingsResponse(settings), counts: { pending: jobs.filter(j => j.status === "Pending").length, running: jobs.filter(j => j.status === "Running").length, completed: jobs.filter(j => j.status === "Completed").length, failed: jobs.filter(j => j.status === "Failed").length, automaticFailed: Number(automaticFailures[0]?.count ?? 0), openReviewItems: Number(reviews[0]?.count ?? 0), confirmedToday: Number(confirmed[0]?.count ?? 0) }, jobs: jobs.map(j => ({ id: j.id, requestId: j.relatedRecordId!, status: j.status, attemptCount: j.attemptCount, lastError: j.lastError, createdAt: j.createdAt, completedAt: j.completedAt })) }));
 });
 
 router.post("/stage-one-gmail-send-queue/preview", async (req, res) => {
