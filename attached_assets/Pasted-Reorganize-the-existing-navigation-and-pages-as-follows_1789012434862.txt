@@ -1,0 +1,43 @@
+Reorganize the existing navigation and pages as follows. This is an organization change, not a new feature build. Inspect the current code first and preserve all working functionality.
+
+Use this left navigation order:
+
+Dashboard
+
+Review Queue
+Custodians
+Vendors
+Risk Profiles
+Data Sources
+  Public Records
+  Web Scraping
+  Clay
+
+“Data Sources” is a navigation group with three indented entries. It does not need a separate landing page.
+
+Public Records:
+- Move the existing Requests section under this navigation entry.
+- Change its visible page title to “Public Records.”
+- Preserve all existing request records, Stage 1 and Stage 2 workflows, Gmail controls, intake, and detail pages.
+- Continue using “Request” when referring to individual requests.
+
+Risk Profiles:
+- Bring all existing COIs content and functionality into the Risk Profiles section.
+- Keep Risk Profiles as the default view.
+- Provide a simple “COIs” view within that section so all existing COIs remain accessible, including COIs without a linked Risk Profile.
+- Preserve COI browsing, search, details, editing, linked files, policy information, and existing actions.
+- Preserve access to associated COIs from individual Risk Profiles.
+- Remove COIs as a separate left-navigation entry.
+- Reuse the existing pages and components. Do not rebuild COI processing or merge database records.
+
+Web Scraping and Clay:
+- Create blank placeholder pages with their respective titles.
+- Do not build integrations, settings, data models, or workflows.
+
+Keep existing technical routes and links working. Do not globally rename database tables, APIs, types, or technical identifiers. Update navigation highlighting so COI pages belong to Risk Profiles and request pages belong to Public Records.
+
+Preserve the current design and the Dashboard changes from the previous task. Do not change engine state, email sending, processing, or review behavior.
+
+Verify navigation, existing links, Risk Profile and COI functionality, and Public Records workflows. Run relevant existing tests, typecheck, and production build. Commit and push to GitHub, compare tracked files for synchronization, and report any remaining issues.
+
+Keep the application private. Do not publish.
