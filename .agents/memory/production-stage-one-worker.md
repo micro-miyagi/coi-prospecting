@@ -7,4 +7,4 @@ Run the private API and the recurring full Stage 1 loop together on one Reserved
 
 **Why:** The available deployment configurator controls one project target rather than an independent Scheduled artifact. An Autoscale-internal timer is not reliable, while replacing the web app with a Scheduled target would remove the API. A Reserved VM preserves both.
 
-**How to apply:** Keep the API available while each pass performs reply scan/intake, accepted-batch preparation, and controlled sending. Do not duplicate send-policy logic in the supervisor: the send worker remains responsible for pause, limits, days/window/spacing, recipient eligibility, approvals, idempotency, and uncertain outcomes. Do not process Vendor Lists or unrelated job types.
+**How to apply:** Keep the API available while each pass performs reply scan/intake, accepted-batch preparation, and controlled sending. Do not duplicate send-policy logic in the supervisor: the send worker remains responsible for pause, daily limit, spacing, recipient eligibility, approvals, idempotency, and uncertain outcomes. Eligible sends are intentionally allowed any day and hour when the queue is running.

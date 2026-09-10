@@ -198,7 +198,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Add to send queue?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Review every field below. The request will be added to the Stage 1 send queue and will be sent automatically during the sending window. It will not send immediately.
+                      Review every field below. The request will be added to the Stage 1 send queue. When the queue is running, it can send automatically any day at any hour, subject to the daily limit and minimum spacing.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <div className="space-y-4 rounded-md border border-[#DDDDDD] bg-muted/20 p-4 text-sm">
@@ -220,7 +220,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
                     </div>
                   </div>
                   <p className="rounded-md border border-chart-2/30 bg-chart-2/10 px-4 py-3 text-sm font-semibold text-chart-2">
-                    Queueing does not send immediately. It waits for the configured sending window and respects daily limits.
+                    Queueing does not send immediately. Sending remains controlled by the queue pause, daily limit, and minimum spacing.
                   </p>
                   <AlertDialogFooter>
                     <AlertDialogCancel disabled={queueMutation.isPending}>Cancel</AlertDialogCancel>
@@ -287,7 +287,7 @@ export function GmailDraftSection({ request }: { request: RecordsRequest }) {
 
       {successMessages.queued && (
         <div className="mt-5 rounded-md border border-[#DDDDDD] bg-[#FFFFFF] px-4 py-3 text-sm text-[#111111]" role="status" data-testid="confirmation-gmail-queued">
-          <span className="font-semibold">Added to send queue.</span> The email will be sent automatically during the sending window.
+          <span className="font-semibold">Added to send queue.</span> When the queue is running, the email can send automatically any day at any hour.
         </div>
       )}
 

@@ -246,20 +246,14 @@ export async function runWorkerOnce(
   return { workerId, processed };
 }
 
-function newYorkParts(now: Date) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York", weekday: "long", hour: "2-digit", minute: "2-digit",
-    hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(now);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return { weekday: get("weekday"), time: `${get("hour")}:${get("minute")}` };
-}
-
 interface StageOneGmailWorkerSettings {
   paused: boolean;
   dailyLimit: number;
+  /** Retained in persisted/API settings for compatibility; no longer gates sending. */
   sendingDays: string[];
+  /** Retained in persisted/API settings for compatibility; no longer gates sending. */
   windowStart: string;
+  /** Retained in persisted/API settings for compatibility; no longer gates sending. */
   windowEnd: string;
   minimumSpacingMinutes: number;
 }
@@ -400,9 +394,7 @@ export async function runStageOneGmailWorkerOnce(
     if (!lock.rows[0]?.locked) return { workerId: options.workerId ?? "locked", processed: 0 };
     const settings = settingsOverride ?? await getStageOneGmailSendSettings();
     const now = new Date();
-    const local = newYorkParts(now);
-    if (settings.paused || !settings.sendingDays.includes(local.weekday) ||
-      local.time < settings.windowStart || local.time >= settings.windowEnd) {
+    if (settings.paused) {
       return { workerId: options.workerId ?? "deferred", processed: 0 };
     }
     const today = newYorkCalendarDate(now);

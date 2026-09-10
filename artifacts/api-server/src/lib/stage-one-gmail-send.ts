@@ -13,9 +13,9 @@ export const STAGE_ONE_GMAIL_SEND_DEFAULTS = {
   id: STAGE_ONE_GMAIL_SEND_SETTINGS_ID,
   paused: true,
   dailyLimit: 25,
-  sendingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-  windowStart: "09:00",
-  windowEnd: "16:00",
+  sendingDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  windowStart: "00:00",
+  windowEnd: "23:59",
   timeZone: "America/New_York" as const,
   minimumSpacingMinutes: 10,
 };

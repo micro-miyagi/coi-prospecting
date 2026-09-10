@@ -32,8 +32,6 @@ export function StageOneGmailSendQueueStatus() {
   const [editingSettings, setEditingSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState({
     dailyLimit: 0,
-    windowStart: '',
-    windowEnd: '',
     minimumSpacingMinutes: 0,
   });
 
@@ -74,8 +72,6 @@ export function StageOneGmailSendQueueStatus() {
   const startEditing = () => {
     setSettingsForm({
       dailyLimit: settings.dailyLimit,
-      windowStart: settings.windowStart,
-      windowEnd: settings.windowEnd,
       minimumSpacingMinutes: settings.minimumSpacingMinutes,
     });
     setEditingSettings(true);
@@ -85,8 +81,6 @@ export function StageOneGmailSendQueueStatus() {
     updateSettingsMutation.mutate({
       data: {
         dailyLimit: Number(settingsForm.dailyLimit),
-        windowStart: settingsForm.windowStart,
-        windowEnd: settingsForm.windowEnd,
         minimumSpacingMinutes: Number(settingsForm.minimumSpacingMinutes),
       }
     }, {
@@ -127,7 +121,7 @@ export function StageOneGmailSendQueueStatus() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Resume sending queue?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This will allow the system to send emails from the queue during the configured window.
+                      This will allow eligible emails to send any day at any hour, subject to the daily limit and minimum spacing.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -221,26 +215,6 @@ export function StageOneGmailSendQueueStatus() {
                   data-testid="input-queue-minimum-spacing"
                 />
               </div>
-              <div>
-                <label className="text-xs font-semibold text-[#111111]">Window Start (HH:MM)</label>
-                <Input
-                  type="time"
-                  className="mt-1"
-                  value={settingsForm.windowStart}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, windowStart: e.target.value })}
-                  data-testid="input-queue-window-start"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-[#111111]">Window End (HH:MM)</label>
-                <Input
-                  type="time"
-                  className="mt-1"
-                  value={settingsForm.windowEnd}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, windowEnd: e.target.value })}
-                  data-testid="input-queue-window-end"
-                />
-              </div>
             </div>
             <div className="flex gap-2 justify-end pt-2">
               <Button variant="ghost" size="sm" onClick={() => setEditingSettings(false)} disabled={updateSettingsMutation.isPending} data-testid="button-cancel-queue-settings">Cancel</Button>
@@ -261,12 +235,8 @@ export function StageOneGmailSendQueueStatus() {
               <dd className="mt-1 font-semibold" data-testid="text-queue-minimum-spacing">{settings.minimumSpacingMinutes} minutes</dd>
             </div>
             <div>
-              <dt className="font-sans text-[10px] uppercase text-[#666666]">Sending Window ({settings.timeZone})</dt>
-              <dd className="mt-1 font-semibold" data-testid="text-queue-window">{settings.windowStart} – {settings.windowEnd}</dd>
-            </div>
-            <div>
-              <dt className="font-sans text-[10px] uppercase text-[#666666]">Sending Days</dt>
-              <dd className="mt-1 font-semibold" data-testid="text-queue-days">{settings.sendingDays.join(', ')}</dd>
+              <dt className="font-sans text-[10px] uppercase text-[#666666]">Availability</dt>
+              <dd className="mt-1 font-semibold" data-testid="text-queue-availability">Any day, any hour when running</dd>
             </div>
           </dl>
         )}

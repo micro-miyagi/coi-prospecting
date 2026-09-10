@@ -183,7 +183,7 @@ export default function RecordsRequestsGmailDrafts() {
       name: 'Send queue',
       summary: 'Add approved drafts to controlled sending.',
       help: 'Only approved, unsent Stage 1 Requests with an existing Gmail draft can be selected. Sending follows the visible queue status and limits.',
-      notice: 'Queued drafts wait for an available sending window and follow the daily limit.',
+      notice: 'Queued drafts can send any day at any hour when the queue is running, subject to the daily limit.',
       empty: 'No Requests match this search.',
       action: 'Queue',
     },
@@ -600,7 +600,7 @@ export default function RecordsRequestsGmailDrafts() {
                 ? 'Each request will be processed one at a time. Drafts will be saved in Gmail, but no email will be sent and no request will be marked sent.'
                 : workflowMode === 'approve'
                   ? 'This will update the saved Gmail drafts and mark the requests Ready to send. No emails will be sent.'
-                  : 'This adds the requests to the send queue. They will not be sent immediately. They will wait for the configured sending window and respect daily limits.'}
+                  : 'This adds the requests to the send queue. When the queue is running, eligible emails can send any day at any hour while respecting daily limits and minimum spacing.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="max-h-48 overflow-y-auto rounded-md border border-[#DDDDDD] bg-muted/25 p-3" data-testid="list-confirm-gmail-drafts">

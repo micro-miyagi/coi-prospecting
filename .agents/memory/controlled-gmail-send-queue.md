@@ -7,4 +7,4 @@ Stage 1 Gmail delivery must remain a paused-by-default worker queue. Browser/API
 
 **Why:** Gmail delivery is externally irreversible and exactly-once delivery cannot be guaranteed after an uncertain provider response.
 
-**How to apply:** Preserve reconciliation-before-retry, exclusive worker execution, scheduling checks before claim, and automatic pause plus linked review item for uncertain, authentication, or sending-limit failures.
+**How to apply:** Preserve reconciliation-before-retry, exclusive worker execution, pause/daily-limit/spacing checks before claim, and automatic pause plus linked review for uncertain, authentication, or sending-limit failures. Do not reintroduce weekday or time-window restrictions.

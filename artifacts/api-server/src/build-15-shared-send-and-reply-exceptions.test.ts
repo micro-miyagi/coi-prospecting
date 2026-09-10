@@ -158,7 +158,7 @@ afterEach(() => {
 
 after(async () => { await pool.end(); });
 
-test("Build 15 shares persisted pause, daily limit, day/window, spacing, and lease controls", async () => {
+test("Build 15 sends any day/hour while preserving pause, daily limit, spacing, and lease controls", async () => {
   const f = await fixture();
   const gmail = installFakeGmail();
   try {
@@ -166,22 +166,28 @@ test("Build 15 shares persisted pause, daily limit, day/window, spacing, and lea
     const two = await request(f, "Stage 2");
     const oneJob = await sendJob(f, one.id);
     const twoJob = await sendJob(f, two.id);
+    const unrestricted = await request(f, "Stage 1");
+    const unrestrictedJob = await sendJob(f, unrestricted.id);
     let pauses = 0;
     await runStageOneGmailWorkerOnce({
       jobIds: [oneJob.id], testIsolation: isolation, settingsOverride: settings({ paused: true }),
       pauseQueue: async () => { pauses += 1; },
     });
     await runStageOneGmailWorkerOnce({
-      jobIds: [twoJob.id], testIsolation: isolation,
-      settingsOverride: settings({ sendingDays: [] }), pauseQueue: async () => { pauses += 1; },
-    });
-    await runStageOneGmailWorkerOnce({
-      jobIds: [twoJob.id], testIsolation: isolation,
-      settingsOverride: settings({ windowStart: "00:00", windowEnd: "00:01" }),
+      jobIds: [unrestrictedJob.id], testIsolation: isolation,
+      settingsOverride: settings({
+        sendingDays: [],
+        windowStart: "09:00",
+        windowEnd: "09:00",
+      }),
       pauseQueue: async () => { pauses += 1; },
     });
-    assert.equal(gmail.sends, 0, "both stages observe the same paused/day/window controls");
+    assert.equal(gmail.sends, 1, "legacy day/window values do not restrict sending");
     assert.equal(pauses, 0);
+    await db.update(recordsRequestsTable).set({
+      dateSent: null,
+      gmailSentAt: new Date(Date.now() - 2 * 60 * 60_000),
+    }).where(eq(recordsRequestsTable.id, unrestricted.id));
 
     const dateParts = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
@@ -199,7 +205,7 @@ test("Build 15 shares persisted pause, daily limit, day/window, spacing, and lea
       jobIds: [twoJob.id], testIsolation: isolation,
       settingsOverride: settings({ minimumSpacingMinutes: 60 }), pauseQueue: async () => { pauses += 1; },
     });
-    assert.equal(gmail.sends, 0, "a Stage 1 send blocks Stage 2 by limit and spacing");
+    assert.equal(gmail.sends, 1, "a Stage 1 send blocks Stage 2 by limit and spacing");
 
     await db.update(recordsRequestsTable).set({ dateSent: null, gmailSentAt: null })
       .where(eq(recordsRequestsTable.id, one.id));
@@ -214,12 +220,12 @@ test("Build 15 shares persisted pause, daily limit, day/window, spacing, and lea
       jobIds: [oneJob.id], testIsolation: isolation, settingsOverride: settings(),
       pauseQueue: async () => { pauses += 1; },
     });
-    assert.equal(gmail.sends, 1, "expired Stage 1 lease is reclaimed once");
+    assert.equal(gmail.sends, 2, "expired Stage 1 lease is reclaimed once");
     await runStageOneGmailWorkerOnce({
       jobIds: [twoJob.id], testIsolation: isolation,
       settingsOverride: settings({ minimumSpacingMinutes: 60 }), pauseQueue: async () => { pauses += 1; },
     });
-    assert.equal(gmail.sends, 1, "the same spacing also blocks Stage 2 after Stage 1");
+    assert.equal(gmail.sends, 2, "the same spacing also blocks Stage 2 after Stage 1");
 
     await db.update(recordsRequestsTable).set({ gmailSentAt: new Date(Date.now() - 2 * 60 * 60_000) })
       .where(eq(recordsRequestsTable.id, one.id));
@@ -233,7 +239,7 @@ test("Build 15 shares persisted pause, daily limit, day/window, spacing, and lea
       jobIds: [threeJob.id], testIsolation: isolation,
       settingsOverride: settings({ minimumSpacingMinutes: 60 }), pauseQueue: async () => { pauses += 1; },
     });
-    assert.equal(gmail.sends, 2, "Stage 2 also blocks the following Stage 1 send");
+    assert.equal(gmail.sends, 3, "Stage 2 also blocks the following Stage 1 send");
   } finally { await cleanup(f); }
 });
 
