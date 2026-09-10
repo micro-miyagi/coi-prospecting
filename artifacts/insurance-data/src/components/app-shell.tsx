@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const NavContent = ({ idSuffix }: { idSuffix: string }) => (
     <nav className="flex flex-col space-y-[20px]" aria-label="Primary navigation">
       <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>Dashboard</Link>
-      <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"} aria-current={isReview ? "page" : undefined}>Review Queue</Link>
+      <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"} aria-current={isReview ? "page" : undefined}>Work Queue</Link>
       <Link href="/public-entities" className={navItemClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
       <Link href="/companies" className={navItemClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-vendors" : "link-vendors-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
       <Link href="/commercial-risk-profiles" className={navItemClass(isRisk || isCOIs)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"} aria-current={isRisk || isCOIs ? "page" : undefined}>Risk Profiles</Link>
