@@ -12,6 +12,7 @@ import { ReturnedBusinessRecordsSection } from '@/components/returned-business-r
 import { serverErrorMessage } from '@/lib/server-error-message';
 import { formatPublicEntityLocation } from './stage-one-records-request-helpers';
 import { HelpTooltip } from "@/components/help-tooltip";
+import { PermanentDeleteAction } from '@/components/permanent-delete-action';
 
 function dateLabel(value: string | null) {
   if (!value) return 'Not recorded';
@@ -164,7 +165,7 @@ export default function RecordsRequestDetail() {
   return (
     <div >
       <div >
-        <div className="flex items-center justify-between gap-3"><Link href="/records-requests" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-records-request-detail"><ArrowLeft size={14} /> Back to requests</Link>{request && !editing && <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-records-request-top"><Edit3 size={14} /> Edit</Button>}</div>
+        <div className="flex items-center justify-between gap-3"><Link href="/records-requests" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-records-request-detail"><ArrowLeft size={14} /> Back to requests</Link>{request && !editing && <PermanentDeleteAction id={request.id} type="Request" onEdit={() => setEditing(true)} />}</div>
         {isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !request ? (
           <div className="mt-12 rounded-[6px] border border-destructive/25 bg-[#FFFFFF] px-6 py-14 text-center" data-testid="error-records-request-detail"><h1 className="font-sans text-[24px] font-semibold text-[#111111]">Request unavailable</h1><p className="mt-2 text-sm text-[#666666]">This request could not be found or loaded.</p><Button variant="outline" className="mt-5" onClick={() => refetch()} data-testid="button-retry-records-request">Try again</Button></div>
         ) : (

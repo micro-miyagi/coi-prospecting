@@ -526,6 +526,140 @@ export const UpdatePublicEntityResponse = zod.object({
 
 
 /**
+ * Recomputes and locks the deletion scope, then permanently deletes the Custodian and its owned Requests atomically.
+ * @summary Permanently delete a Custodian
+ */
+export const DeletePublicEntityParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent public entity ID')
+})
+
+
+
+
+
+export const DeletePublicEntityBody = zod.object({
+  "confirmed": zod.boolean(),
+  "scope": zod.string().min(1),
+  "fingerprint": zod.string().min(1)
+})
+
+export const deletePublicEntityResponseCountsCustodiansMin = 0;
+export const deletePublicEntityResponseCountsCustodiansMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsRequestsMin = 0;
+export const deletePublicEntityResponseCountsRequestsMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsProcessingJobsMin = 0;
+export const deletePublicEntityResponseCountsProcessingJobsMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsReviewItemsMin = 0;
+export const deletePublicEntityResponseCountsReviewItemsMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsIntakeRecordsMin = 0;
+export const deletePublicEntityResponseCountsIntakeRecordsMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsDeliveriesMin = 0;
+export const deletePublicEntityResponseCountsDeliveriesMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsSourceFilesMin = 0;
+export const deletePublicEntityResponseCountsSourceFilesMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsUploadIntentsMin = 0;
+export const deletePublicEntityResponseCountsUploadIntentsMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsReturnedRecordsMin = 0;
+export const deletePublicEntityResponseCountsReturnedRecordsMultipleOf = 1;
+
+export const deletePublicEntityResponseCountsPreservedProfileLinksRemovedMin = 0;
+export const deletePublicEntityResponseCountsPreservedProfileLinksRemovedMultipleOf = 1;
+
+
+
+export const DeletePublicEntityResponse = zod.object({
+  "deleted": zod.boolean(),
+  "targetId": zod.string(),
+  "counts": zod.object({
+  "custodians": zod.number().min(deletePublicEntityResponseCountsCustodiansMin).multipleOf(deletePublicEntityResponseCountsCustodiansMultipleOf),
+  "requests": zod.number().min(deletePublicEntityResponseCountsRequestsMin).multipleOf(deletePublicEntityResponseCountsRequestsMultipleOf),
+  "processingJobs": zod.number().min(deletePublicEntityResponseCountsProcessingJobsMin).multipleOf(deletePublicEntityResponseCountsProcessingJobsMultipleOf),
+  "reviewItems": zod.number().min(deletePublicEntityResponseCountsReviewItemsMin).multipleOf(deletePublicEntityResponseCountsReviewItemsMultipleOf),
+  "intakeRecords": zod.number().min(deletePublicEntityResponseCountsIntakeRecordsMin).multipleOf(deletePublicEntityResponseCountsIntakeRecordsMultipleOf),
+  "deliveries": zod.number().min(deletePublicEntityResponseCountsDeliveriesMin).multipleOf(deletePublicEntityResponseCountsDeliveriesMultipleOf),
+  "sourceFiles": zod.number().min(deletePublicEntityResponseCountsSourceFilesMin).multipleOf(deletePublicEntityResponseCountsSourceFilesMultipleOf),
+  "uploadIntents": zod.number().min(deletePublicEntityResponseCountsUploadIntentsMin).multipleOf(deletePublicEntityResponseCountsUploadIntentsMultipleOf),
+  "returnedRecords": zod.number().min(deletePublicEntityResponseCountsReturnedRecordsMin).multipleOf(deletePublicEntityResponseCountsReturnedRecordsMultipleOf),
+  "preservedProfileLinksRemoved": zod.number().min(deletePublicEntityResponseCountsPreservedProfileLinksRemovedMin).multipleOf(deletePublicEntityResponseCountsPreservedProfileLinksRemovedMultipleOf)
+})
+})
+
+
+/**
+ * @summary Preview permanent Custodian deletion
+ */
+export const PreviewPublicEntityDeletionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const previewPublicEntityDeletionResponseCountsCustodiansMin = 0;
+export const previewPublicEntityDeletionResponseCountsCustodiansMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsRequestsMin = 0;
+export const previewPublicEntityDeletionResponseCountsRequestsMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsProcessingJobsMin = 0;
+export const previewPublicEntityDeletionResponseCountsProcessingJobsMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsReviewItemsMin = 0;
+export const previewPublicEntityDeletionResponseCountsReviewItemsMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsIntakeRecordsMin = 0;
+export const previewPublicEntityDeletionResponseCountsIntakeRecordsMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsDeliveriesMin = 0;
+export const previewPublicEntityDeletionResponseCountsDeliveriesMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsSourceFilesMin = 0;
+export const previewPublicEntityDeletionResponseCountsSourceFilesMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsUploadIntentsMin = 0;
+export const previewPublicEntityDeletionResponseCountsUploadIntentsMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsReturnedRecordsMin = 0;
+export const previewPublicEntityDeletionResponseCountsReturnedRecordsMultipleOf = 1;
+
+export const previewPublicEntityDeletionResponseCountsPreservedProfileLinksRemovedMin = 0;
+export const previewPublicEntityDeletionResponseCountsPreservedProfileLinksRemovedMultipleOf = 1;
+
+
+
+export const PreviewPublicEntityDeletionResponse = zod.object({
+  "targetId": zod.string(),
+  "targetName": zod.string(),
+  "targetType": zod.enum(['Custodian', 'Request']),
+  "scope": zod.string(),
+  "fingerprint": zod.string(),
+  "counts": zod.object({
+  "custodians": zod.number().min(previewPublicEntityDeletionResponseCountsCustodiansMin).multipleOf(previewPublicEntityDeletionResponseCountsCustodiansMultipleOf),
+  "requests": zod.number().min(previewPublicEntityDeletionResponseCountsRequestsMin).multipleOf(previewPublicEntityDeletionResponseCountsRequestsMultipleOf),
+  "processingJobs": zod.number().min(previewPublicEntityDeletionResponseCountsProcessingJobsMin).multipleOf(previewPublicEntityDeletionResponseCountsProcessingJobsMultipleOf),
+  "reviewItems": zod.number().min(previewPublicEntityDeletionResponseCountsReviewItemsMin).multipleOf(previewPublicEntityDeletionResponseCountsReviewItemsMultipleOf),
+  "intakeRecords": zod.number().min(previewPublicEntityDeletionResponseCountsIntakeRecordsMin).multipleOf(previewPublicEntityDeletionResponseCountsIntakeRecordsMultipleOf),
+  "deliveries": zod.number().min(previewPublicEntityDeletionResponseCountsDeliveriesMin).multipleOf(previewPublicEntityDeletionResponseCountsDeliveriesMultipleOf),
+  "sourceFiles": zod.number().min(previewPublicEntityDeletionResponseCountsSourceFilesMin).multipleOf(previewPublicEntityDeletionResponseCountsSourceFilesMultipleOf),
+  "uploadIntents": zod.number().min(previewPublicEntityDeletionResponseCountsUploadIntentsMin).multipleOf(previewPublicEntityDeletionResponseCountsUploadIntentsMultipleOf),
+  "returnedRecords": zod.number().min(previewPublicEntityDeletionResponseCountsReturnedRecordsMin).multipleOf(previewPublicEntityDeletionResponseCountsReturnedRecordsMultipleOf),
+  "preservedProfileLinksRemoved": zod.number().min(previewPublicEntityDeletionResponseCountsPreservedProfileLinksRemovedMin).multipleOf(previewPublicEntityDeletionResponseCountsPreservedProfileLinksRemovedMultipleOf)
+}),
+  "linkedStage2Requests": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "preserved": zod.array(zod.string()),
+  "blockers": zod.array(zod.string())
+})
+
+
+/**
  * Revalidates and imports an approved CSV batch atomically.
  * @summary Import public entities from CSV
  */
@@ -870,6 +1004,140 @@ export const UpdateRecordsRequestResponse = zod.object({
   "gmailSentAt": zod.coerce.date().nullable().describe('Exact Gmail timestamp for the confirmed sent email'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Recomputes and locks the deletion scope, then permanently deletes the Request and linked Stage 2 Requests atomically.
+ * @summary Permanently delete a Request
+ */
+export const DeleteRecordsRequestParams = zod.object({
+  "id": zod.coerce.string().describe('Permanent records request ID')
+})
+
+
+
+
+
+export const DeleteRecordsRequestBody = zod.object({
+  "confirmed": zod.boolean(),
+  "scope": zod.string().min(1),
+  "fingerprint": zod.string().min(1)
+})
+
+export const deleteRecordsRequestResponseCountsCustodiansMin = 0;
+export const deleteRecordsRequestResponseCountsCustodiansMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsRequestsMin = 0;
+export const deleteRecordsRequestResponseCountsRequestsMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsProcessingJobsMin = 0;
+export const deleteRecordsRequestResponseCountsProcessingJobsMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsReviewItemsMin = 0;
+export const deleteRecordsRequestResponseCountsReviewItemsMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsIntakeRecordsMin = 0;
+export const deleteRecordsRequestResponseCountsIntakeRecordsMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsDeliveriesMin = 0;
+export const deleteRecordsRequestResponseCountsDeliveriesMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsSourceFilesMin = 0;
+export const deleteRecordsRequestResponseCountsSourceFilesMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsUploadIntentsMin = 0;
+export const deleteRecordsRequestResponseCountsUploadIntentsMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsReturnedRecordsMin = 0;
+export const deleteRecordsRequestResponseCountsReturnedRecordsMultipleOf = 1;
+
+export const deleteRecordsRequestResponseCountsPreservedProfileLinksRemovedMin = 0;
+export const deleteRecordsRequestResponseCountsPreservedProfileLinksRemovedMultipleOf = 1;
+
+
+
+export const DeleteRecordsRequestResponse = zod.object({
+  "deleted": zod.boolean(),
+  "targetId": zod.string(),
+  "counts": zod.object({
+  "custodians": zod.number().min(deleteRecordsRequestResponseCountsCustodiansMin).multipleOf(deleteRecordsRequestResponseCountsCustodiansMultipleOf),
+  "requests": zod.number().min(deleteRecordsRequestResponseCountsRequestsMin).multipleOf(deleteRecordsRequestResponseCountsRequestsMultipleOf),
+  "processingJobs": zod.number().min(deleteRecordsRequestResponseCountsProcessingJobsMin).multipleOf(deleteRecordsRequestResponseCountsProcessingJobsMultipleOf),
+  "reviewItems": zod.number().min(deleteRecordsRequestResponseCountsReviewItemsMin).multipleOf(deleteRecordsRequestResponseCountsReviewItemsMultipleOf),
+  "intakeRecords": zod.number().min(deleteRecordsRequestResponseCountsIntakeRecordsMin).multipleOf(deleteRecordsRequestResponseCountsIntakeRecordsMultipleOf),
+  "deliveries": zod.number().min(deleteRecordsRequestResponseCountsDeliveriesMin).multipleOf(deleteRecordsRequestResponseCountsDeliveriesMultipleOf),
+  "sourceFiles": zod.number().min(deleteRecordsRequestResponseCountsSourceFilesMin).multipleOf(deleteRecordsRequestResponseCountsSourceFilesMultipleOf),
+  "uploadIntents": zod.number().min(deleteRecordsRequestResponseCountsUploadIntentsMin).multipleOf(deleteRecordsRequestResponseCountsUploadIntentsMultipleOf),
+  "returnedRecords": zod.number().min(deleteRecordsRequestResponseCountsReturnedRecordsMin).multipleOf(deleteRecordsRequestResponseCountsReturnedRecordsMultipleOf),
+  "preservedProfileLinksRemoved": zod.number().min(deleteRecordsRequestResponseCountsPreservedProfileLinksRemovedMin).multipleOf(deleteRecordsRequestResponseCountsPreservedProfileLinksRemovedMultipleOf)
+})
+})
+
+
+/**
+ * @summary Preview permanent Request deletion
+ */
+export const PreviewRecordsRequestDeletionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const previewRecordsRequestDeletionResponseCountsCustodiansMin = 0;
+export const previewRecordsRequestDeletionResponseCountsCustodiansMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsRequestsMin = 0;
+export const previewRecordsRequestDeletionResponseCountsRequestsMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsProcessingJobsMin = 0;
+export const previewRecordsRequestDeletionResponseCountsProcessingJobsMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsReviewItemsMin = 0;
+export const previewRecordsRequestDeletionResponseCountsReviewItemsMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsIntakeRecordsMin = 0;
+export const previewRecordsRequestDeletionResponseCountsIntakeRecordsMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsDeliveriesMin = 0;
+export const previewRecordsRequestDeletionResponseCountsDeliveriesMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsSourceFilesMin = 0;
+export const previewRecordsRequestDeletionResponseCountsSourceFilesMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsUploadIntentsMin = 0;
+export const previewRecordsRequestDeletionResponseCountsUploadIntentsMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsReturnedRecordsMin = 0;
+export const previewRecordsRequestDeletionResponseCountsReturnedRecordsMultipleOf = 1;
+
+export const previewRecordsRequestDeletionResponseCountsPreservedProfileLinksRemovedMin = 0;
+export const previewRecordsRequestDeletionResponseCountsPreservedProfileLinksRemovedMultipleOf = 1;
+
+
+
+export const PreviewRecordsRequestDeletionResponse = zod.object({
+  "targetId": zod.string(),
+  "targetName": zod.string(),
+  "targetType": zod.enum(['Custodian', 'Request']),
+  "scope": zod.string(),
+  "fingerprint": zod.string(),
+  "counts": zod.object({
+  "custodians": zod.number().min(previewRecordsRequestDeletionResponseCountsCustodiansMin).multipleOf(previewRecordsRequestDeletionResponseCountsCustodiansMultipleOf),
+  "requests": zod.number().min(previewRecordsRequestDeletionResponseCountsRequestsMin).multipleOf(previewRecordsRequestDeletionResponseCountsRequestsMultipleOf),
+  "processingJobs": zod.number().min(previewRecordsRequestDeletionResponseCountsProcessingJobsMin).multipleOf(previewRecordsRequestDeletionResponseCountsProcessingJobsMultipleOf),
+  "reviewItems": zod.number().min(previewRecordsRequestDeletionResponseCountsReviewItemsMin).multipleOf(previewRecordsRequestDeletionResponseCountsReviewItemsMultipleOf),
+  "intakeRecords": zod.number().min(previewRecordsRequestDeletionResponseCountsIntakeRecordsMin).multipleOf(previewRecordsRequestDeletionResponseCountsIntakeRecordsMultipleOf),
+  "deliveries": zod.number().min(previewRecordsRequestDeletionResponseCountsDeliveriesMin).multipleOf(previewRecordsRequestDeletionResponseCountsDeliveriesMultipleOf),
+  "sourceFiles": zod.number().min(previewRecordsRequestDeletionResponseCountsSourceFilesMin).multipleOf(previewRecordsRequestDeletionResponseCountsSourceFilesMultipleOf),
+  "uploadIntents": zod.number().min(previewRecordsRequestDeletionResponseCountsUploadIntentsMin).multipleOf(previewRecordsRequestDeletionResponseCountsUploadIntentsMultipleOf),
+  "returnedRecords": zod.number().min(previewRecordsRequestDeletionResponseCountsReturnedRecordsMin).multipleOf(previewRecordsRequestDeletionResponseCountsReturnedRecordsMultipleOf),
+  "preservedProfileLinksRemoved": zod.number().min(previewRecordsRequestDeletionResponseCountsPreservedProfileLinksRemovedMin).multipleOf(previewRecordsRequestDeletionResponseCountsPreservedProfileLinksRemovedMultipleOf)
+}),
+  "linkedStage2Requests": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "preserved": zod.array(zod.string()),
+  "blockers": zod.array(zod.string())
 })
 
 

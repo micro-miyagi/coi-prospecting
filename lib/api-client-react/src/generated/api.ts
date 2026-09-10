@@ -66,6 +66,9 @@ import type {
   HealthStatus,
   ListReviewItemsParams,
   ListVendorWorkingListParams,
+  PermanentDeletionConfirmation,
+  PermanentDeletionPreview,
+  PermanentDeletionResult,
   ProfileCoiRecordConnectionInput,
   ProfileReturnedBusinessRecordConnectionInput,
   PublicEntity,
@@ -1113,6 +1116,156 @@ export const useUpdatePublicEntity = <TError = ErrorType<Error>,
       return useMutation(getUpdatePublicEntityMutationOptions(options));
     }
 
+export const getDeletePublicEntityUrl = (id: string,) => {
+
+
+
+
+  return `/api/public-entities/${id}`
+}
+
+/**
+ * Recomputes and locks the deletion scope, then permanently deletes the Custodian and its owned Requests atomically.
+ * @summary Permanently delete a Custodian
+ */
+export const deletePublicEntity = async (id: string,
+    permanentDeletionConfirmation: PermanentDeletionConfirmation, options?: Parameters<typeof customFetch>[1]): Promise<PermanentDeletionResult> => {
+
+  return customFetch<PermanentDeletionResult>(getDeletePublicEntityUrl(id),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(permanentDeletionConfirmation)
+  }
+);}
+
+
+
+
+
+export const getDeletePublicEntityMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePublicEntity>>, TError,{id: string;data: BodyType<PermanentDeletionConfirmation>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePublicEntity>>, TError,{id: string;data: BodyType<PermanentDeletionConfirmation>}, TContext> => {
+
+const mutationKey = ['deletePublicEntity'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePublicEntity>>, {id: string;data: BodyType<PermanentDeletionConfirmation>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  deletePublicEntity(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePublicEntityMutationResult = NonNullable<Awaited<ReturnType<typeof deletePublicEntity>>>
+    export type DeletePublicEntityMutationBody = BodyType<PermanentDeletionConfirmation>
+    export type DeletePublicEntityMutationError = ErrorType<Error>
+
+    /**
+ * @summary Permanently delete a Custodian
+ */
+export const useDeletePublicEntity = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePublicEntity>>, TError,{id: string;data: BodyType<PermanentDeletionConfirmation>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deletePublicEntity>>,
+        TError,
+        {id: string;data: BodyType<PermanentDeletionConfirmation>},
+        TContext
+      > => {
+      return useMutation(getDeletePublicEntityMutationOptions(options));
+    }
+
+export const getPreviewPublicEntityDeletionUrl = (id: string,) => {
+
+
+
+
+  return `/api/public-entities/${id}/deletion-preview`
+}
+
+/**
+ * @summary Preview permanent Custodian deletion
+ */
+export const previewPublicEntityDeletion = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PermanentDeletionPreview> => {
+
+  return customFetch<PermanentDeletionPreview>(getPreviewPublicEntityDeletionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewPublicEntityDeletionQueryKey = (id: string,) => {
+    return [
+    `/api/public-entities/${id}/deletion-preview`
+    ] as const;
+    }
+
+
+export const getPreviewPublicEntityDeletionQueryOptions = <TData = Awaited<ReturnType<typeof previewPublicEntityDeletion>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewPublicEntityDeletion>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewPublicEntityDeletionQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewPublicEntityDeletion>>> = ({ signal }) => previewPublicEntityDeletion(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewPublicEntityDeletion>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type PreviewPublicEntityDeletionQueryResult = NonNullable<Awaited<ReturnType<typeof previewPublicEntityDeletion>>>
+export type PreviewPublicEntityDeletionQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Preview permanent Custodian deletion
+ */
+
+export function usePreviewPublicEntityDeletion<TData = Awaited<ReturnType<typeof previewPublicEntityDeletion>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewPublicEntityDeletion>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getPreviewPublicEntityDeletionQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getImportPublicEntitiesUrl = () => {
 
 
@@ -1771,6 +1924,156 @@ export const useUpdateRecordsRequest = <TError = ErrorType<Error>,
       > => {
       return useMutation(getUpdateRecordsRequestMutationOptions(options));
     }
+
+export const getDeleteRecordsRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}`
+}
+
+/**
+ * Recomputes and locks the deletion scope, then permanently deletes the Request and linked Stage 2 Requests atomically.
+ * @summary Permanently delete a Request
+ */
+export const deleteRecordsRequest = async (id: string,
+    permanentDeletionConfirmation: PermanentDeletionConfirmation, options?: Parameters<typeof customFetch>[1]): Promise<PermanentDeletionResult> => {
+
+  return customFetch<PermanentDeletionResult>(getDeleteRecordsRequestUrl(id),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(permanentDeletionConfirmation)
+  }
+);}
+
+
+
+
+
+export const getDeleteRecordsRequestMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecordsRequest>>, TError,{id: string;data: BodyType<PermanentDeletionConfirmation>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRecordsRequest>>, TError,{id: string;data: BodyType<PermanentDeletionConfirmation>}, TContext> => {
+
+const mutationKey = ['deleteRecordsRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRecordsRequest>>, {id: string;data: BodyType<PermanentDeletionConfirmation>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  deleteRecordsRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRecordsRequestMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRecordsRequest>>>
+    export type DeleteRecordsRequestMutationBody = BodyType<PermanentDeletionConfirmation>
+    export type DeleteRecordsRequestMutationError = ErrorType<Error>
+
+    /**
+ * @summary Permanently delete a Request
+ */
+export const useDeleteRecordsRequest = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecordsRequest>>, TError,{id: string;data: BodyType<PermanentDeletionConfirmation>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRecordsRequest>>,
+        TError,
+        {id: string;data: BodyType<PermanentDeletionConfirmation>},
+        TContext
+      > => {
+      return useMutation(getDeleteRecordsRequestMutationOptions(options));
+    }
+
+export const getPreviewRecordsRequestDeletionUrl = (id: string,) => {
+
+
+
+
+  return `/api/records-requests/${id}/deletion-preview`
+}
+
+/**
+ * @summary Preview permanent Request deletion
+ */
+export const previewRecordsRequestDeletion = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PermanentDeletionPreview> => {
+
+  return customFetch<PermanentDeletionPreview>(getPreviewRecordsRequestDeletionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewRecordsRequestDeletionQueryKey = (id: string,) => {
+    return [
+    `/api/records-requests/${id}/deletion-preview`
+    ] as const;
+    }
+
+
+export const getPreviewRecordsRequestDeletionQueryOptions = <TData = Awaited<ReturnType<typeof previewRecordsRequestDeletion>>, TError = ErrorType<Error>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewRecordsRequestDeletion>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewRecordsRequestDeletionQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewRecordsRequestDeletion>>> = ({ signal }) => previewRecordsRequestDeletion(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewRecordsRequestDeletion>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type PreviewRecordsRequestDeletionQueryResult = NonNullable<Awaited<ReturnType<typeof previewRecordsRequestDeletion>>>
+export type PreviewRecordsRequestDeletionQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Preview permanent Request deletion
+ */
+
+export function usePreviewRecordsRequestDeletion<TData = Awaited<ReturnType<typeof previewRecordsRequestDeletion>>, TError = ErrorType<Error>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewRecordsRequestDeletion>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getPreviewRecordsRequestDeletionQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getCreateOrUpdateRecordsRequestGmailDraftUrl = (id: string,) => {
 

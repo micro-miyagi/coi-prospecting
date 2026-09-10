@@ -12,6 +12,7 @@ import {
 import { createReviewItem } from "./review-items";
 import { enqueueJob } from "../jobs/queue";
 import { STAGE_ONE_GMAIL_INTAKE_JOB_TYPE } from "./gmail-reply-import";
+import { lockGmailMessageRequestLifecycle } from "./request-lifecycle-lock";
 import {
   findPublicRecordsGmailLabel,
   messageMatches,
@@ -360,9 +361,9 @@ export async function scanStageOneGmailReplies(
     if (!requestId) continue;
     await dependencies.beforeCandidateLock?.(messageId);
     const result = await db.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${messageId}, 818202509))`,
-      );
+      if (!(await lockGmailMessageRequestLifecycle(tx, messageId, requestId))) {
+        return null;
+      }
       const [delivery] = await tx
         .select({ id: deliveriesTable.id })
         .from(deliveriesTable)

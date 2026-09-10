@@ -388,12 +388,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "409":
-          description: Public entity already exists
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
     patch:
       operationId: updatePublicEntity
       tags: [public-entities]
@@ -430,6 +424,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deletePublicEntity
+      tags: [public-entities]
+      summary: Permanently delete a Custodian
+      description: Recomputes and locks the deletion scope, then permanently deletes the Custodian and its owned Requests atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PermanentDeletionConfirmation"
+      responses:
+        "200":
+          description: Permanent deletion completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermanentDeletionResult"
+        "400": { description: Invalid confirmation, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: Custodian not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: Scope changed or deletion is blocked, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /public-entities/{id}/deletion-preview:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: previewPublicEntityDeletion
+      tags: [public-entities]
+      summary: Preview permanent Custodian deletion
+      responses:
+        "200":
+          description: Exact current deletion scope
+          content: { application/json: { schema: { $ref: "#/components/schemas/PermanentDeletionPreview" } } }
+        "404": { description: Custodian not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /public-entities/import:
     post:
       operationId: importPublicEntities
@@ -660,12 +690,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "409":
-          description: Duplicate Stage 1 request for the Public Entity and date range
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteRecordsRequest
+      tags: [records-requests]
+      summary: Permanently delete a Request
+      description: Recomputes and locks the deletion scope, then permanently deletes the Request and linked Stage 2 Requests atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PermanentDeletionConfirmation"
+      responses:
+        "200":
+          description: Permanent deletion completed
+          content: { application/json: { schema: { $ref: "#/components/schemas/PermanentDeletionResult" } } }
+        "400": { description: Invalid confirmation, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: Request not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: Scope changed or deletion is blocked, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /records-requests/{id}/deletion-preview:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: previewRecordsRequestDeletion
+      tags: [records-requests]
+      summary: Preview permanent Request deletion
+      responses:
+        "200":
+          description: Exact current deletion scope
+          content: { application/json: { schema: { $ref: "#/components/schemas/PermanentDeletionPreview" } } }
+        "404": { description: Request not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /records-requests/{id}/gmail-draft:
     post:
       summary: Create or update an unsent Gmail draft for an eligible Stage 1 records request
@@ -3232,6 +3289,64 @@ paths:
                 $ref: "#/components/schemas/Error"
 components:
   schemas:
+    PermanentDeletionCounts:
+      type: object
+      additionalProperties: false
+      properties:
+        custodians: { type: number, minimum: 0, multipleOf: 1 }
+        requests: { type: number, minimum: 0, multipleOf: 1 }
+        processingJobs: { type: number, minimum: 0, multipleOf: 1 }
+        reviewItems: { type: number, minimum: 0, multipleOf: 1 }
+        intakeRecords: { type: number, minimum: 0, multipleOf: 1 }
+        deliveries: { type: number, minimum: 0, multipleOf: 1 }
+        sourceFiles: { type: number, minimum: 0, multipleOf: 1 }
+        uploadIntents: { type: number, minimum: 0, multipleOf: 1 }
+        returnedRecords: { type: number, minimum: 0, multipleOf: 1 }
+        preservedProfileLinksRemoved: { type: number, minimum: 0, multipleOf: 1 }
+      required: [custodians, requests, processingJobs, reviewItems, intakeRecords, deliveries, sourceFiles, uploadIntents, returnedRecords, preservedProfileLinksRemoved]
+    PermanentDeletionLinkedRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        name: { type: string }
+      required: [id, name]
+    PermanentDeletionPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        targetId: { type: string }
+        targetName: { type: string }
+        targetType: { type: string, enum: [Custodian, Request] }
+        scope: { type: string }
+        fingerprint: { type: string }
+        counts: { $ref: "#/components/schemas/PermanentDeletionCounts" }
+        linkedStage2Requests:
+          type: array
+          items: { $ref: "#/components/schemas/PermanentDeletionLinkedRequest" }
+        preserved:
+          type: array
+          items: { type: string }
+        blockers:
+          type: array
+          items: { type: string }
+      required: [targetId, targetName, targetType, scope, fingerprint, counts, linkedStage2Requests, preserved, blockers]
+    PermanentDeletionConfirmation:
+      type: object
+      additionalProperties: false
+      properties:
+        confirmed: { type: boolean }
+        scope: { type: string, minLength: 1 }
+        fingerprint: { type: string, minLength: 1 }
+      required: [confirmed, scope, fingerprint]
+    PermanentDeletionResult:
+      type: object
+      additionalProperties: false
+      properties:
+        deleted: { type: boolean }
+        targetId: { type: string }
+        counts: { $ref: "#/components/schemas/PermanentDeletionCounts" }
+      required: [deleted, targetId, counts]
     HealthStatus:
       type: object
       properties:

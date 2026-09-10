@@ -14,6 +14,7 @@ import {
 import { enqueueJob } from "../jobs/queue";
 import { createReviewItem } from "./review-items";
 import { ObjectStorageService } from "./objectStorage";
+import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
 
 export const STAGE_TWO_ATTACHMENT_CONTENT_TYPE = "text/csv";
 export const STAGE_TWO_REVIEW_TYPE = "stage-two-authorization";
@@ -129,7 +130,28 @@ export async function createStageTwoForApprovedVendorList(proposal: Proposal) {
   const filename = `vendor-payee-list-${proposal.recordsRequestId}.csv`;
   const stored = await stageTwoDependencies.store(bytes, hash);
   return db.transaction(async (tx) => {
+    // Request creation takes an FK key-share lock on its Custodian. Acquire it
+    // before the parent lifecycle lock so Custodian deletion and this producer
+    // always use the same custodian-before-request ordering.
+    const [lifecycleEntity] = await tx.select({ id: publicEntitiesTable.id })
+      .from(publicEntitiesTable)
+      .where(eq(publicEntitiesTable.id, origin.publicEntityId))
+      .for("key share");
+    if (!lifecycleEntity) return null;
+    if (!(await lockExistingRequestLifecycle(tx, proposal.recordsRequestId))) {
+      return null;
+    }
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${proposal.recordsRequestId}:${proposal.sourceFileSha256}`}, 1515))`);
+    const [producer] = await tx.select({
+      payload: processingJobsTable.payload,
+    }).from(processingJobsTable).where(and(
+      eq(processingJobsTable.jobType, STAGE_TWO_CREATE_JOB_TYPE),
+      eq(
+        processingJobsTable.idempotencyKey,
+        `${proposal.recordsRequestId}:${proposal.sourceFileSha256}`,
+      ),
+    )).limit(1);
+    if (producer?.payload.deletedStageTwoSource === true) return null;
     const [existing] = await tx.select().from(recordsRequestsTable).where(and(
       eq(recordsRequestsTable.originatingStageOneRequestId, proposal.recordsRequestId),
       eq(recordsRequestsTable.vendorListSourceSha256, proposal.sourceFileSha256),
@@ -211,6 +233,20 @@ function stageTwoJobKey(review: typeof reviewItemsTable.$inferSelect) {
  */
 export async function recoverStageTwoReview(reviewId: string): Promise<StageTwoRecoveryResult> {
   return db.transaction(async (tx) => {
+    const [candidateReview] = await tx.select({
+      relatedRecordId: reviewItemsTable.relatedRecordId,
+      relatedRecordType: reviewItemsTable.relatedRecordType,
+    }).from(reviewItemsTable).where(eq(reviewItemsTable.id, reviewId));
+    if (!candidateReview) {
+      return { review: undefined, reason: "Review item not found.", status: 404 };
+    }
+    if (
+      candidateReview.relatedRecordType === "records_request" &&
+      candidateReview.relatedRecordId &&
+      !(await lockExistingRequestLifecycle(tx, candidateReview.relatedRecordId))
+    ) {
+      return { review: undefined, reason: "The linked Request was deleted.", status: 404 };
+    }
     const [review] = await tx.select().from(reviewItemsTable)
       .where(eq(reviewItemsTable.id, reviewId))
       .for("update", { of: reviewItemsTable });

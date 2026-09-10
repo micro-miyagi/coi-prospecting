@@ -12,10 +12,14 @@ import {
 } from "drizzle-orm";
 import {
   db,
+  deliverySourceFilesTable,
   processingJobsTable,
+  publicEntitiesTable,
+  recordsRequestsTable,
   type ProcessingJob,
   type ProcessingJobStatus,
 } from "@workspace/db";
+import { lockExistingRequestLifecycle } from "../lib/request-lifecycle-lock";
 
 export const DEFAULT_CLAIM_LENGTH_MS = 5 * 60 * 1000;
 export const DEFAULT_RETRY_DELAY_MS = 60 * 1000;
@@ -31,7 +35,9 @@ export interface EnqueueJobInput {
   maxAttempts?: number;
 }
 
-type JobDbExecutor = Pick<typeof db, "insert" | "select">;
+type JobDbExecutor = Pick<typeof db, "insert" | "select"> & {
+  execute?: typeof db.execute;
+};
 
 export interface ClaimJobOptions {
   claimLengthMs?: number;
@@ -85,6 +91,45 @@ export async function enqueueJob(
   const maxAttempts = input.maxAttempts ?? 3;
   assertPositiveInteger(maxAttempts, "maxAttempts");
 
+  if (input.relatedRecordId && executor === db) {
+    return db.transaction((tx) => enqueueJob(input, tx));
+  }
+  if (input.relatedRecordId && executor.execute) {
+    if (input.relatedRecordType === "records_request") {
+      const exists = await lockExistingRequestLifecycle(
+        executor as Pick<typeof db, "execute" | "select">,
+        input.relatedRecordId,
+      );
+      if (!exists) {
+        throw new Error(
+          `Cannot enqueue ${input.jobType}: related records_request ${input.relatedRecordId} no longer exists.`,
+        );
+      }
+    } else {
+      await executor.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${"permanent-delete:" + input.relatedRecordId}, 0))`,
+      );
+    }
+    const relatedTable =
+      input.relatedRecordType === "Public Entity"
+          ? publicEntitiesTable
+          : input.relatedRecordType === "delivery_source_file" ||
+              input.relatedRecordType === "source_file"
+            ? deliverySourceFilesTable
+            : null;
+    if (relatedTable) {
+      const [related] = await executor
+        .select({ id: relatedTable.id })
+        .from(relatedTable)
+        .where(eq(relatedTable.id, input.relatedRecordId))
+        .limit(1);
+      if (!related) {
+        throw new Error(
+          `Cannot enqueue ${input.jobType}: related ${input.relatedRecordType} ${input.relatedRecordId} no longer exists.`,
+        );
+      }
+    }
+  }
   const [inserted] = await executor
     .insert(processingJobsTable)
     .values({

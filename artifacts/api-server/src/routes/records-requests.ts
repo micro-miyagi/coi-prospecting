@@ -20,6 +20,10 @@ import {
   UpdateRecordsRequestResponse,
   StartAutomaticStage1RecordsRequestsResponse,
   PreviewAutomaticStage1RecordsRequestsResponse,
+  DeleteRecordsRequestBody,
+  DeleteRecordsRequestResponse,
+  PreviewRecordsRequestDeletionParams,
+  PreviewRecordsRequestDeletionResponse,
 } from "@workspace/api-zod";
 import {
   db,
@@ -40,6 +44,11 @@ import {
   stageOneRequestConflictMessage,
   Stage1BatchValidationError,
 } from "../lib/stage-one-records-requests";
+import {
+  PermanentDeletionError,
+  permanentlyDelete,
+  previewPermanentDeletion,
+} from "../lib/permanent-deletion";
 
 const router: IRouter = Router();
 
@@ -334,6 +343,47 @@ router.get("/records-requests/:id", async (req, res): Promise<void> => {
   }
 
   res.json(GetRecordsRequestResponse.parse(request));
+});
+
+router.get("/records-requests/:id/deletion-preview", async (req, res): Promise<void> => {
+  const params = PreviewRecordsRequestDeletionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  try {
+    const preview = await previewPermanentDeletion({ type: "Request", id: params.data.id });
+    res.json(PreviewRecordsRequestDeletionResponse.parse(preview));
+  } catch (error) {
+    if (error instanceof PermanentDeletionError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.delete("/records-requests/:id", async (req, res): Promise<void> => {
+  const params = GetRecordsRequestParams.safeParse(req.params);
+  const body = DeleteRecordsRequestBody.safeParse(req.body);
+  if (!params.success || !body.success || body.data.confirmed !== true) {
+    res.status(400).json({ error: "Valid deletion confirmation is required." });
+    return;
+  }
+  try {
+    const result = await permanentlyDelete(
+      { type: "Request", id: params.data.id },
+      body.data,
+    );
+    res.json(DeleteRecordsRequestResponse.parse(result));
+  } catch (error) {
+    if (error instanceof PermanentDeletionError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    req.log.error({ err: error, recordsRequestId: params.data.id }, "Permanent Request deletion failed");
+    res.status(500).json({ error: "Deletion failed. No records were changed." });
+  }
 });
 
 router.patch("/records-requests/:id", async (req, res): Promise<void> => {

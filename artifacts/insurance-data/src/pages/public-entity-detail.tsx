@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarDays, CheckCircle2, Edit3, ExternalLink, Mail, MapPin, PencilLine, UserRound } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CheckCircle2, ExternalLink, Mail, MapPin, PencilLine, UserRound } from 'lucide-react';
 import { Link, useLocation, useParams, useSearch } from 'wouter';
 import {
   getGetPublicEntityQueryKey,
@@ -14,6 +14,7 @@ import type { PublicEntity } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { EntityForm, type EntityFormValues } from '@/components/entity-form';
 import { HelpTooltip } from "@/components/help-tooltip";
+import { PermanentDeleteAction } from '@/components/permanent-delete-action';
 
 function dateLabel(value: string) {
   const date = new Date(value);
@@ -146,7 +147,7 @@ export default function PublicEntityDetail() {
           <Link href="/" className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-back-directory-detail"><ArrowLeft size={14} /> Back to directory</Link>
           <div className="flex items-center gap-3">
             {returnTo && <Link href={returnTo} className="inline-flex items-center gap-2 text-xs text-[#666666] hover:text-[#111111]" data-testid="link-return-to-review-request"><ArrowLeft size={14} /> Return to {returnTo.startsWith('/review-items/') ? 'review' : 'request'}</Link>}
-            {entity && !editing && <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditing(true)} data-testid="button-edit-entity-top"><Edit3 size={14} /> Edit</Button>}
+            {entity && !editing && <PermanentDeleteAction id={entity.id} type="Custodian" onEdit={() => setEditing(true)} />}
           </div>
         </div>
         {isLoading ? <div className="mt-10"><DetailSkeleton /></div> : isError || !entity ? (

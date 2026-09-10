@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   db,
   deliveriesTable,
@@ -16,6 +16,10 @@ import {
   isInboundEligible,
   type ParsedGmailMessage,
 } from "./gmailReplies";
+import {
+  lockExistingRequestLifecycle,
+  lockGmailMessageRequestLifecycle,
+} from "./request-lifecycle-lock";
 import { messageMatches, type GmailReplyRequestMatch } from "./gmail-reply-discovery";
 import { findPublicRecordsGmailLabel } from "./gmail-reply-discovery";
 import { ObjectStorageService } from "./objectStorage";
@@ -282,9 +286,9 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
   }
 
   const delivery = await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${message.id}, 818202509))`,
-    );
+    if (!(await lockGmailMessageRequestLifecycle(tx, message.id, target.id))) {
+      throw new GmailReplyImportError("The selected Request was deleted.", false);
+    }
     const [existing] = await tx
       .select()
       .from(deliveriesTable)
@@ -363,6 +367,9 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
       // Reconcile legacy/interrupted state where the source insert committed but
       // the stage update did not. This must happen before the idempotent skip.
       await db.transaction(async (tx) => {
+        if (!(await lockExistingRequestLifecycle(tx, target.id))) {
+          throw new GmailReplyImportError("The selected Request was deleted.", false);
+        }
         await tx.insert(gmailAttachmentIntakeStagesTable).values({
           id: stageId, gmailMessageId: message.id,
           gmailAttachmentId: attachment.attachmentId,
@@ -394,6 +401,9 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
     }
     if (isObviousSignatureImage(attachment)) continue;
     const stage = await db.transaction(async (tx) => {
+      if (!(await lockExistingRequestLifecycle(tx, target.id))) {
+        throw new GmailReplyImportError("The selected Request was deleted.", false);
+      }
       await tx.insert(gmailAttachmentIntakeStagesTable).values({
         id: stageId, gmailMessageId: message.id,
         gmailAttachmentId: attachment.attachmentId,
@@ -486,6 +496,9 @@ async function importGmailReplyUnlocked(options: ImportGmailReplyOptions) {
         objectPath: stored.objectPath,
       });
       const created = await db.transaction(async (tx) => {
+        if (!(await lockExistingRequestLifecycle(tx, target.id))) {
+          throw new GmailReplyImportError("The selected Request was deleted.", false);
+        }
         const [inserted] = await tx
           .insert(deliverySourceFilesTable)
           .values({

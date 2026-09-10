@@ -18,3 +18,4 @@
 - [Operator recovery and worker leases](operator-recovery-worker-leases.md) — never requeue by clearing a live processing-job claim; wait for its lease to expire.
 - [Wouter path and query hooks](wouter-path-query-hooks.md) — Wouter 3 useLocation returns pathname only; read query flags through useSearch.
 - [COI checkbox evidence safety](coi-checkbox-evidence-safety.md) — checkbox-derived insurance selections need aligned marks or unambiguously affirmative endorsement evidence.
+- [Permanent deletion safety](permanent-deletion-safety.md) — stabilize parent/child discovery before deletion; preserve evidence and suppress exact deleted Stage 2 sources.

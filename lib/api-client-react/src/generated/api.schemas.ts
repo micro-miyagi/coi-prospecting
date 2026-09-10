@@ -5,6 +5,68 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface PermanentDeletionCounts {
+  /** @minimum 0 */
+  custodians: number;
+  /** @minimum 0 */
+  requests: number;
+  /** @minimum 0 */
+  processingJobs: number;
+  /** @minimum 0 */
+  reviewItems: number;
+  /** @minimum 0 */
+  intakeRecords: number;
+  /** @minimum 0 */
+  deliveries: number;
+  /** @minimum 0 */
+  sourceFiles: number;
+  /** @minimum 0 */
+  uploadIntents: number;
+  /** @minimum 0 */
+  returnedRecords: number;
+  /** @minimum 0 */
+  preservedProfileLinksRemoved: number;
+}
+
+export interface PermanentDeletionLinkedRequest {
+  id: string;
+  name: string;
+}
+
+export type PermanentDeletionPreviewTargetType = typeof PermanentDeletionPreviewTargetType[keyof typeof PermanentDeletionPreviewTargetType];
+
+
+export const PermanentDeletionPreviewTargetType = {
+  Custodian: 'Custodian',
+  Request: 'Request',
+} as const;
+
+export interface PermanentDeletionPreview {
+  targetId: string;
+  targetName: string;
+  targetType: PermanentDeletionPreviewTargetType;
+  scope: string;
+  fingerprint: string;
+  counts: PermanentDeletionCounts;
+  linkedStage2Requests: PermanentDeletionLinkedRequest[];
+  preserved: string[];
+  blockers: string[];
+}
+
+export interface PermanentDeletionConfirmation {
+  confirmed: boolean;
+  /** @minLength 1 */
+  scope: string;
+  /** @minLength 1 */
+  fingerprint: string;
+}
+
+export interface PermanentDeletionResult {
+  deleted: boolean;
+  targetId: string;
+  counts: PermanentDeletionCounts;
+}
+
 export interface HealthStatus {
   status: string;
 }

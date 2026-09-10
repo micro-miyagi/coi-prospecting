@@ -17,6 +17,7 @@ import { parseCsvRecords } from "./csv";
 import { readVerifiedSourceFile } from "./source-files";
 import * as XLSX from "xlsx";
 import { enqueueStageTwoCreation } from "./stage-two-records-requests";
+import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
 
 export const VENDOR_LIST_JOB_TYPE = "stage-one-vendor-list";
 export const VENDOR_LIST_REVIEW_TYPE = "stage-one-vendor-list";
@@ -1571,7 +1572,19 @@ export async function approveVendorList(
       throw new VendorListError(reason, 409);
     }
   }
+  const [lifecycleReview] = await db.select({
+    proposedData: reviewItemsTable.proposedData,
+  }).from(reviewItemsTable).where(eq(reviewItemsTable.id, reviewItemId));
+  if (!lifecycleReview) throw new VendorListError("Review item not found", 404);
+  const lifecycleProposal = parseProposal(
+    selectedProposal
+      ? selectedProposal as unknown as Record<string, unknown>
+      : lifecycleReview.proposedData,
+  );
   const resolved = await db.transaction(async (tx) => {
+    if (!(await lockExistingRequestLifecycle(tx, lifecycleProposal.recordsRequestId))) {
+      throw new VendorListError("The linked Request was deleted.", 404);
+    }
     const [review] = await tx
       .select()
       .from(reviewItemsTable)

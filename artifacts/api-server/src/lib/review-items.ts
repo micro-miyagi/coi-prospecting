@@ -21,7 +21,11 @@ export interface CreateReviewItemInput {
   resolvedAt?: Date | null;
 }
 
-type ReviewItemDbExecutor = Pick<typeof db, "insert" | "select">;
+import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
+
+type ReviewItemDbExecutor = Pick<typeof db, "insert" | "select"> & {
+  execute?: typeof db.execute;
+};
 
 function normalizeOptional(value: string | null | undefined) {
   if (value === undefined || value === null) return null;
@@ -39,6 +43,21 @@ export async function createReviewItem(
 ): Promise<ReviewItem> {
   const relatedRecordType = normalizeOptional(input.relatedRecordType);
   const relatedRecordId = normalizeOptional(input.relatedRecordId);
+
+  if (relatedRecordType === "records_request" && relatedRecordId && executor === db) {
+    return db.transaction((tx) => createReviewItem(input, tx));
+  }
+  if (
+    relatedRecordType === "records_request" &&
+    relatedRecordId &&
+    executor.execute &&
+    !(await lockExistingRequestLifecycle(
+      executor as Pick<typeof db, "execute" | "select">,
+      relatedRecordId,
+    ))
+  ) {
+    throw new Error(`Cannot create review: Request ${relatedRecordId} no longer exists.`);
+  }
 
   if ((relatedRecordType === null) !== (relatedRecordId === null)) {
     throw new Error(

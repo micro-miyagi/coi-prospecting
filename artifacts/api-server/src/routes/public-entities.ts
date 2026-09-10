@@ -12,6 +12,10 @@ import {
   UpdatePublicEntityBody,
   UpdatePublicEntityParams,
   UpdatePublicEntityResponse,
+  DeletePublicEntityBody,
+  DeletePublicEntityResponse,
+  PreviewPublicEntityDeletionParams,
+  PreviewPublicEntityDeletionResponse,
 } from "@workspace/api-zod";
 import { db, publicEntitiesTable } from "@workspace/db";
 import {
@@ -20,6 +24,11 @@ import {
   PublicEntityImportValidationError,
 } from "../lib/public-entity-import";
 import { logger } from "../lib/logger";
+import {
+  PermanentDeletionError,
+  permanentlyDelete,
+  previewPermanentDeletion,
+} from "../lib/permanent-deletion";
 
 const router: IRouter = Router();
 
@@ -170,6 +179,47 @@ router.get("/public-entities/:id", async (req, res): Promise<void> => {
   }
 
   res.json(GetPublicEntityResponse.parse(entity));
+});
+
+router.get("/public-entities/:id/deletion-preview", async (req, res): Promise<void> => {
+  const params = PreviewPublicEntityDeletionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  try {
+    const preview = await previewPermanentDeletion({ type: "Custodian", id: params.data.id });
+    res.json(PreviewPublicEntityDeletionResponse.parse(preview));
+  } catch (error) {
+    if (error instanceof PermanentDeletionError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.delete("/public-entities/:id", async (req, res): Promise<void> => {
+  const params = GetPublicEntityParams.safeParse(req.params);
+  const body = DeletePublicEntityBody.safeParse(req.body);
+  if (!params.success || !body.success || body.data.confirmed !== true) {
+    res.status(400).json({ error: "Valid deletion confirmation is required." });
+    return;
+  }
+  try {
+    const result = await permanentlyDelete(
+      { type: "Custodian", id: params.data.id },
+      body.data,
+    );
+    res.json(DeletePublicEntityResponse.parse(result));
+  } catch (error) {
+    if (error instanceof PermanentDeletionError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    req.log.error({ err: error, publicEntityId: params.data.id }, "Permanent Custodian deletion failed");
+    res.status(500).json({ error: "Deletion failed. No records were changed." });
+  }
 });
 
 router.patch("/public-entities/:id", async (req, res): Promise<void> => {
