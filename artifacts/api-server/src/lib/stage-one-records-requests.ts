@@ -24,6 +24,9 @@ import {
 import { logger } from "./logger";
 import { createReviewItem } from "./review-items";
 import { stageTwoGmailInput } from "./stage-two-records-requests";
+import { automaticStageOneDependencies } from "./stage-one-gmail-preparation-lease";
+
+export { automaticStageOneDependencies } from "./stage-one-gmail-preparation-lease";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type SelectionExecutor = Pick<Transaction, "select">;
@@ -68,10 +71,6 @@ export class AutomaticDraftPreparationDeferredError extends Error {
 }
 export const STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE =
   "stage-one.gmail.prepare";
-export const automaticStageOneDependencies = {
-  afterDraftCreateBeforePersistence: async () => {},
-  preparationLeaseTtlMs: 15 * 60 * 1000,
-};
 
 export const stageOneRequestConflictMessage =
   "A Stage 1 request already exists for this Public Entity and date range.";

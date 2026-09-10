@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 import {
   findSentGmailMessage,
+  findSentGmailMessageByCorrelation,
   findGmailDraftsByCorrelation,
   GmailDraftError,
   gmailDraftDependencies,
@@ -129,6 +130,109 @@ test("reconciles only a SENT message with the matching recipient and subject", a
     threadId: "thread-1",
     sentAt: new Date(1788458400000),
   });
+});
+
+test("broad Sent reconciliation paginates and verifies exact headers locally", async () => {
+  const listUrls: string[] = [];
+  const methods: string[] = [];
+  gmailDraftDependencies.fetch = async (input, init) => {
+    const url = String(input);
+    methods.push(init?.method ?? "GET");
+    if (url.includes("/messages?")) {
+      listUrls.push(url);
+      return new Response(JSON.stringify(
+        url.includes("pageToken=next")
+          ? { messages: [{ id: "exact" }] }
+          : { messages: [{ id: "wrong-subject" }], nextPageToken: "next" },
+      ), { status: 200 });
+    }
+    const id = url.match(/\/messages\/([^?]+)/)?.[1];
+    return new Response(JSON.stringify({
+      id,
+      threadId: `thread-${id}`,
+      labelIds: ["SENT"],
+      internalDate: "1788458400000",
+      payload: { headers: [
+        {
+          name: "To",
+          value: "Records <records@example.gov>",
+        },
+        {
+          name: "Subject",
+          value: id === "exact"
+            ? `=?UTF-8?B?${Buffer.from("Approved bro").toString("base64")}?=\r\n\t=?UTF-8?B?${Buffer.from("ad subject").toString("base64")}?=`
+            : "Different subject",
+        },
+      ] },
+    }), { status: 200 });
+  };
+
+  const sent = await findSentGmailMessageByCorrelation({
+    to: "records@example.gov",
+    subject: "Approved broad subject",
+  });
+  assert.equal(sent.kind, "confirmed");
+  assert.equal(sent.kind === "confirmed" ? sent.message.messageId : null, "exact");
+  assert.equal(listUrls.length, 2);
+  const query = new URL(listUrls[0]!, "https://local").searchParams.get("q");
+  assert.equal(query, "in:sent to:records@example.gov");
+  assert.equal(
+    new URL(listUrls[0]!, "https://local").searchParams.get("includeSpamTrash"),
+    "true",
+  );
+  assert.ok(methods.every((method) => method === "GET"), "confirmed Sent evidence causes no draft creation or resend");
+});
+
+test("broad Sent reconciliation marks plausible extra-recipient evidence uncertain", async () => {
+  gmailDraftDependencies.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/messages?")) {
+      return new Response(JSON.stringify({ messages: [{ id: "plausible" }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      id: "plausible",
+      threadId: "thread-plausible",
+      labelIds: ["SENT"],
+      internalDate: "1788458400000",
+      payload: { headers: [
+        { name: "To", value: "records@example.gov, copy@example.gov" },
+        { name: "Subject", value: "Plausible subject" },
+      ] },
+    }), { status: 200 });
+  };
+  assert.deepEqual(await findSentGmailMessageByCorrelation({
+    to: "records@example.gov",
+    subject: "Plausible subject",
+  }), {
+    kind: "uncertain",
+    reason: "A plausible sent message has the expected recipient and subject plus additional recipients.",
+  });
+});
+
+test("broad Sent reconciliation fails closed on multiple exact matches", async () => {
+  gmailDraftDependencies.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/messages?")) {
+      return new Response(JSON.stringify({
+        messages: [{ id: "one" }, { id: "two" }],
+      }), { status: 200 });
+    }
+    const id = url.match(/\/messages\/([^?]+)/)?.[1];
+    return new Response(JSON.stringify({
+      id,
+      threadId: `thread-${id}`,
+      labelIds: ["SENT"],
+      internalDate: "1788458400000",
+      payload: { headers: [
+        { name: "To", value: "records@example.gov" },
+        { name: "Subject", value: "Duplicate subject" },
+      ] },
+    }), { status: 200 });
+  };
+  assert.equal((await findSentGmailMessageByCorrelation({
+    to: "records@example.gov",
+    subject: "Duplicate subject",
+  })).kind, "uncertain");
 });
 
 test("aborts a Gmail request that exceeds the bounded timeout", async () => {

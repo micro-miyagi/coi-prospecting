@@ -130,6 +130,7 @@ function installFakeGmail() {
   let sends = 0;
   Object.assign(gmailDraftOperations, {
     findSent: async (threadId: string) => sent.get(threadId) ?? null,
+    findSentByCorrelation: async () => ({ kind: "absent" }),
     update: async (draftId: string) => ({ draftId, threadId: draftId.replace("DRAFT-", "THREAD-") }),
     send: async (draftId: string) => {
       sends += 1;

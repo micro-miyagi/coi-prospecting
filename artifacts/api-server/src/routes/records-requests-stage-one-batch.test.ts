@@ -77,6 +77,7 @@ before(() => {
     };
   };
   gmailDraftOperations.findSent = async () => null;
+  gmailDraftOperations.findSentByCorrelation = async () => ({ kind: "absent" });
   gmailDraftOperations.send = async (draftId) => {
     fakeSendCount += 1;
     return {

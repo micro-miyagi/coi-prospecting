@@ -22,6 +22,7 @@ import {
 } from "../lib/gmailDrafts";
 import {
   sendStageOneGmailJob,
+  MAX_MISSING_DRAFT_RECOVERIES,
   STAGE_ONE_GMAIL_SEND_JOB_TYPE,
   STAGE_ONE_GMAIL_SEND_DEFAULTS,
   StageOneGmailSendError,
@@ -30,6 +31,7 @@ import {
 import { claimNextJob, enqueueJob } from "../jobs/queue";
 import {
   requireWorkerTestIsolation,
+  runStageOneGmailPreparationWorkerOnce,
   runStageOneGmailWorkerOnce,
   type WorkerTestIsolation,
 } from "../worker";
@@ -46,6 +48,7 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
     threadId: string;
     input: { to: string; subject: string };
   }> = [];
+  readonly broadFindSentInputs: Array<{ to: string; subject: string }> = [];
   nextDraftId = "fake-draft-1";
   nextThreadId = "fake-thread-1";
   createDelayMs = 0;
@@ -56,6 +59,9 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
   sendErrorAfterSending: Error | null = null;
   sendDelayMs = 0;
   sentMessage: ConfirmedSentGmailMessage | null = null;
+  broadSentMessage: ConfirmedSentGmailMessage | null = null;
+  broadUncertainReason: string | null = null;
+  broadFindSentError: Error | null = null;
   nextSentMessage: ConfirmedSentGmailMessage = {
     messageId: `fake-sent-message-${randomUUID()}`,
     threadId: "fake-thread-1",
@@ -96,7 +102,22 @@ class FakeGmailDraftAdapter implements GmailDraftOperations {
     return this.sentMessage;
   };
 
+  findSentByCorrelation = async (input: { to: string; subject: string }) => {
+    this.broadFindSentInputs.push(input);
+    if (this.broadFindSentError) throw this.broadFindSentError;
+    if (this.broadUncertainReason) {
+      return { kind: "uncertain" as const, reason: this.broadUncertainReason };
+    }
+    return this.broadSentMessage
+      ? { kind: "confirmed" as const, message: this.broadSentMessage }
+      : { kind: "absent" as const };
+  };
+
   findDraftByCorrelation = async () => [];
+  buildCorrelationIndex = async () => ({
+    find: () => [],
+    add: () => {},
+  });
 
   send = async (draftId: string) => {
     this.sentDraftIds.push(draftId);
@@ -133,8 +154,10 @@ function installFakeGmail(fake: GmailDraftOperations) {
   gmailDraftOperations.update = fake.update;
   gmailDraftOperations.delete = fake.delete;
   gmailDraftOperations.findSent = fake.findSent;
+  gmailDraftOperations.findSentByCorrelation = fake.findSentByCorrelation;
   gmailDraftOperations.send = fake.send;
   gmailDraftOperations.findDraftByCorrelation = fake.findDraftByCorrelation;
+  gmailDraftOperations.buildCorrelationIndex = fake.buildCorrelationIndex;
 }
 
 function verifyFakeGmailInstalled() {
@@ -144,8 +167,10 @@ function verifyFakeGmailInstalled() {
     gmailDraftOperations.update !== activeFake.update ||
     gmailDraftOperations.delete !== activeFake.delete ||
     gmailDraftOperations.findSent !== activeFake.findSent ||
+    gmailDraftOperations.findSentByCorrelation !== activeFake.findSentByCorrelation ||
     gmailDraftOperations.send !== activeFake.send ||
-    gmailDraftOperations.findDraftByCorrelation !== activeFake.findDraftByCorrelation
+    gmailDraftOperations.findDraftByCorrelation !== activeFake.findDraftByCorrelation ||
+    gmailDraftOperations.buildCorrelationIndex !== activeFake.buildCorrelationIndex
   ) {
     throw new Error("Gmail tests require the complete fake Gmail adapter.");
   }
@@ -1151,7 +1176,7 @@ test("pre-send Gmail uncertainty does not claim delivery", async () => {
   assert.equal(saved.dateSent, null);
 });
 
-test("missing Gmail drafts reset the request safely", async () => {
+test("missing Gmail drafts are not replaced without automatic authorization", async () => {
   const fake = new FakeGmailDraftAdapter();
   fake.updateError = new GmailDraftError("Draft not found", 404);
   installFakeGmail(fake);
@@ -1169,14 +1194,13 @@ test("missing Gmail drafts reset the request safely", async () => {
   assert.equal(fake.createdInputs.length, 0);
 
   const saved = await readRequest(request.id);
-  assert.equal(saved.status, "Draft");
-  assert.equal(saved.gmailDraftId, null);
-  assert.equal(saved.gmailThreadId, null);
-  assert.equal(saved.gmailDraftCreatedAt, null);
-  assert.equal(saved.nextAction, "Create Gmail draft");
+  assert.equal(saved.status, "Ready to send");
+  assert.equal(saved.gmailDraftId, "missing-draft");
+  assert.equal(saved.gmailThreadId, "missing-thread");
+  assert.equal(saved.nextAction, "Send Gmail draft");
 });
 
-test("missing Gmail threads and drafts reset the request safely", async () => {
+test("missing Gmail threads and drafts remain unchanged without automatic authorization", async () => {
   const fake = new FakeGmailDraftAdapter();
   fake.findSentError = new GmailDraftError("Thread not found", 404);
   fake.updateError = new GmailDraftError("Draft not found", 404);
@@ -1197,11 +1221,289 @@ test("missing Gmail threads and drafts reset the request safely", async () => {
   assert.equal(fake.createdInputs.length, 0);
 
   const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Ready to send");
+  assert.equal(saved.gmailDraftId, "missing-draft-and-thread");
+  assert.equal(saved.gmailThreadId, "missing-thread");
+  assert.equal(saved.nextAction, "Send Gmail draft");
+});
+
+test("authorized missing unsent draft is re-prepared once through the durable workflow", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  installFakeGmail(fake);
+  const unrelated = await createRequest({ notes: "must remain unchanged" });
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "authorized-missing-draft",
+    gmailThreadId: "authorized-missing-thread",
+    gmailDraftCreatedAt: new Date("2026-09-01T12:00:00.000Z"),
+    stageOneAutomationStartedAt: new Date("2026-09-01T11:00:00.000Z"),
+    nextAction: "Send Gmail draft",
+  });
+  const settingsBefore = await db.select().from(stageOneGmailSendSettingsTable);
+
+  const outcomes = await Promise.allSettled([
+    sendStageOneGmailJob(request.id),
+    sendStageOneGmailJob(request.id),
+  ]);
+  assert.equal(outcomes.filter((outcome) => outcome.status === "fulfilled").length, 1);
+  assert.equal(fake.sentDraftIds.length, 0);
+  assert.equal(fake.broadFindSentInputs.length, 1);
+
+  const preparationJobs = await db.select().from(processingJobsTable).where(and(
+    eq(processingJobsTable.jobType, "stage-one.gmail.prepare"),
+    eq(processingJobsTable.relatedRecordId, request.id),
+  ));
+  assert.equal(preparationJobs.length, 1, "concurrent recovery must queue one replacement");
+  let saved = await readRequest(request.id);
   assert.equal(saved.status, "Draft");
   assert.equal(saved.gmailDraftId, null);
-  assert.equal(saved.gmailThreadId, null);
-  assert.equal(saved.gmailDraftCreatedAt, null);
-  assert.equal(saved.nextAction, "Create Gmail draft");
+  assert.equal(saved.nextAction, "Prepare replacement Gmail draft");
+
+  fake.updateError = null;
+  await runStageOneGmailPreparationWorkerOnce({
+    jobIds: [preparationJobs[0]!.id],
+    testIsolation: workerTestIsolation,
+    workerId: `TEST-RECOVERY-PREP-${randomUUID()}`,
+  });
+  saved = await readRequest(request.id);
+  assert.equal(saved.status, "Ready to send");
+  assert.equal(saved.gmailDraftId, fake.nextDraftId);
+  assert.equal(fake.createdInputs.length, 1);
+  assert.equal(fake.sentDraftIds.length, 0, "preparation never sends");
+
+  const [replacementSendJob] = await db.select().from(processingJobsTable).where(and(
+    eq(processingJobsTable.jobType, STAGE_ONE_GMAIL_SEND_JOB_TYPE),
+    eq(processingJobsTable.relatedRecordId, request.id),
+  ));
+  assert.ok(replacementSendJob);
+  const workerOptions = {
+    jobIds: [replacementSendJob.id],
+    testIsolation: workerTestIsolation,
+    settingsOverride: {
+      paused: false,
+      dailyLimit: 1000,
+      sendingDays: [],
+      windowStart: "00:00",
+      windowEnd: "23:59",
+      minimumSpacingMinutes: 0,
+    },
+    pauseQueue: async () => {},
+  };
+  await runStageOneGmailWorkerOnce(workerOptions);
+  await runStageOneGmailWorkerOnce(workerOptions);
+  assert.equal(fake.createdInputs.length, 1, "repeated processing does not duplicate drafts");
+  assert.equal(fake.sentDraftIds.length, 1, "replacement send job is idempotent");
+  assert.equal((await readRequest(request.id)).status, "Sent");
+  assert.deepEqual(await db.select().from(stageOneGmailSendSettingsTable), settingsBefore);
+  assert.equal((await readRequest(unrelated.id)).notes, "must remain unchanged");
+});
+
+test("missing-draft recovery preserves an active preparation lease", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  installFakeGmail(fake);
+  const preparingAt = new Date();
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "leased-missing-draft",
+    gmailThreadId: "leased-missing-thread",
+    stageOneAutomationStartedAt: new Date(),
+    stageOneAutomationPreparingAt: preparingAt,
+    stageOneAutomationPreparationOwner: "ACTIVE-PREPARATION-OWNER",
+  });
+
+  await assert.rejects(
+    sendStageOneGmailJob(request.id),
+    (error: unknown) =>
+      error instanceof StageOneGmailSendError && error.requiresReview,
+  );
+  const saved = await readRequest(request.id);
+  assert.equal(saved.gmailDraftId, "leased-missing-draft");
+  assert.deepEqual(saved.stageOneAutomationPreparingAt, preparingAt);
+  assert.equal(saved.stageOneAutomationPreparationOwner, "ACTIVE-PREPARATION-OWNER");
+  assert.equal(fake.updatedInputs.length, 0);
+  assert.equal(fake.broadFindSentInputs.length, 0);
+  assert.equal((await db.select().from(processingJobsTable).where(and(
+    eq(processingJobsTable.jobType, "stage-one.gmail.prepare"),
+    eq(processingJobsTable.relatedRecordId, request.id),
+  ))).length, 0);
+});
+
+test("worker completes the obsolete send only after queuing its unique replacement preparation", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "worker-missing-draft",
+    gmailThreadId: "worker-missing-thread",
+    stageOneAutomationStartedAt: new Date(),
+  });
+  const obsoleteSend = await enqueueJob({
+    jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+    idempotencyKey: `TEST-MISSING-WORKER-${randomUUID()}`,
+    relatedRecordType: "records_request",
+    relatedRecordId: request.id,
+  });
+  jobIds.add(obsoleteSend.id);
+  await runStageOneGmailWorkerOnce({
+    jobIds: [obsoleteSend.id],
+    testIsolation: workerTestIsolation,
+    settingsOverride: {
+      paused: false,
+      dailyLimit: 1000,
+      sendingDays: [],
+      windowStart: "00:00",
+      windowEnd: "23:59",
+      minimumSpacingMinutes: 0,
+    },
+    pauseQueue: async () => {},
+  });
+  const [completed] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.id, obsoleteSend.id));
+  assert.equal(completed?.status, "Completed");
+  const replacements = await db.select().from(processingJobsTable).where(and(
+    eq(processingJobsTable.jobType, "stage-one.gmail.prepare"),
+    eq(processingJobsTable.relatedRecordId, request.id),
+  ));
+  assert.equal(replacements.length, 1);
+  assert.equal(
+    replacements[0]?.idempotencyKey,
+    `${request.id}:missing-draft:worker-missing-draft`,
+  );
+  assert.equal(replacements[0]?.status, "Pending");
+  assert.equal(fake.sentDraftIds.length, 0);
+});
+
+test("attention-marked automatic request cannot enqueue missing-draft recovery", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  installFakeGmail(fake);
+  const attentionAt = new Date("2026-09-02T12:00:00.000Z");
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "attention-missing-draft",
+    gmailThreadId: "attention-missing-thread",
+    stageOneAutomationStartedAt: new Date(),
+    stageOneAutomationAttentionAt: attentionAt,
+    nextAction: "Review automatic Gmail draft outcome",
+  });
+
+  await assert.rejects(
+    sendStageOneGmailJob(request.id),
+    (error: unknown) =>
+      error instanceof StageOneGmailSendError && error.requiresReview,
+  );
+  const saved = await readRequest(request.id);
+  assert.deepEqual(saved.stageOneAutomationAttentionAt, attentionAt);
+  assert.equal(saved.gmailDraftId, "attention-missing-draft");
+  assert.equal(saved.nextAction, "Review automatic Gmail draft outcome");
+  assert.equal(fake.updatedInputs.length, 0);
+  assert.equal((await db.select().from(processingJobsTable).where(and(
+    eq(processingJobsTable.jobType, "stage-one.gmail.prepare"),
+    eq(processingJobsTable.relatedRecordId, request.id),
+  ))).length, 0);
+});
+
+test("broad sent reconciliation records confirmed delivery without resend", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  fake.broadSentMessage = {
+    messageId: `BROAD-SENT-${randomUUID()}`,
+    threadId: `BROAD-THREAD-${randomUUID()}`,
+    sentAt: new Date("2026-09-04T15:00:00.000Z"),
+  };
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "sent-missing-draft",
+    gmailThreadId: "sent-old-thread",
+    stageOneAutomationStartedAt: new Date(),
+  });
+
+  await sendStageOneGmailJob(request.id);
+  const saved = await readRequest(request.id);
+  assert.equal(saved.status, "Sent");
+  assert.equal(saved.gmailSentMessageId, fake.broadSentMessage.messageId);
+  assert.equal(saved.gmailThreadId, fake.broadSentMessage.threadId);
+  assert.equal(fake.sentDraftIds.length, 0);
+  const recoveryJobs = await db.select().from(processingJobsTable).where(and(
+    eq(processingJobsTable.jobType, "stage-one.gmail.prepare"),
+    eq(processingJobsTable.relatedRecordId, request.id),
+  ));
+  assert.equal(recoveryJobs.length, 0);
+});
+
+test("plausible extra-recipient Sent evidence goes to review and pauses without sending", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  fake.broadUncertainReason =
+    "A plausible sent message has the expected recipient and subject plus additional recipients.";
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "uncertain-missing-draft",
+    gmailThreadId: "uncertain-missing-thread",
+    stageOneAutomationStartedAt: new Date(),
+  });
+  const job = await enqueueJob({
+    jobType: STAGE_ONE_GMAIL_SEND_JOB_TYPE,
+    idempotencyKey: `TEST-MISSING-UNCERTAIN-${randomUUID()}`,
+    relatedRecordType: "records_request",
+    relatedRecordId: request.id,
+  });
+  jobIds.add(job.id);
+  let pauses = 0;
+  await runStageOneGmailWorkerOnce({
+    jobIds: [job.id],
+    testIsolation: workerTestIsolation,
+    settingsOverride: {
+      paused: false,
+      dailyLimit: 1000,
+      sendingDays: [],
+      windowStart: "00:00",
+      windowEnd: "23:59",
+      minimumSpacingMinutes: 0,
+    },
+    pauseQueue: async () => { pauses += 1; },
+  });
+  assert.equal(pauses, 1);
+  assert.equal(fake.sentDraftIds.length, 0);
+  const reviews = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.processingJobId, job.id));
+  assert.equal(reviews.length, 1);
+  assert.equal((await readRequest(request.id)).gmailDraftId, "uncertain-missing-draft");
+});
+
+test("missing-draft automatic recovery is capped", async () => {
+  const fake = new FakeGmailDraftAdapter();
+  fake.updateError = new GmailDraftError("Draft not found", 404);
+  installFakeGmail(fake);
+  const request = await createRequest({
+    status: "Ready to send",
+    gmailDraftId: "capped-missing-draft",
+    gmailThreadId: "capped-missing-thread",
+    stageOneAutomationStartedAt: new Date(),
+  });
+  for (let index = 0; index < MAX_MISSING_DRAFT_RECOVERIES; index += 1) {
+    await enqueueJob({
+      jobType: "stage-one.gmail.prepare",
+      idempotencyKey: `${request.id}:prior-recovery:${index}`,
+      relatedRecordType: "records_request",
+      relatedRecordId: request.id,
+      payload: { requestId: request.id, recoveryReason: "missing-draft" },
+    });
+  }
+  await assert.rejects(
+    sendStageOneGmailJob(request.id),
+    (error: unknown) =>
+      error instanceof StageOneGmailSendError &&
+      error.requiresReview &&
+      error.message.includes("after 3 automatic recoveries"),
+  );
+  assert.equal(fake.sentDraftIds.length, 0);
+  assert.equal((await readRequest(request.id)).gmailDraftId, "capped-missing-draft");
 });
 
 test("existing sent evidence blocks edits and re-sends", async () => {

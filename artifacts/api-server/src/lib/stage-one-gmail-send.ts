@@ -1,14 +1,19 @@
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   db,
+  processingJobsTable,
   recordsRequestsTable,
   stageOneGmailSendSettingsTable,
   STAGE_ONE_GMAIL_SEND_SETTINGS_ID,
 } from "@workspace/db";
 import { GmailDraftError, gmailDraftOperations, type GmailDraftAttachment } from "./gmailDrafts";
 import { stageTwoGmailInput } from "./stage-two-records-requests";
+import { enqueueJob } from "../jobs/queue";
+import { automaticStageOneDependencies } from "./stage-one-gmail-preparation-lease";
 
 export const STAGE_ONE_GMAIL_SEND_JOB_TYPE = "stage-one.gmail.send";
+const STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE = "stage-one.gmail.prepare";
+export const MAX_MISSING_DRAFT_RECOVERIES = 3;
 export const STAGE_ONE_GMAIL_SEND_DEFAULTS = {
   id: STAGE_ONE_GMAIL_SEND_SETTINGS_ID,
   paused: true,
@@ -79,6 +84,19 @@ function eligible(request: typeof recordsRequestsTable.$inferSelect) {
     isValidStageOneRecipient(request.recipientEmail);
 }
 
+function automaticRecoveryAuthorized(
+  request: typeof recordsRequestsTable.$inferSelect,
+) {
+  return request.stage === "Stage 1"
+    ? Boolean(request.stageOneAutomationStartedAt)
+    : request.stage === "Stage 2"
+      ? Boolean(
+          request.stageTwoAutomationAuthorizedAt &&
+            request.originatingStageOneRequestId,
+        )
+      : false;
+}
+
 /** Worker-only side effect: reconciles first, then sends an approved draft. */
 export async function sendStageOneGmailJob(requestId: string) {
   let attempted = false;
@@ -97,6 +115,24 @@ export async function sendStageOneGmailJob(requestId: string) {
       const [request] = await tx.select().from(recordsRequestsTable)
         .where(eq(recordsRequestsTable.id, requestId)).for("update", { of: recordsRequestsTable });
       if (!request || !eligible(request)) throw new StageOneGmailSendError("Request is no longer eligible for controlled Gmail sending.", false);
+      if (request.stageOneAutomationAttentionAt) {
+        throw new StageOneGmailSendError(
+          "This automatic request is marked for attention and cannot recover without review.",
+          false,
+          true,
+        );
+      }
+      if (
+        request.stageOneAutomationPreparingAt &&
+        Date.now() - request.stageOneAutomationPreparingAt.getTime() <
+          automaticStageOneDependencies.preparationLeaseTtlMs
+      ) {
+        throw new StageOneGmailSendError(
+          "Automatic Gmail draft preparation is already in progress; recovery was not started.",
+          false,
+          true,
+        );
+      }
       const input = request.stage === "Stage 2"
         ? await stageTwoGmailInput({ ...request, recipientEmail: request.recipientEmail! })
         : stageOneGmailInput({ ...request, recipientEmail: request.recipientEmail! });
@@ -113,25 +149,106 @@ export async function sendStageOneGmailJob(requestId: string) {
           refreshed = await gmailDraftOperations.update(request.gmailDraftId!, input);
         } catch (error) {
           if (error instanceof GmailDraftError && error.status === 404) {
-            await tx.update(recordsRequestsTable).set({ gmailDraftId: null, gmailThreadId: null, gmailDraftCreatedAt: null, status: "Draft", nextAction: "Create Gmail draft" }).where(eq(recordsRequestsTable.id, request.id));
-            return { kind: "missing" as const };
+            let broadlySent;
+            try {
+              broadlySent = await gmailDraftOperations.findSentByCorrelation(input);
+            } catch (reconcileError) {
+              throw new StageOneGmailSendError(
+                reconcileError instanceof GmailDraftError &&
+                    [401, 403, 429].includes(reconcileError.status)
+                  ? `Gmail request blocked (${reconcileError.status}).`
+                  : "The approved Gmail draft is missing and Gmail Sent could not be reconciled safely.",
+                false,
+                true,
+              );
+            }
+            if (broadlySent.kind === "uncertain") {
+              throw new StageOneGmailSendError(
+                broadlySent.reason,
+                false,
+                true,
+              );
+            }
+            if (broadlySent.kind === "confirmed") {
+              sent = broadlySent.message;
+            } else {
+              if (!automaticRecoveryAuthorized(request)) {
+                throw new StageOneGmailSendError(
+                  "The approved Gmail draft is missing and automatic replacement is not authorized.",
+                  false,
+                  true,
+                );
+              }
+              const [recoveryCount] = await tx.select({
+                count: sql<number>`count(*)::int`,
+              }).from(processingJobsTable).where(and(
+                eq(processingJobsTable.jobType, STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE),
+                eq(processingJobsTable.relatedRecordId, request.id),
+                sql`${processingJobsTable.payload}->>'recoveryReason' = 'missing-draft'`,
+              ));
+              const nextRecovery = (recoveryCount?.count ?? 0) + 1;
+              if (nextRecovery > MAX_MISSING_DRAFT_RECOVERIES) {
+                throw new StageOneGmailSendError(
+                  `The approved Gmail draft is missing after ${MAX_MISSING_DRAFT_RECOVERIES} automatic recoveries.`,
+                  false,
+                  true,
+                );
+              }
+              await tx.update(recordsRequestsTable).set({
+                gmailDraftId: null,
+                gmailThreadId: null,
+                gmailDraftCreatedAt: null,
+                stageOneAutomationPreparingAt: null,
+                stageOneAutomationPreparationOwner: null,
+                status: "Draft",
+                nextAction: "Prepare replacement Gmail draft",
+              }).where(and(
+                eq(recordsRequestsTable.id, request.id),
+                eq(recordsRequestsTable.gmailDraftId, request.gmailDraftId!),
+              ));
+              const preparation = await enqueueJob({
+                jobType: STAGE_ONE_GMAIL_PREPARATION_JOB_TYPE,
+                idempotencyKey: `${request.id}:missing-draft:${request.gmailDraftId}`,
+                relatedRecordType: "records_request",
+                relatedRecordId: request.id,
+                payload: {
+                  requestId: request.id,
+                  recoveryReason: "missing-draft",
+                  missingDraftId: request.gmailDraftId,
+                  recoveryNumber: nextRecovery,
+                },
+                maxAttempts: 10,
+              }, tx);
+              return {
+                kind: "replacement-queued" as const,
+                requestId: request.id,
+                preparationJobId: preparation.id,
+                recoveryNumber: nextRecovery,
+                sentMessageId: undefined,
+                sentAt: undefined,
+              };
+            }
           }
-          throw gmailReviewError(error, "Gmail draft could not be refreshed safely.");
+          if (!sent) {
+            throw gmailReviewError(error, "Gmail draft could not be refreshed safely.");
+          }
         }
-        reconciliation = { threadId: refreshed.threadId, input };
-        await tx.update(recordsRequestsTable).set({ gmailThreadId: refreshed.threadId }).where(eq(recordsRequestsTable.id, request.id));
-        if (refreshed.threadId !== request.gmailThreadId) {
+        if (refreshed) {
+          reconciliation = { threadId: refreshed.threadId, input };
+          await tx.update(recordsRequestsTable).set({ gmailThreadId: refreshed.threadId }).where(eq(recordsRequestsTable.id, request.id));
+        }
+        if (refreshed && refreshed.threadId !== request.gmailThreadId) {
           try { sent = await gmailDraftOperations.findSent(refreshed.threadId, input); }
           catch (error) { throw gmailReviewError(error, "Gmail Sent could not be checked safely."); }
         }
         if (!sent) {
           attempted = true;
           try {
-            sent = await gmailDraftOperations.send(refreshed.draftId);
+            sent = await gmailDraftOperations.send(refreshed!.draftId);
             await stageOneGmailSendDependencies.afterSendBeforePersistence();
           }
           catch (error) {
-            try { sent = await gmailDraftOperations.findSent(refreshed.threadId, input); }
+            try { sent = await gmailDraftOperations.findSent(refreshed!.threadId, input); }
             catch (reconcileError) { throw gmailReviewError(reconcileError, "Gmail send outcome is uncertain; review Gmail Sent."); }
             if (!sent) throw gmailReviewError(error, "Gmail send outcome is uncertain; review Gmail Sent.");
           }
@@ -151,11 +268,8 @@ export async function sendStageOneGmailJob(requestId: string) {
       if (!updated.length) throw new StageOneGmailSendError("Sent Gmail delivery could not be persisted safely.", false, true);
       return { requestId, sentMessageId: sent.messageId, sentAt: sent.sentAt.toISOString() };
     });
-    if (result.kind === "missing") {
-      throw new StageOneGmailSendError(
-        "The approved Gmail draft no longer exists.",
-        false,
-      );
+    if ("kind" in result && result.kind === "replacement-queued") {
+      return result;
     }
     await stageOneGmailSendDependencies.afterSendTransactionCommit();
     return result;

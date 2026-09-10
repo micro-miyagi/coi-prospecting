@@ -42,6 +42,11 @@ type GmailThreadResponse = {
   messages?: GmailMessageResponse[];
 };
 
+type GmailMessageListResponse = {
+  messages?: Array<{ id?: string }>;
+  nextPageToken?: string;
+};
+
 const connectorFetch = new ReplitConnectors().createProxyFetch(CONNECTOR_NAME);
 
 export const gmailDraftDependencies: {
@@ -57,6 +62,11 @@ export type ConfirmedSentGmailMessage = {
   threadId: string;
   sentAt: Date;
 };
+
+export type BroadSentGmailReconciliation =
+  | { kind: "confirmed"; message: ConfirmedSentGmailMessage }
+  | { kind: "absent" }
+  | { kind: "uncertain"; reason: string };
 
 export type GmailDraftCorrelation = {
   draftId: string;
@@ -324,6 +334,44 @@ function gmailHeader(
     ?.value?.trim() ?? null;
 }
 
+function decodeRfc2047Word(charset: string, encoding: string, value: string) {
+  if (!/^utf-?8$/i.test(charset) && !/^us-ascii$/i.test(charset)) return null;
+  try {
+    if (encoding.toLowerCase() === "b") {
+      return Buffer.from(value, "base64").toString("utf8");
+    }
+    const bytes = value.replaceAll("_", " ").replace(
+      /=([0-9a-f]{2})/gi,
+      (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+    return Buffer.from(bytes, "binary").toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+function normalizedSubject(value: string | null): string | null {
+  if (!value) return null;
+  let undecodable = false;
+  // RFC 2047 requires linear whitespace between adjacent encoded words to be
+  // ignored. Join them before decoding so a token split across folded words
+  // cannot be mistaken for a different subject.
+  const joinedEncodedWords = value.replace(/(\?=)[\t \r\n]+(?==\?)/g, "$1");
+  const decoded = joinedEncodedWords.replace(
+    /=\?([^?]+)\?([bq])\?([^?]*)\?=/gi,
+    (word, charset: string, encoding: string, content: string) => {
+      const result = decodeRfc2047Word(charset, encoding, content);
+      if (result === null) {
+        undecodable = true;
+        return word;
+      }
+      return result;
+    },
+  );
+  if (undecodable || /=\?[^?]+\?[bq]\?[^?]*\?=/i.test(decoded)) return null;
+  return decoded.replace(/\s+/g, " ").trim();
+}
+
 function includesRecipient(value: string | null, recipient: string): boolean {
   if (!value) return false;
   const addresses = value.match(
@@ -357,7 +405,7 @@ function confirmedSentMessage(
     !message.threadId ||
     !message.labelIds?.includes("SENT") ||
     !Number.isFinite(internalDate) ||
-    gmailHeader(message, "subject") !== input.subject ||
+    normalizedSubject(gmailHeader(message, "subject")) !== normalizedSubject(input.subject) ||
     !includesRecipient(gmailHeader(message, "to"), input.to)
   ) {
     return null;
@@ -382,6 +430,94 @@ export async function findSentGmailMessage(
     if (confirmed) return confirmed;
   }
   return null;
+}
+
+/**
+ * Reconciles a missing draft without relying on its saved thread. Gmail search
+ * only narrows the candidates; every result is fetched and checked locally.
+ * A complete bounded scan is required before absence is returned.
+ */
+export async function findSentGmailMessageByCorrelation(
+  input: { to: string; subject: string },
+): Promise<BroadSentGmailReconciliation> {
+  const maximumPages = 1_000;
+  const maximumMessages = 10_000;
+  const maximumDurationMs = 5 * 60 * 1000;
+  const detailConcurrency = 15;
+  const startedAt = Date.now();
+  const matches = new Map<string, ConfirmedSentGmailMessage>();
+  let inspected = 0;
+  let pageToken: string | undefined;
+  const query = encodeURIComponent(`in:sent to:${input.to}`);
+
+  for (let page = 0; page < maximumPages; page += 1) {
+    if (Date.now() - startedAt > maximumDurationMs) {
+      throw new GmailDraftError("Gmail Sent reconciliation exceeded its time safety limit.", 409);
+    }
+    const response = await gmailRequest<GmailMessageListResponse>(
+      `/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${query}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
+      "GET",
+    );
+    if ((response?.messages ?? []).some((message) => !message.id)) {
+      return { kind: "uncertain", reason: "Gmail Sent returned an incomplete message reference." };
+    }
+    const ids = (response?.messages ?? []).map((message) => message.id!);
+    inspected += ids.length;
+    if (inspected > maximumMessages) {
+      throw new GmailDraftError("Gmail Sent reconciliation exceeded its mailbox safety limit.", 409);
+    }
+    for (let offset = 0; offset < ids.length; offset += detailConcurrency) {
+      const details = await Promise.all(ids.slice(offset, offset + detailConcurrency).map(
+        (id) => gmailRequest<GmailMessageResponse>(
+          `/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`,
+          "GET",
+        ),
+      ));
+      for (const message of details) {
+        if (
+          !message?.id ||
+          !message.threadId ||
+          !message.labelIds ||
+          !Number.isFinite(Number(message.internalDate)) ||
+          !gmailHeader(message, "to") ||
+          !gmailHeader(message, "subject")
+        ) {
+          return { kind: "uncertain", reason: "A Gmail Sent candidate could not be inspected completely." };
+        }
+        if (!message.labelIds.includes("SENT")) {
+          return { kind: "uncertain", reason: "Gmail returned a non-Sent candidate during Sent reconciliation." };
+        }
+        const subject = normalizedSubject(gmailHeader(message, "subject"));
+        if (subject === null) {
+          return { kind: "uncertain", reason: "A Gmail Sent candidate subject could not be decoded safely." };
+        }
+        if (subject !== normalizedSubject(input.subject)) continue;
+        if (!includesRecipient(gmailHeader(message, "to"), input.to)) continue;
+        if (!isExactRecipient(gmailHeader(message, "to"), input.to)) {
+          return {
+            kind: "uncertain",
+            reason: "A plausible sent message has the expected recipient and subject plus additional recipients.",
+          };
+        }
+        const confirmed = confirmedSentMessage(message, input);
+        if (confirmed) {
+          matches.set(confirmed.messageId, confirmed);
+        }
+      }
+    }
+    pageToken = response?.nextPageToken;
+    if (!pageToken) {
+      if (matches.size > 1) {
+        return {
+          kind: "uncertain",
+          reason: "Multiple matching Gmail Sent messages make recovery uncertain.",
+        };
+      }
+      const message = matches.values().next().value;
+      return message ? { kind: "confirmed", message } : { kind: "absent" };
+    }
+  }
+  throw new GmailDraftError("Gmail Sent reconciliation exceeded its page safety limit.", 409);
 }
 
 export async function sendGmailDraft(
@@ -415,6 +551,7 @@ export interface GmailDraftOperations {
   update: typeof updateGmailDraft;
   delete: typeof deleteGmailDraft;
   findSent: typeof findSentGmailMessage;
+  findSentByCorrelation: typeof findSentGmailMessageByCorrelation;
   send: typeof sendGmailDraft;
   findDraftByCorrelation: typeof findGmailDraftsByCorrelation;
   buildCorrelationIndex?: typeof buildGmailDraftCorrelationIndex;
@@ -425,6 +562,7 @@ export const gmailDraftOperations: GmailDraftOperations = {
   update: updateGmailDraft,
   delete: deleteGmailDraft,
   findSent: findSentGmailMessage,
+  findSentByCorrelation: findSentGmailMessageByCorrelation,
   send: sendGmailDraft,
   findDraftByCorrelation: findGmailDraftsByCorrelation,
   buildCorrelationIndex: buildGmailDraftCorrelationIndex,

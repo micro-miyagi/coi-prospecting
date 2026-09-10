@@ -114,6 +114,7 @@ function installFakes() {
     },
     delete: async () => {},
     findSent: async (threadId: string) => sentMessages.get(threadId) ?? null,
+    findSentByCorrelation: async () => ({ kind: "absent" }),
     send: async (draftId: string) => {
       const threadId = `fake-thread-${draftId.replace("fake-draft-", "")}`;
       const sent = {
