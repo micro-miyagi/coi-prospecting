@@ -185,7 +185,7 @@ test("Dashboard uses requested metrics, compact engine control, and 10-item limi
   assert.match(queueSrc, /Manage engine on Dashboard/);
 });
 
-test("App shell uses requested dimensions and active states", () => {
+test("App shell uses requested dimensions, grouped navigation, and active states", () => {
   const shellSrc = fs.readFileSync(new URL("./components/app-shell.tsx", import.meta.url), "utf-8");
   assert.match(shellSrc, /w-\[240px\]/);
   assert.match(shellSrc, /h-\[60px\]/);
@@ -235,17 +235,41 @@ test("App shell uses requested dimensions and active states", () => {
   assert.doesNotMatch(shellSrc, />MC</);
   assert.match(shellSrc, /const NavContent/);
   assert.match(shellSrc, /href="\/public-entities".*navItemClass\(isCustodians\)/);
-  assert.match(shellSrc, /href="\/records-requests".*navItemClass\(isRequests\)/);
-  assert.doesNotMatch(shellSrc, /navChildClass/);
+  assert.match(shellSrc, /href="\/review-items".*navItemClass\(isReview\)/);
+  assert.match(shellSrc, /href="\/commercial-risk-profiles".*navItemClass\(isRisk \|\| isCOIs\)/);
+  assert.doesNotMatch(shellSrc, /href="\/coi-records".*aria-label="Primary navigation"/);
+  assert.match(shellSrc, />Data Sources<\/div>/);
+  assert.match(shellSrc, /href="\/records-requests".*navChildClass\(isPublicRecords\)/);
+  assert.match(shellSrc, /href="\/web-scraping".*navChildClass\(isWebScraping\)/);
+  assert.match(shellSrc, /href="\/clay".*navChildClass\(isClay\)/);
+  assert.match(shellSrc, /location\.startsWith\("\/deliveries"\)/);
 });
 
-test("App keeps Home and Custodian route mapping", () => {
+test("App keeps existing routes and adds source placeholders", () => {
   const appSrc = fs.readFileSync(new URL("./App.tsx", import.meta.url), "utf-8");
   assert.match(appSrc, /<Route path="\/" component=\{Home\}/);
   assert.match(
     appSrc,
     /<Route path="\/public-entities" component=\{PublicEntitiesList\}/,
   );
+  assert.match(appSrc, /<Route path="\/records-requests" component=\{RecordsRequestsList\}/);
+  assert.match(appSrc, /<Route path="\/coi-records" component=\{CoiRecordsList\}/);
+  assert.match(appSrc, /<Route path="\/web-scraping"><DataSourcePlaceholder title="Web Scraping"/);
+  assert.match(appSrc, /<Route path="\/clay"><DataSourcePlaceholder title="Clay"/);
+});
+
+test("Public Records and Risk Profiles reuse existing request and COI pages", () => {
+  const requestsSrc = fs.readFileSync(new URL("./pages/records-requests-list.tsx", import.meta.url), "utf-8");
+  const riskSrc = fs.readFileSync(new URL("./pages/commercial-risk-profiles-list.tsx", import.meta.url), "utf-8");
+  const coiSrc = fs.readFileSync(new URL("./pages/coi-records-list.tsx", import.meta.url), "utf-8");
+  const sectionNavSrc = fs.readFileSync(new URL("./components/risk-profiles-section-nav.tsx", import.meta.url), "utf-8");
+  assert.match(requestsSrc, /data-testid="heading-records-requests">Public Records<\/h1>/);
+  assert.match(requestsSrc, /Add request<\/Button>/);
+  assert.match(riskSrc, /<RiskProfilesSectionNav \/>/);
+  assert.match(coiSrc, /<RiskProfilesSectionNav \/>/);
+  assert.match(sectionNavSrc, /href="\/commercial-risk-profiles"/);
+  assert.match(sectionNavSrc, /href="\/coi-records"/);
+  assert.match(sectionNavSrc, /location\.startsWith\('\/coi-records'\)/);
 });
 
 test("shared primitives use rounded-md corners", () => {

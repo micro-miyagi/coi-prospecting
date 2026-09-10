@@ -31,6 +31,7 @@ import CommercialRiskProfileNew from '@/pages/commercial-risk-profile-new';
 import CommercialRiskProfileDetail from '@/pages/commercial-risk-profile-detail';
 import ReviewItemsList from '@/pages/review-items-list';
 import ReviewItemDetail from '@/pages/review-item-detail';
+import { DataSourcePlaceholder } from '@/pages/data-source-placeholder';
 import {
   Route,
   Switch,
@@ -71,6 +72,8 @@ function Router() {
           <Route path="/commercial-risk-profiles/:id" component={CommercialRiskProfileDetail} />
           <Route path="/review-items" component={ReviewItemsList} />
           <Route path="/review-items/:id" component={ReviewItemDetail} />
+          <Route path="/web-scraping"><DataSourcePlaceholder title="Web Scraping" /></Route>
+          <Route path="/clay"><DataSourcePlaceholder title="Clay" /></Route>
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

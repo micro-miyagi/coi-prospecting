@@ -6,6 +6,7 @@ import type { CoiRecord } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { HelpTooltip } from "@/components/help-tooltip";
+import { RiskProfilesSectionNav } from "@/components/risk-profiles-section-nav";
 
 function dateLabel(value: string | null) {
   if (!value) return '—';
@@ -27,6 +28,7 @@ export default function CoiRecordsList() {
   return (
     <div >
       <div >
+        <RiskProfilesSectionNav />
         <div className="animate-rise-in">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div><div className="flex items-center gap-2 flex-wrap min-w-0">

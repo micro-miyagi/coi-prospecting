@@ -53,10 +53,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isVendors =
     location.startsWith('/companies') ||
     location.startsWith('/returned-business-records');
-  const isRequests = location.startsWith("/records-requests") || location.startsWith("/deliveries");
+  const isPublicRecords = location.startsWith("/records-requests") || location.startsWith("/deliveries");
   const isCOIs = location.startsWith('/coi-records');
   const isReview = location.startsWith('/review-items');
   const isRisk = location.startsWith('/commercial-risk-profiles');
+  const isWebScraping = location.startsWith('/web-scraping');
+  const isClay = location.startsWith('/clay');
 
   useEffect(() => {
     setMobileOpen(false);
@@ -65,15 +67,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navItemClass = (isActive: boolean) =>
     `w-full flex items-center px-[12px] py-[8px] text-[12px] font-display font-bold tracking-[0.14em] transition-colors rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#111111] hover:bg-[#F5F5F5]"}`;
 
+  const navChildClass = (isActive: boolean) =>
+    `w-full flex items-center px-[12px] py-[7px] pl-[28px] text-[11px] font-display font-bold tracking-[0.12em] transition-colors rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 ${isActive ? "bg-[#F0F0F0] text-[#111111]" : "app-nav-item-inactive text-[#555555] hover:bg-[#F5F5F5] hover:text-[#111111]"}`;
+
   const NavContent = ({ idSuffix }: { idSuffix: string }) => (
     <nav className="flex flex-col space-y-[20px]" aria-label="Primary navigation">
       <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>Dashboard</Link>
+      <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"} aria-current={isReview ? "page" : undefined}>Review Queue</Link>
       <Link href="/public-entities" className={navItemClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
       <Link href="/companies" className={navItemClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-vendors" : "link-vendors-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
-      <Link href="/coi-records" className={navItemClass(isCOIs)} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
-      <Link href="/records-requests" className={navItemClass(isRequests)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isRequests ? "page" : undefined}>Requests</Link>
-      <Link href="/review-items" className={navItemClass(isReview)} data-testid={idSuffix === "desktop" ? "link-review-items" : "link-review-items-mobile"} aria-current={isReview ? "page" : undefined}>Review Queue</Link>
-      <Link href="/commercial-risk-profiles" className={navItemClass(isRisk)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"} aria-current={isRisk ? "page" : undefined}>Risk Profiles</Link>
+      <Link href="/commercial-risk-profiles" className={navItemClass(isRisk || isCOIs)} data-testid={idSuffix === "desktop" ? "nav-risk-profiles" : "nav-risk-profiles-mobile"} aria-current={isRisk || isCOIs ? "page" : undefined}>Risk Profiles</Link>
+      <div className="space-y-1" data-testid={idSuffix === "desktop" ? "nav-data-sources" : "nav-data-sources-mobile"}>
+        <div className="px-[12px] py-[4px] text-[12px] font-display font-bold tracking-[0.14em] text-[#111111]">Data Sources</div>
+        <Link href="/records-requests" className={navChildClass(isPublicRecords)} data-testid={idSuffix === "desktop" ? "link-records-requests" : "link-records-requests-mobile"} aria-current={isPublicRecords ? "page" : undefined}>Public Records</Link>
+        <Link href="/web-scraping" className={navChildClass(isWebScraping)} data-testid={idSuffix === "desktop" ? "link-web-scraping" : "link-web-scraping-mobile"} aria-current={isWebScraping ? "page" : undefined}>Web Scraping</Link>
+        <Link href="/clay" className={navChildClass(isClay)} data-testid={idSuffix === "desktop" ? "link-clay" : "link-clay-mobile"} aria-current={isClay ? "page" : undefined}>Clay</Link>
+      </div>
     </nav>
   );
 
