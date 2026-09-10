@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import {
   useListCoiRecords,
   useListCompanies,
+  useListCommercialRiskProfiles,
   useListPublicEntities,
   useListRecordsRequests,
   useListReturnedBusinessRecords,
@@ -9,9 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { useDashboardPeriod } from "@/components/app-shell";
-import { AutomaticEngineControl } from "@/components/automatic-engine-control";
 import {
-  countVendorLists,
   dashboardDateFormatter,
   dashboardDateTimeFormatter,
   getDashboardPeriodBounds,
@@ -19,12 +18,25 @@ import {
 } from "@/lib/home-dashboard";
 import { Link } from "wouter";
 
+const placeholderMetrics = [
+  "Subscribed Risk Profiles",
+  "Active Buyers",
+  "Active Subscriptions",
+  "Average Subscriptions Per Buyer",
+  "Average Subscriptions Per Risk Profile",
+  "Annual Recurring Revenue (ARR)",
+  "Profiles Overdue for Enrichment",
+  "Gross Margin",
+  "Subscription Renewal Rate",
+] as const;
+
 export default function Home() {
   const { period, customRange } = useDashboardPeriod();
 
   const publicEntitiesQuery = useListPublicEntities();
   const returnedRecordsQuery = useListReturnedBusinessRecords();
   const companiesQuery = useListCompanies();
+  const riskProfilesQuery = useListCommercialRiskProfiles();
   const coiRecordsQuery = useListCoiRecords();
   const recordsRequestsQuery = useListRecordsRequests();
   const reviewActivityQuery = useListReviewItems();
@@ -33,14 +45,11 @@ export default function Home() {
   const publicEntities = publicEntitiesQuery.data;
   const returnedRecords = returnedRecordsQuery.data;
   const companies = companiesQuery.data;
+  const riskProfiles = riskProfilesQuery.data;
   const coiRecords = coiRecordsQuery.data;
   const recordsRequests = recordsRequestsQuery.data;
   const reviewItems = reviewActivityQuery.data;
   const openReviewItems = openReviewQuery.data;
-
-  const vendorListsCount = useMemo(() => {
-    return countVendorLists(returnedRecords ?? [], recordsRequests ?? []);
-  }, [returnedRecords, recordsRequests]);
 
   const periodBounds = useMemo(
     () => getDashboardPeriodBounds(period, new Date(), customRange),
@@ -108,6 +117,7 @@ export default function Home() {
     publicEntitiesQuery,
     returnedRecordsQuery,
     companiesQuery,
+    riskProfilesQuery,
     coiRecordsQuery,
     recordsRequestsQuery,
     reviewActivityQuery,
@@ -148,28 +158,14 @@ export default function Home() {
         </div>
       )}
 
-      <AutomaticEngineControl />
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-[16px]">
+      {/* Primary KPI Cards */}
+      <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-3">
         <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
           <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">Custodians</h3>
           <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-custodians">
             {publicEntitiesQuery.isLoading || publicEntitiesQuery.isError
               ? "—"
               : (publicEntities?.length ?? 0)}
-          </div>
-        </div>
-
-        <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
-          <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">Vendor lists</h3>
-          <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-vendor-lists">
-            {returnedRecordsQuery.isLoading ||
-            returnedRecordsQuery.isError ||
-            recordsRequestsQuery.isLoading ||
-            recordsRequestsQuery.isError
-              ? "—"
-              : vendorListsCount}
           </div>
         </div>
 
@@ -183,13 +179,22 @@ export default function Home() {
         </div>
 
         <div className="bg-[#FFFFFF] border border-[#DDDDDD] rounded-[6px] p-[16px] flex flex-col items-center justify-center">
-          <h3 className="font-display text-[14px] font-bold tracking-[0.12em] text-[#111111] mb-1">COIs</h3>
-          <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-cois">
-            {coiRecordsQuery.isLoading || coiRecordsQuery.isError
+          <h3 className="font-display text-[14px] font-bold uppercase tracking-[0.12em] text-[#111111] mb-1">Risk Profiles</h3>
+          <div className="font-display text-[28px] font-bold text-[#111111]" data-testid="metric-risk-profiles">
+            {riskProfilesQuery.isLoading || riskProfilesQuery.isError
               ? "—"
-              : (coiRecords?.length ?? 0)}
+              : (riskProfiles?.length ?? 0)}
           </div>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="placeholder-metrics-grid">
+        {placeholderMetrics.map((label) => (
+          <div key={label} className="min-h-[84px] rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] p-3">
+            <h3 className="font-sans text-[10px] font-semibold uppercase leading-4 tracking-[0.1em] text-[#666666]">{label}</h3>
+            <div className="mt-2 font-display text-[22px] font-bold text-[#111111]">—</div>
+          </div>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[16px]">

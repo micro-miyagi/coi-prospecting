@@ -81,7 +81,7 @@ export function StageOneGmailSendQueueStatus() {
           </div>
           <div>
             <Link href="/" className="text-sm font-semibold text-[#111111] underline-offset-4 hover:underline" data-testid="link-engine-control-home">
-              Manage engine on Home
+              Manage engine on Dashboard
             </Link>
           </div>
         </div>

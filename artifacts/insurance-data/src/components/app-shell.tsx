@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { getNewYorkDateInputValue, type DashboardDateRange, type DashboardPeriod } from "@/lib/home-dashboard";
+import { AutomaticEngineControl } from "@/components/automatic-engine-control";
 
 const DashboardPeriodContext = createContext<{
   period: DashboardPeriod;
@@ -66,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const NavContent = ({ idSuffix }: { idSuffix: string }) => (
     <nav className="flex flex-col space-y-[20px]" aria-label="Primary navigation">
-      <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>Home</Link>
+      <Link href="/" className={navItemClass(isHome)} data-testid={idSuffix === "desktop" ? "link-home" : "link-home-mobile"} aria-current={isHome ? "page" : undefined}>Dashboard</Link>
       <Link href="/public-entities" className={navItemClass(isCustodians)} data-testid={idSuffix === "desktop" ? "link-public-entities" : "link-public-entities-mobile"} aria-current={isCustodians ? "page" : undefined}>Custodians</Link>
       <Link href="/companies" className={navItemClass(isVendors)} data-testid={idSuffix === "desktop" ? "link-vendors" : "link-vendors-mobile"} aria-current={isVendors ? "page" : undefined}>Vendors</Link>
       <Link href="/coi-records" className={navItemClass(isCOIs)} data-testid={idSuffix === "desktop" ? "link-coi-records" : "link-coi-records-mobile"} aria-current={isCOIs ? "page" : undefined}>COIs</Link>
@@ -115,13 +116,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content Area */}
        <div className="flex h-full min-w-0 flex-col md:ml-[240px]">
-        <header className="h-[60px] border-b border-[#DDDDDD] flex items-center justify-between px-4 md:px-8 bg-[#FFFFFF] shrink-0">
-          <div className="flex items-center">
+         <header className="min-h-[60px] border-b border-[#DDDDDD] flex flex-wrap items-center justify-between gap-2 px-4 py-2 md:px-8 bg-[#FFFFFF] shrink-0">
+           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <Dialog.Trigger asChild>
-              <button className="-ml-2 mr-4 rounded-[6px] p-2 text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 md:hidden" aria-label="Open navigation" data-testid="button-open-mobile-navigation">
+               <button className="-ml-2 rounded-[6px] p-2 text-[#111111] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 md:hidden" aria-label="Open navigation" data-testid="button-open-mobile-navigation">
                 <Menu size={20} />
               </button>
             </Dialog.Trigger>
+             {isHome && (
+               <>
+                 <h1 className="font-sans text-[20px] font-semibold text-[#111111]" data-testid="heading-dashboard">Dashboard</h1>
+                 <AutomaticEngineControl />
+               </>
+             )}
           </div>
            {isHome && (
              <div className="flex shrink-0 items-center gap-2">

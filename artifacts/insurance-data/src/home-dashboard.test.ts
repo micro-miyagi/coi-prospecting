@@ -142,29 +142,47 @@ test("Vendor Lists count distinct Stage 1 requests with returned records", () =>
   );
 });
 
-test("Home page uses exact labels and 10-item limits", () => {
+test("Dashboard uses requested metrics, compact engine control, and 10-item limits", () => {
   const homeSrc = fs.readFileSync(new URL("./pages/home.tsx", import.meta.url), "utf-8");
   const engineSrc = fs.readFileSync(new URL("./components/automatic-engine-control.tsx", import.meta.url), "utf-8");
   const queueSrc = fs.readFileSync(new URL("./components/gmail-send-queue-status.tsx", import.meta.url), "utf-8");
   assert.match(homeSrc, />Custodians<\/h3>/);
-  assert.match(homeSrc, />Vendor lists<\/h3>/);
   assert.match(homeSrc, />Vendors<\/h3>/);
-  assert.match(homeSrc, />COIs<\/h3>/);
+  assert.match(homeSrc, />Risk Profiles<\/h3>/);
+  assert.doesNotMatch(homeSrc, />Vendor lists<\/h3>/);
+  assert.doesNotMatch(homeSrc, />COIs<\/h3>/);
+  assert.match(homeSrc, /useListCommercialRiskProfiles/);
+  for (const label of [
+    "Subscribed Risk Profiles",
+    "Active Buyers",
+    "Active Subscriptions",
+    "Average Subscriptions Per Buyer",
+    "Average Subscriptions Per Risk Profile",
+    "Annual Recurring Revenue \\(ARR\\)",
+    "Profiles Overdue for Enrichment",
+    "Gross Margin",
+    "Subscription Renewal Rate",
+  ]) {
+    assert.match(homeSrc, new RegExp(label));
+  }
+  assert.match(homeSrc, /placeholderMetrics\.map/);
+  assert.match(homeSrc, />—<\/div>/);
   assert.equal(homeSrc.match(/\.slice\(0,\s*10\)/g)?.length, 3);
   assert.match(homeSrc, /publicEntity\.officialName/);
-  assert.match(homeSrc, /<AutomaticEngineControl \/>/);
+  assert.doesNotMatch(homeSrc, /<AutomaticEngineControl \/>/);
   assert.match(engineSrc, /Start engine/);
   assert.match(engineSrc, /Pause engine/);
   assert.match(engineSrc, /Eligible queued requests can send any day and hour/);
-  assert.match(engineSrc, /No new automatic work starts\. Work already underway can finish\./);
   assert.match(engineSrc, /automatic-engine-control/);
-  assert.match(engineSrc, /engine-worker-failure/);
+  assert.doesNotMatch(engineSrc, /No new automatic work starts/);
+  assert.doesNotMatch(engineSrc, /existing pipeline can create and send eligible requests/);
+  assert.doesNotMatch(engineSrc, /<section/);
   assert.match(engineSrc, /refetchInterval: 15_000/);
   assert.match(engineSrc, /onSettled/);
   assert.match(engineSrc, /Reloading the persisted engine state/);
   assert.doesNotMatch(queueSrc, /button-resume-queue/);
   assert.doesNotMatch(queueSrc, /button-pause-queue/);
-  assert.match(queueSrc, /Manage engine on Home/);
+  assert.match(queueSrc, /Manage engine on Dashboard/);
 });
 
 test("App shell uses requested dimensions and active states", () => {
@@ -183,6 +201,9 @@ test("App shell uses requested dimensions and active states", () => {
   assert.match(shellSrc, /border-\[\#DDDDDD\]/);
   assert.match(shellSrc, /whitespace-nowrap font-display text-\[24px\] font-bold/);
   assert.match(shellSrc, /data-testid="select-dashboard-period"/);
+  assert.match(shellSrc, />Dashboard<\/Link>/);
+  assert.match(shellSrc, /data-testid="heading-dashboard">Dashboard<\/h1>/);
+  assert.match(shellSrc, /<AutomaticEngineControl \/>/);
   assert.match(
     shellSrc,
     /useState<DashboardPeriod>\("Today"\)/,
