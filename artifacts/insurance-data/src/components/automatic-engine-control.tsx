@@ -7,17 +7,6 @@ import {
   useResumeStageOneGmailSendQueue,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 
 export function AutomaticEngineControl() {
   const queryClient = useQueryClient();
@@ -84,28 +73,10 @@ export function AutomaticEngineControl() {
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="automatic-engine-control">
       {paused ? (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button size="sm" className="h-8 shrink-0 gap-1.5" disabled={changingState} data-testid="button-start-engine">
-              <PlayCircle size={14} /> Start engine
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent data-testid="dialog-start-engine">
-            <AlertDialogHeader>
-              <AlertDialogTitle>Start automatic engine?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Starting enables the existing automatic pipeline. It can create and send eligible requests, check replies, receive and process files, and build Risk Profiles without repeated approval for each normal step. Eligible queued requests can send any day and hour, subject to the Gmail daily limit, minimum spacing, authorization, duplicate prevention, and exception review safeguards.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={start} disabled={changingState} data-testid="button-confirm-start-engine">
-                {startMutation.isPending && <LoaderCircle size={14} className="mr-2 animate-spin" />}
-                Start engine
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button size="sm" className="h-8 shrink-0 gap-1.5" onClick={start} disabled={changingState} data-testid="button-start-engine">
+          {startMutation.isPending ? <LoaderCircle size={14} className="animate-spin" /> : <PlayCircle size={14} />}
+          Start engine
+        </Button>
       ) : (
         <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5" onClick={pause} disabled={changingState} data-testid="button-pause-engine">
           {pauseMutation.isPending ? <LoaderCircle size={14} className="animate-spin" /> : <PauseCircle size={14} />}

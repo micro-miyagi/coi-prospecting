@@ -172,8 +172,13 @@ test("Dashboard uses requested metrics, compact engine control, and 10-item limi
   assert.doesNotMatch(homeSrc, /<AutomaticEngineControl \/>/);
   assert.match(engineSrc, /Start engine/);
   assert.match(engineSrc, /Pause engine/);
-  assert.match(engineSrc, /Eligible queued requests can send any day and hour/);
   assert.match(engineSrc, /automatic-engine-control/);
+  assert.match(engineSrc, /data-testid="button-start-engine"/);
+  assert.match(engineSrc, /onClick=\{start\}/);
+  assert.doesNotMatch(engineSrc, /Start automatic engine\?/);
+  assert.doesNotMatch(engineSrc, /dialog-start-engine/);
+  assert.doesNotMatch(engineSrc, /button-confirm-start-engine/);
+  assert.doesNotMatch(engineSrc, /AlertDialog/);
   assert.doesNotMatch(engineSrc, /No new automatic work starts/);
   assert.doesNotMatch(engineSrc, /existing pipeline can create and send eligible requests/);
   assert.doesNotMatch(engineSrc, /<section/);
