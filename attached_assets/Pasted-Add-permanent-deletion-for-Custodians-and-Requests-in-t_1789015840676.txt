@@ -1,0 +1,52 @@
+Add permanent deletion for Custodians and Requests in the production app. Keep this first version small. Inspect the existing relationships and reuse current components, authorization, and database patterns.
+
+Interface
+- Add a Delete action in the header actions menu on Custodian and Request detail pages.
+- Show one confirmation naming the record and counting related records that will also be deleted.
+- Clearly identify anything that will be preserved.
+- Use Cancel and Delete Custodian / Delete Request buttons.
+- After success, return to the appropriate list and refresh its counts.
+- Display a clear error if deletion fails.
+
+Deletion behavior
+- Deleting a Custodian removes its Requests and their exclusively associated processing jobs and intake records.
+- Deleting a Stage 1 Request also removes its linked Stage 2 Requests. Show these in the confirmation.
+- Deleting a Stage 2 Request preserves its originating Stage 1 Request.
+- Preserve Vendors, COIs, Risk Profiles, policies, and files used elsewhere. Remove only links that belong to the deleted records.
+- If an existing relationship cannot be safely handled, explain the specific blocker. Do not silently broaden deletion or leave broken links.
+- Delete from the database, not just from the interface.
+
+Automatic processing
+- Cancel pending work associated with the deleted records.
+- If related work is actively processing, prevent deletion and explain that the user can retry when it finishes. Do not interrupt active work by clearing its claim.
+- Recheck this on the server when deletion is confirmed so a worker cannot start between the check and deletion.
+- Complete deletion atomically: either all intended changes succeed or none do.
+- Prevent recurring workers and reply scanning from recreating the deleted records. Retain only minimal internal identifiers needed to avoid reimporting the same messages or files.
+- Allow the user to import the Custodian again and create a genuinely new Request afterward.
+- Do not change the engine’s global Running/Paused state.
+
+Boundaries
+- Do not delete Gmail messages or Drive originals.
+- Do not send email during implementation or testing.
+- Use existing administrator access controls.
+- Do not add bulk deletion, a trash screen, undo, or a new dashboard.
+- Do not add deletion for Vendors, COIs, or Risk Profiles in this version.
+- Preserve existing technical identifiers and working features.
+- Do not delete real production records as a demonstration.
+
+Verification
+Use isolated test records to verify:
+- Custodian and Request deletion.
+- Correct handling of linked Stage 1 and Stage 2 Requests.
+- Preservation of shared and unrelated records.
+- Cancellation of pending work and rejection during active processing.
+- No partial deletion on failure.
+- No automatic reappearance of deleted records.
+- Successful fresh import and new Request after deletion.
+- Confirmation, cancellation, errors, and refreshed lists in the interface.
+
+Run relevant existing regression tests, typecheck, production build, and health check.
+
+Commit and push the completed code to GitHub. Confirm Replit and GitHub tracked files match. Report what passed, any remaining blockers, and whether it is ready to publish.
+
+Keep the application private. Do not publish.
