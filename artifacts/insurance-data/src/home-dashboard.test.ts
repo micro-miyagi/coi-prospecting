@@ -147,7 +147,7 @@ test("Dashboard uses requested metrics, compact engine control, and 10-item limi
   const engineSrc = fs.readFileSync(new URL("./components/automatic-engine-control.tsx", import.meta.url), "utf-8");
   const queueSrc = fs.readFileSync(new URL("./components/gmail-send-queue-status.tsx", import.meta.url), "utf-8");
   assert.match(homeSrc, />Custodians<\/h3>/);
-  assert.match(homeSrc, />Vendors<\/h3>/);
+  assert.match(homeSrc, />Businesses<\/h3>/);
   assert.match(homeSrc, />Risk Profiles<\/h3>/);
   assert.doesNotMatch(homeSrc, />Vendor lists<\/h3>/);
   assert.doesNotMatch(homeSrc, />COIs<\/h3>/);
@@ -203,6 +203,8 @@ test("App shell uses requested dimensions, grouped navigation, and active states
   assert.match(shellSrc, /data-testid="select-dashboard-period"/);
   assert.match(shellSrc, />Dashboard<\/Link>/);
   assert.match(shellSrc, />Work Queue<\/Link>/);
+  assert.match(shellSrc, />Businesses<\/Link>/);
+  assert.doesNotMatch(shellSrc, />Vendors<\/Link>/);
   assert.doesNotMatch(shellSrc, />Review Queue<\/Link>/);
   assert.doesNotMatch(shellSrc, /data-testid="heading-dashboard"/);
   assert.match(shellSrc, /<AutomaticEngineControl \/>/);

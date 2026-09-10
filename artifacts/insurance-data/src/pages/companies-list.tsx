@@ -81,7 +81,7 @@ export default function CompaniesList() {
           <div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h1 className="font-sans text-[24px] font-semibold text-[#111111]" data-testid="heading-companies">
-                Vendors
+                Businesses
               </h1>
               <HelpTooltip ariaLabel="More info about vendors">
                 Normalized vendors and approved returned business records. Records
