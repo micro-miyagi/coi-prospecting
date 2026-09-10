@@ -124,10 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </Dialog.Trigger>
              {isHome && (
-               <>
-                 <h1 className="font-sans text-[20px] font-semibold text-[#111111]" data-testid="heading-dashboard">Dashboard</h1>
-                 <AutomaticEngineControl />
-               </>
+               <AutomaticEngineControl />
              )}
           </div>
            {isHome && (

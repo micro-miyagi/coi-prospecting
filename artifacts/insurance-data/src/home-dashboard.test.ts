@@ -202,7 +202,7 @@ test("App shell uses requested dimensions and active states", () => {
   assert.match(shellSrc, /whitespace-nowrap font-display text-\[24px\] font-bold/);
   assert.match(shellSrc, /data-testid="select-dashboard-period"/);
   assert.match(shellSrc, />Dashboard<\/Link>/);
-  assert.match(shellSrc, /data-testid="heading-dashboard">Dashboard<\/h1>/);
+  assert.doesNotMatch(shellSrc, /data-testid="heading-dashboard"/);
   assert.match(shellSrc, /<AutomaticEngineControl \/>/);
   assert.match(
     shellSrc,
