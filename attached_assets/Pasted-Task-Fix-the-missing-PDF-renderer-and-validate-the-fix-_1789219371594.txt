@@ -1,0 +1,77 @@
+Task: Fix the missing PDF renderer and validate the fix. Do not publish.
+
+Read replit.md and the relevant repository notes first. Review the current code and deployment configuration before editing. Use the September 12 handoff as context, but verify the current implementation rather than relying on older Operator Engine documents.
+
+Objective
+
+Make the existing COI extraction system’s PDF renderer available in the production deployment through a permanent, checked-in configuration change.
+
+The existing Station production test reached PDF intake, but two COI extraction jobs failed with:
+
+spawn pdftoppm ENOENT
+
+Fix this dependency problem only. Do not redesign extraction or attempt to complete the entire production workflow in this task.
+
+Work to complete
+
+1. Confirm the starting state.
+
+Check the current branch, working tree, and differences between Replit and GitHub. Preserve unrelated changes. Report any differences that affect this task.
+
+Do not reset the repository or resolve the pre-existing documentation-only Git difference as part of this fix.
+
+2. Inspect the rendering and deployment paths.
+
+Locate the code that invokes pdftoppm. Review the Replit runtime configuration, API artifact configuration, and build/start commands.
+
+Determine how the executable and its required libraries should be included in the existing Reserved VM deployment.
+
+3. Implement the smallest permanent fix.
+
+Declare or package the dependency using the supported Replit deployment mechanism so it remains available after publishing and restarts.
+
+A manual installation in the current development shell is not sufficient.
+
+Keep the existing extraction system, model, prompts, schemas, rendering limits, matching rules, and profile-saving behavior unchanged. Make only renderer-related code changes needed for this fix and its tests.
+
+4. Add an actual PDF-rendering smoke test.
+
+Use a small, valid local PDF fixture and exercise the same rendering path used by COI extraction.
+
+Verify that rendering produces a valid, nonempty image and cleans up temporary files. The test must actually render a PDF, not merely check whether the executable exists.
+
+Keep this test independent of Gmail, OpenAI calls, production records, and the processing worker.
+
+Include it in the appropriate build or validation sequence so a successful JavaScript build does not hide a missing renderer again.
+
+5. Validate and document the result.
+
+Run the focused renderer tests, relevant existing extraction tests, typecheck, and application build where they can be run safely with isolated test dependencies.
+
+Verify the fix in a deployment-equivalent runtime if available. If only development verification is possible before publishing, say so explicitly. Do not describe a development-only test as proof that production is fixed.
+
+Update only the repository documentation needed to explain the renderer dependency and how to run its validation.
+
+Boundaries
+
+- Do not publish or change deployment visibility.
+- Do not push changes to GitHub yet.
+- Do not change production records or engine settings.
+- Do not start the application supervisor or trigger a worker pass against production.
+- Do not retry or requeue the failed COI jobs.
+- Do not send emails or create replacement requests.
+- Do not create or link Businesses.
+- Do not delete or alter the existing Station records or source files.
+- Do not run schema-push, migration, seed, or backfill commands.
+- Do not add retry controls, new UI, or unrelated cleanup.
+
+Finish with
+
+- The cause confirmed by your inspection.
+- The files changed and what each change does.
+- How the dependency will be included in future deployments.
+- The exact validation commands and their results.
+- Whether rendering was verified in development or a deployment-equivalent runtime.
+- Any remaining production verification required after authorized publishing.
+
+Leave the changes ready for review and stop.

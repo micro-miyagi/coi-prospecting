@@ -1,14 +1,17 @@
 import { createRequire } from "node:module";
+import { execFile } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
 import esbuildPluginPino from "esbuild-plugin-pino";
 import { rm } from "node:fs/promises";
+import { promisify } from "node:util";
 
 // Plugins (e.g. 'esbuild-plugin-pino') may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
 
 const artifactDir = path.dirname(fileURLToPath(import.meta.url));
+const execFileAsync = promisify(execFile);
 
 async function buildAll() {
   const distDir = path.resolve(artifactDir, "dist");
@@ -122,6 +125,26 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
     },
   });
+
+  const smokeBundle = path.resolve(distDir, ".coi-pdf-renderer-smoke.mjs");
+  try {
+    await esbuild({
+      entryPoints: [
+        path.resolve(artifactDir, "src/lib/coi-pdf-renderer-smoke-runner.ts"),
+      ],
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      outfile: smokeBundle,
+      logLevel: "silent",
+    });
+    await execFileAsync(process.execPath, [smokeBundle], {
+      timeout: 120_000,
+    });
+    console.log("COI PDF renderer smoke test passed.");
+  } finally {
+    await rm(smokeBundle, { force: true });
+  }
 }
 
 buildAll().catch((err) => {

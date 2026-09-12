@@ -1,9 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod/v4";
@@ -24,7 +19,10 @@ import {
 } from "@workspace/db";
 import { enqueueJob } from "../jobs/queue";
 import { createReviewItem } from "./review-items";
+import { renderPdfPages } from "./coi-pdf-renderer";
 import { readVerifiedSourceFile } from "./source-files";
+
+export { addRenderedPageBytes } from "./coi-pdf-renderer";
 
 export const COI_EXTRACTION_JOB_TYPE = "coi-extraction";
 export const COI_EXTRACTION_REVIEW_TYPE = "coi-extraction";
@@ -34,18 +32,6 @@ const MAX_PAGES = 25;
 const MODEL = "gpt-5.6-sol";
 const DEFAULT_INPUT_USD_PER_MILLION = 4;
 const DEFAULT_OUTPUT_USD_PER_MILLION = 20;
-const MAX_RENDERED_PDF_BYTES = 50 * 1024 * 1024;
-const MAX_RENDERED_PAGE_EDGE = 2600;
-const RENDER_PAGE_TIMEOUT_MS = 30_000;
-const execFileAsync = promisify(execFile);
-
-export function addRenderedPageBytes(totalBytes: number, pageBytes: number) {
-  const nextTotal = totalBytes + pageBytes;
-  if (nextTotal > MAX_RENDERED_PDF_BYTES) {
-    throw new Error("COI PDF page renders exceed the 50 MiB extraction limit.");
-  }
-  return nextTotal;
-}
 
 export class CoiExtractionError extends Error {
   constructor(
@@ -281,35 +267,6 @@ function pageCount(bytes: Buffer) {
   return count;
 }
 
-async function renderPdfPages(bytes: Buffer, expectedPages: number) {
-  const directory = await mkdtemp(join(tmpdir(), "coi-pages-"));
-  try {
-    const pdfPath = join(directory, "source.pdf");
-    await writeFile(pdfPath, bytes);
-    const images: string[] = [];
-    let totalBytes = 0;
-    for (let page = 1; page <= expectedPages; page += 1) {
-      const outputPrefix = join(directory, `page-${page}`);
-      const imagePath = `${outputPrefix}.png`;
-      await execFileAsync(
-        "pdftoppm",
-        [
-          "-png", "-r", "220", "-scale-to", String(MAX_RENDERED_PAGE_EDGE),
-          "-f", String(page), "-l", String(page), "-singlefile",
-          pdfPath, outputPrefix,
-        ],
-        { timeout: RENDER_PAGE_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
-      );
-      const size = (await stat(imagePath)).size;
-      totalBytes = addRenderedPageBytes(totalBytes, size);
-      const image = await readFile(imagePath);
-      images.push(`data:image/png;base64,${image.toString("base64")}`);
-    }
-    return images;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
 function normalize(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 }

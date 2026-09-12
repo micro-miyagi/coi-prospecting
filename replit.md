@@ -37,6 +37,17 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm --filter @workspace/api-server run worker` — run one worker pass
 - Required env: `DATABASE_URL` — Postgres connection string
 
+## COI PDF rendering validation
+
+COI extraction renders bounded PDF pages with Poppler's `pdftoppm`. The checked-in
+`.replit` `[nix]` configuration includes `packages = ["poppler"]`, which provides
+the renderer and its runtime libraries for future environments and deployments;
+installing a Node package or relying on a development shell does not provide this
+production dependency.
+
+- `pnpm --filter @workspace/scripts exec tsx --test "../artifacts/api-server/src/lib/coi-pdf-renderer.test.ts"` — render a deterministic local PDF with the same helper used by extraction, verify a nonempty valid PNG, and verify temporary-file cleanup after both successful and failed rendering.
+- `pnpm --filter @workspace/api-server run build` — bundles and executes the isolated renderer smoke test before reporting a successful API build, so a missing `pdftoppm` fails the build before the API can start.
+
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
