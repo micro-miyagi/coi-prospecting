@@ -26,6 +26,7 @@ import {
   validateStage1BatchInput,
 } from "../lib/stage-one-records-requests";
 import { GmailDraftError, gmailDraftOperations } from "../lib/gmailDrafts";
+import { stageOneGmailReplyScanDependencies } from "../lib/stage-one-gmail-reply-scan";
 import { STAGE_ONE_GMAIL_SEND_DEFAULTS } from "../lib/stage-one-gmail-send";
 import {
   runDefaultStageOneBackgroundPass,
@@ -38,6 +39,7 @@ const server = app.listen(0);
 const address = server.address() as AddressInfo;
 const baseUrl = `http://127.0.0.1:${address.port}/api`;
 const originalGmailOperations = { ...gmailDraftOperations };
+const originalReplyScanDependencies = { ...stageOneGmailReplyScanDependencies };
 let draftNumber = 0;
 let fakeSendCount = 0;
 let fakeIndexBuildCount = 0;
@@ -45,6 +47,11 @@ let observedCommittedAutomationRequest = false;
 const fakeThreadsByDraft = new Map<string, string>();
 
 before(() => {
+  Object.assign(stageOneGmailReplyScanDependencies, {
+    getConnectedAddress: async () => "isolated-test@example.invalid",
+    readStrongCandidates: async () => [],
+    readFallbackCandidates: async () => [],
+  });
   gmailDraftOperations.create = async (input) => {
     const requestId = input.subject.split(" — ")[0];
     const [request] = await db
@@ -182,6 +189,7 @@ after(async () => {
       .where(inArray(publicEntitiesTable.id, [...entityIds]));
   }
   Object.assign(gmailDraftOperations, originalGmailOperations);
+  Object.assign(stageOneGmailReplyScanDependencies, originalReplyScanDependencies);
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
   });
@@ -376,6 +384,12 @@ test("recurring full worker prepares and sends confirmed isolated records with f
     .from(recordsRequestsTable)
     .where(inArray(recordsRequestsTable.publicEntityId, input.publicEntityIds));
   assert.equal(beforeCreate.length, 0);
+  // This test checks preservation of established settings. A fresh isolated
+  // database has no singleton until bootstrap; initialize safe defaults here
+  // rather than accidentally relying on a previously executed test suite.
+  await db.insert(stageOneGmailSendSettingsTable)
+    .values({ id: STAGE_ONE_GMAIL_SEND_DEFAULTS.id })
+    .onConflictDoNothing();
   const [engineSettingsBefore] = await db.select()
     .from(stageOneGmailSendSettingsTable)
     .where(eq(stageOneGmailSendSettingsTable.id, STAGE_ONE_GMAIL_SEND_DEFAULTS.id));

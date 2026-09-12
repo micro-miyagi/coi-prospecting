@@ -213,7 +213,10 @@ function eligibleSettings() {
 }
 
 async function addApprovedVendorList(requestId: string) {
-  const csv = "vendorName,vendorNumber\r\nVisible vendor,V-1\r\nHidden payee,V-2\r\n";
+  // Automatic resolution now creates real fixture Businesses. Keep names
+  // request-scoped so separate Custodian scenarios do not create intentional
+  // cross-Custodian identity ambiguity for one another.
+  const csv = `vendorName,vendorNumber\r\nVisible vendor ${requestId},V-1\r\nHidden payee ${requestId},V-2\r\n`;
   deliveryId = `${prefix}-DELIVERY`;
   vendorSourceId = `${prefix}-VENDORS`;
   const source = {
@@ -366,7 +369,7 @@ test("automatic Stage 1 authorization drains Stage 2 create and draft exactly on
     assert.equal(stageTwos[0]!.recipientEmail, "records@example.gov");
     assert.deepEqual(
       objectBytes.get(stageTwos[0]!.outboundAttachmentPath!),
-      Buffer.from('vendorName,vendorNumber\r\n"Visible vendor","V-1"\r\n"Hidden payee","V-2"\r\n'),
+      Buffer.from(`vendorName,vendorNumber\r\n"Visible vendor ${stageOneId}","V-1"\r\n"Hidden payee ${stageOneId}","V-2"\r\n`),
     );
     assert.equal(createdDrafts.filter((draft) => draft.attachment).length, 1);
     assert.deepEqual(createdDrafts.find((draft) => draft.attachment)?.attachment,

@@ -48,11 +48,24 @@ import {
   STAGE_TWO_CREATE_JOB_TYPE,
 } from "./lib/stage-two-records-requests";
 import {
+  BUSINESS_RESOLUTION_JOB_TYPE,
+  resumeDeferredCoiExtractionsForRequest,
+  resolveReturnedBusinessRecord,
+} from "./lib/business-resolution";
+import {
   COI_EXTRACTION_JOB_TYPE,
+  CoiBusinessResolutionPendingError,
   CoiExtractionError,
   createCoiExtractionFailureReview,
   processCoiExtractionJob,
 } from "./lib/coi-extraction";
+import {
+  CoiPdfRendererUnavailableError,
+} from "./lib/coi-pdf-renderer";
+import {
+  ensureCoiRendererReady,
+  markCoiRendererUnavailable,
+} from "./lib/coi-pdf-renderer-readiness";
 
 export interface WorkerHandlerContext {
   workerId: string;
@@ -81,6 +94,8 @@ export interface RunOnceOptions {
   workerId?: string;
   logger?: typeof defaultLogger;
   maxRuntimeMs?: number;
+  /** Job types that must remain unclaimed for this worker pass. */
+  excludeJobTypes?: readonly string[];
 }
 
 export interface RunOnceResult {
@@ -147,6 +162,7 @@ export async function runWorkerOnce(
     options.retryDelayMs ??
     nonnegativeNumberEnv("WORKER_RETRY_DELAY_MS", 60 * 1000);
   const handlers = options.handlers ?? {};
+  const coiMayBeClaimed = !options.jobType || options.jobType === COI_EXTRACTION_JOB_TYPE;
   const workerLogger = options.logger ?? defaultLogger;
   const maxRuntimeMs = options.maxRuntimeMs ?? Number.POSITIVE_INFINITY;
   const startedAt = Date.now();
@@ -160,10 +176,20 @@ export async function runWorkerOnce(
 
   let processed = 0;
   while (processed < maxJobs && Date.now() - startedAt < maxRuntimeMs) {
+    // Re-read the cached readiness state for each claim. A renderer failure in
+    // an earlier handler marks it unavailable, so a generic worker must not
+    // claim another COI in the same pass.
+    const excludeJobTypes = [
+      ...(options.excludeJobTypes ?? []),
+      ...(coiMayBeClaimed && !(await ensureCoiRendererReady())
+        ? [COI_EXTRACTION_JOB_TYPE]
+        : []),
+    ];
     const job = await claimNextJob(workerId, {
       claimLengthMs,
       jobType: options.jobType,
       jobIds: options.jobIds,
+      excludeJobTypes,
     });
     if (!job) break;
 
@@ -197,15 +223,50 @@ export async function runWorkerOnce(
       );
     } catch (error) {
       const message = errorMessage(error);
-      if (error instanceof WorkerJobDeferred) {
+      if (
+        error instanceof WorkerJobDeferred ||
+        error instanceof CoiPdfRendererUnavailableError ||
+        error instanceof CoiBusinessResolutionPendingError
+      ) {
+        if (error instanceof CoiPdfRendererUnavailableError) {
+          markCoiRendererUnavailable(error);
+        }
+        const deferred = error instanceof WorkerJobDeferred
+          ? error
+          : new WorkerJobDeferred(
+            new Date(Date.now() + 5 * 60_000),
+            error.message,
+            error instanceof CoiBusinessResolutionPendingError
+              ? {
+                ...job.payload,
+                coiBusinessResolutionDeferral: {
+                  originatingStageOneRequestId: error.recordsRequestId,
+                  deferredAt: new Date().toISOString(),
+                },
+              }
+              : undefined,
+          );
         await deferClaimedJob(job, {
           workerId,
-          runAt: error.runAt,
+          runAt: deferred.runAt,
           result: { deferred: true, reason: message },
-          payload: error.payload,
+          payload: deferred.payload,
         });
+        const marker = deferred.payload?.coiBusinessResolutionDeferral;
+        if (
+          marker &&
+          typeof marker === "object" &&
+          !Array.isArray(marker) &&
+          "originatingStageOneRequestId" in marker &&
+          typeof marker.originatingStageOneRequestId === "string"
+        ) {
+          // If identity resolution committed while this COI was Running, its
+          // earlier scan could not see this job. Reconcile after our durable
+          // deferral commit; resume itself refuses to wake an unresolved loop.
+          await resumeDeferredCoiExtractionsForRequest(marker.originatingStageOneRequestId);
+        }
         workerLogger.info(
-          { jobId: job.id, jobType: job.jobType, runAt: error.runAt },
+          { jobId: job.id, jobType: job.jobType, runAt: deferred.runAt },
           "Processing job deferred",
         );
         processed += 1;
@@ -568,6 +629,19 @@ export async function runVendorListWorkerOnce(
   });
 }
 
+/** Resolves accepted vendor-list rows before their Stage 2 COI evidence needs candidates. */
+export async function runBusinessResolutionWorkerOnce(
+  options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
+) {
+  return runWorkerOnce({
+    ...options,
+    jobType: BUSINESS_RESOLUTION_JOB_TYPE,
+    handlers: {
+      [BUSINESS_RESOLUTION_JOB_TYPE]: (job) => resolveReturnedBusinessRecord(job),
+    },
+  });
+}
+
 /** Processes bounded, server-side COI extractions. */
 export async function runCoiExtractionWorkerOnce(
   options: Omit<RunOnceOptions, "jobType" | "handlers"> = {},
@@ -575,7 +649,42 @@ export async function runCoiExtractionWorkerOnce(
   return runWorkerOnce({
     ...options,
     jobType: COI_EXTRACTION_JOB_TYPE,
-    handlers: { [COI_EXTRACTION_JOB_TYPE]: (job) => processCoiExtractionJob(job) },
+    handlers: {
+      [COI_EXTRACTION_JOB_TYPE]: async (job) => {
+        try {
+          if (!(await ensureCoiRendererReady())) {
+            throw new WorkerJobDeferred(
+              new Date(Date.now() + 5 * 60_000),
+              "COI PDF renderer is unavailable; extraction deferred.",
+            );
+          }
+          return await processCoiExtractionJob(job);
+        } catch (error) {
+          if (
+            error instanceof CoiBusinessResolutionPendingError ||
+            error instanceof CoiPdfRendererUnavailableError
+          ) {
+            if (error instanceof CoiPdfRendererUnavailableError) {
+              markCoiRendererUnavailable();
+            }
+            throw new WorkerJobDeferred(
+              new Date(Date.now() + 5 * 60_000),
+              error.message,
+              error instanceof CoiBusinessResolutionPendingError
+                ? {
+                  ...job.payload,
+                  coiBusinessResolutionDeferral: {
+                    originatingStageOneRequestId: error.recordsRequestId,
+                    deferredAt: new Date().toISOString(),
+                  },
+                }
+                : undefined,
+            );
+          }
+          throw error;
+        }
+      },
+    },
   });
 }
 
@@ -602,6 +711,9 @@ export async function runWorkerProcess(options: RunOnceOptions = {}) {
     }
     if (process.argv.includes("vendor-list")) {
       return await runVendorListWorkerOnce(options);
+    }
+    if (process.argv.includes("business-resolution")) {
+      return await runBusinessResolutionWorkerOnce(options);
     }
     if (process.argv.includes("coi-extraction")) {
       return await runCoiExtractionWorkerOnce(options);
@@ -681,6 +793,24 @@ export async function runDefaultStageOneBackgroundPass(
           maxJobs: options.maxJobs ?? 1000,
           maxRuntimeMs: options.maxRuntimeMs ?? 10 * 60 * 1000,
         });
+  let businessScoped = scoped;
+  if (options.testIsolation) {
+    const jobs = await db.select({ id: processingJobsTable.id })
+      .from(processingJobsTable)
+      .where(and(
+        eq(processingJobsTable.jobType, BUSINESS_RESOLUTION_JOB_TYPE),
+        inArray(processingJobsTable.relatedRecordId, [...options.testRequestIds!]),
+      ));
+    businessScoped = { ...options, jobIds: jobs.map((job) => job.id) };
+  }
+  const businessResolution =
+    options.testIsolation && !businessScoped.jobIds?.length
+      ? { workerId: scan.workerId, processed: 0 }
+      : await runBusinessResolutionWorkerOnce({
+          ...businessScoped,
+          maxJobs: options.maxJobs ?? 1000,
+          maxRuntimeMs: options.maxRuntimeMs ?? 10 * 60 * 1000,
+        });
   let coiScoped = scoped;
   if (options.testIsolation) {
     const jobs = await db.select({ id: processingJobsTable.id })
@@ -740,7 +870,7 @@ export async function runDefaultStageOneBackgroundPass(
   return {
     workerId: scan.workerId,
     processed:
-      scan.processed + intake.processed + vendorLists.processed + cois.processed + stageTwo.processed +
+      scan.processed + intake.processed + vendorLists.processed + businessResolution.processed + cois.processed + stageTwo.processed +
       preparation.processed + sending.processed,
   };
 }

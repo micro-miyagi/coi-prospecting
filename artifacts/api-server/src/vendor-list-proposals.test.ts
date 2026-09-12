@@ -34,7 +34,7 @@ const ids = {
   invalidSource: `${prefix}-INVALID-SOURCE`,
 };
 const validCsv =
-  'vendorName,vendorNumber\r\n"Acme, LLC"," V-001 "\r\n\r\nMissing Number,\r\nQuoted Co,"V-003"\r\n';
+  'vendorName,vendorNumber\r\n"Acme, LLC"," V-001 "\r\n\r\n,V-002\r\nQuoted Co,"V-003"\r\n';
 const invalidCsv = "vendorName,vendorNumber\nInvalid Vendor,\n";
 
 function sourceValues(id: string, csv: string) {
@@ -207,16 +207,18 @@ test("parses exact headers, preserves values, and counts blank and invalid rows"
     valid: true,
     errors: [],
   });
-  assert.throws(
-    () => parseVendorListCsv("vendorName\nAcme\n"),
-    /at least two columns/,
-  );
+  const noNumber = parseVendorListCsv("vendorName,vendorNumber\nName-only Vendor,\n");
+  assert.equal(noNumber.validRows, 1);
+  assert.equal(noNumber.invalidRows, 0);
+  const nameOnly = parseVendorListCsv("vendorName\nAcme\n");
+  assert.equal(nameOnly.validRows, 1);
+  assert.equal(nameOnly.rows[0]?.vendorNumber, "");
   assert.throws(
     () =>
       parseVendorListCsv(
         "vendorName,vendorNumber,extra\nAcme,ACME-1,ignored\n",
       ),
-    /exactly the columns/,
+    /only "vendorName"/,
   );
 });
 
@@ -627,7 +629,7 @@ test("automatic problem classifications are specific, atomic, and idempotent", a
     },
     {
       filename: "invalid.csv",
-      bytes: Buffer.from("Vendor Name,Vendor Number\nGood,1\nMissing,\n"),
+      bytes: Buffer.from("Vendor Name,Vendor Number\nGood,1\n,2\n"),
       reason: "invalid-rows",
     },
     {

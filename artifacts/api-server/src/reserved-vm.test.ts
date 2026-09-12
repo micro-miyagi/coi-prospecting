@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import type { Server } from "node:http";
 import test from "node:test";
 import {
+  startApiAndCheckCoiRenderer,
   runStageOneSupervisor,
   type StageOneSupervisorOptions,
 } from "./reserved-vm";
@@ -27,6 +29,47 @@ function pausedSettings(): SupervisorSettings {
 function runningSettings(): SupervisorSettings {
   return { ...pausedSettings(), paused: false };
 }
+
+test("renderer startup failure logs an actionable error after API health is available", async () => {
+  let healthEndpointAvailable = false;
+  const server = {} as Server;
+  const events: Array<{ data: object; message: string }> = [];
+
+  const started = await startApiAndCheckCoiRenderer({
+    startApiServer: () => {
+      healthEndpointAvailable = true;
+      return server;
+    },
+    ensureRendererReady: async () => {
+      assert.equal(healthEndpointAvailable, true, "API must start before renderer check");
+      return false;
+    },
+    getRendererReadiness: () => ({
+      ready: false,
+      checkedAt: new Date("2026-01-01T00:00:00.000Z"),
+      retryAfter: new Date("2026-01-01T00:01:00.000Z"),
+      error: "native canvas binding is missing",
+      buildId: "test-renderer-build",
+    }),
+    logger: {
+      info: (data, message) => events.push({ data, message }),
+      error: (data, message) => events.push({ data, message }),
+    },
+  });
+
+  assert.equal(started, server);
+  assert.equal(healthEndpointAvailable, true);
+  assert.deepEqual(events, [{
+    data: {
+      event: "coi-renderer-check",
+      buildId: "test-renderer-build",
+      result: "unavailable",
+      retryAfter: "2026-01-01T00:01:00.000Z",
+      error: "native canvas binding is missing",
+    },
+    message: "Reserved VM COI renderer startup check failed; API remains available and COI work must be deferred",
+  }]);
+});
 
 test("supervisor persists pause, starts once after resume, and pauses before the next pass", async () => {
   let stopping = false;

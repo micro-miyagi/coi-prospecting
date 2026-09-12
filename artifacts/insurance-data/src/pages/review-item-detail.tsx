@@ -31,6 +31,41 @@ import {
 import { serverErrorMessage } from '@/lib/server-error-message';
 
 type StageTwoRecoveryKind = 'authorization' | 'recipient' | null;
+const BUSINESS_IDENTITY_REVIEW_TYPE = 'returned-business-identity';
+
+function BusinessIdentityResolutionControls({ item }: { item: ReviewItem }) {
+  const data = item.proposedData as Record<string, unknown> | null;
+  const returnedBusinessRecordId = typeof data?.returnedBusinessRecordId === 'string'
+    ? data.returnedBusinessRecordId
+    : item.relatedRecordId;
+  const candidateCompanyIds = Array.isArray(data?.candidateCompanyIds)
+    ? data.candidateCompanyIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  if (!returnedBusinessRecordId || item.status !== 'Open') return null;
+  return (
+    <section className="mt-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-5 sm:px-6" data-testid="business-identity-resolution">
+      <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Identity decision required</p>
+      <h2 className="mt-1 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">Connect or create a Vendor</h2>
+      <p className="mt-4 text-sm leading-6 text-[#111111]/80">
+        A matching name alone does not prove that Vendors from different Custodians are the same Business. Review the source entry, then connect a confirmed Vendor or create a separate one. Saving that connection resolves this review and resumes eligible deferred COI work without sending email.
+      </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button asChild>
+          <Link href={`/returned-business-records/${returnedBusinessRecordId}`} data-testid="link-resolve-business-identity">
+            Resolve Vendor identity
+          </Link>
+        </Button>
+        {candidateCompanyIds.map((companyId) => (
+          <Button asChild key={companyId} variant="outline">
+            <Link href={`/companies/${companyId}`} data-testid={`link-business-identity-candidate-${companyId}`}>
+              View possible Vendor
+            </Link>
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function stageTwoRecoveryKind(item: ReviewItem): StageTwoRecoveryKind {
   if (item.reviewType !== 'stage-two-authorization' || item.status !== 'Open') return null;
@@ -316,7 +351,7 @@ export default function ReviewItemDetail() {
                   {item.status}
                 </span>
                 <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#666666]">
-                   {item.reviewType === 'stage-one-vendor-list'
+                    {item.reviewType === 'stage-one-vendor-list' || item.reviewType === BUSINESS_IDENTITY_REVIEW_TYPE
                      ? 'Operator decision'
                      : 'Read-only inspection'}
                 </span>
@@ -433,6 +468,9 @@ export default function ReviewItemDetail() {
                 kind={stageTwoRecoveryKind(item) as Exclude<StageTwoRecoveryKind, null>}
               />
             )}
+             {item.reviewType === BUSINESS_IDENTITY_REVIEW_TYPE && (
+               <BusinessIdentityResolutionControls item={item} />
+             )}
 
             <section
               className="mt-4 rounded-[6px] border border-[#DDDDDD] bg-[#FFFFFF] px-5 py-5 sm:px-6"

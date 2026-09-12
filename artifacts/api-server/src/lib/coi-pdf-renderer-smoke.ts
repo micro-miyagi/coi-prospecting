@@ -9,23 +9,19 @@ const PNG_SIGNATURE = Buffer.from([
 ]);
 
 /**
- * Build a small, deterministic, valid one-page PDF without requiring a
+ * Build a small, deterministic, valid multi-page PDF without requiring a
  * fixture binary or a PDF package in the test environment.
  */
 export function createRendererFixturePdf() {
-  const content = [
-    "BT",
-    "/F1 24 Tf",
-    "72 720 Td",
-    "(Renderer smoke fixture) Tj",
-    "ET",
-    "",
-  ].join("\n");
+  const firstContent = ["BT", "/F1 24 Tf", "72 720 Td", "(First smoke page) Tj", "ET", ""].join("\n");
+  const secondContent = ["BT", "/F1 24 Tf", "72 540 Td", "(Second smoke page) Tj", "ET", ""].join("\n");
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>\n",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\n",
-    `<< /Length ${Buffer.byteLength(content, "ascii")} >>\nstream\n${content}endstream\n`,
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>\n",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>\n",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>\n",
+    `<< /Length ${Buffer.byteLength(firstContent, "ascii")} >>\nstream\n${firstContent}endstream\n`,
+    `<< /Length ${Buffer.byteLength(secondContent, "ascii")} >>\nstream\n${secondContent}endstream\n`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\n",
   ].map((body, index) => `${index + 1} 0 obj\n${body}endobj\n`);
   const header = "%PDF-1.4\n";
@@ -77,6 +73,13 @@ function assertValidPng(image: Buffer) {
   assert.ok(sawEnd, "rendered PNG must contain an IEND chunk");
 }
 
+function pngDimensions(image: Buffer) {
+  return {
+    width: image.readUInt32BE(PNG_SIGNATURE.byteLength + 8),
+    height: image.readUInt32BE(PNG_SIGNATURE.byteLength + 12),
+  };
+}
+
 async function assertRendererTempDirectoryIsEmpty(directory: string) {
   assert.deepEqual(
     await readdir(directory),
@@ -88,19 +91,28 @@ async function assertRendererTempDirectoryIsEmpty(directory: string) {
 export async function runCoiPdfRendererSmoke() {
   const directory = await mkdtemp(join(tmpdir(), "coi-renderer-smoke-"));
   try {
-    const [imageUrl] = await renderPdfPages(
+    const imageUrls = await renderPdfPages(
       createRendererFixturePdf(),
-      1,
+      2,
       { tempDirectory: directory },
     );
-    assert.ok(imageUrl?.startsWith("data:image/png;base64,"));
-    assertValidPng(Buffer.from(imageUrl!.slice("data:image/png;base64,".length), "base64"));
+    assert.equal(imageUrls.length, 2);
+    const images = imageUrls.map((imageUrl) => {
+      assert.ok(imageUrl.startsWith("data:image/png;base64,"));
+      const image = Buffer.from(imageUrl.slice("data:image/png;base64,".length), "base64");
+      assertValidPng(image);
+      return image;
+    });
+    const first = pngDimensions(images[0]!);
+    const second = pngDimensions(images[1]!);
+    assert.ok(first.height > first.width, "first page must remain first (portrait)");
+    assert.ok(second.width > second.height, "second page must remain second (landscape)");
     await assertRendererTempDirectoryIsEmpty(directory);
 
     await assert.rejects(
       () => renderPdfPages(
         Buffer.from("%PDF-1.4\n%%EOF\n", "ascii"),
-        1,
+        2,
         { tempDirectory: directory },
       ),
     );

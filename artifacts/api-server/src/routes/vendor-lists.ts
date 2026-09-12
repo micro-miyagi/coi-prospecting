@@ -60,10 +60,10 @@ router.post(
     }
     const hasNameColumn = body.data.vendorNameColumn !== undefined;
     const hasNumberColumn = body.data.vendorNumberColumn !== undefined;
-    if (hasNameColumn !== hasNumberColumn) {
+    if (!hasNameColumn && hasNumberColumn) {
       res.status(400).json({
         error:
-          "Vendor name and vendor number columns must be selected together.",
+          "A vendor number column cannot be selected without a vendor name column.",
       });
       return;
     }
@@ -71,10 +71,12 @@ router.post(
       const job = await enqueueVendorListPreparation(
         params.data.deliveryId,
         params.data.id,
-        hasNameColumn && hasNumberColumn
+        hasNameColumn
           ? {
               vendorNameColumn: body.data.vendorNameColumn!,
-              vendorNumberColumn: body.data.vendorNumberColumn!,
+              ...(hasNumberColumn
+                ? { vendorNumberColumn: body.data.vendorNumberColumn! }
+                : {}),
             }
           : undefined,
       );

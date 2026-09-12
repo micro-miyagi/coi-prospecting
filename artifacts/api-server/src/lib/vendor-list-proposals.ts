@@ -18,6 +18,7 @@ import { readVerifiedSourceFile } from "./source-files";
 import * as XLSX from "xlsx";
 import { enqueueStageTwoCreation } from "./stage-two-records-requests";
 import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
+import { enqueueBusinessResolutionForRecords } from "./business-resolution";
 
 export const VENDOR_LIST_JOB_TYPE = "stage-one-vendor-list";
 export const VENDOR_LIST_REVIEW_TYPE = "stage-one-vendor-list";
@@ -70,7 +71,7 @@ export interface VendorListHeader {
 
 export interface VendorListColumnSelection {
   vendorNameColumn: number;
-  vendorNumberColumn: number;
+  vendorNumberColumn?: number;
 }
 
 type SelectExecutor = Pick<typeof db, "select">;
@@ -227,7 +228,9 @@ export async function enqueueVendorListPreparation(
     inspection.headers,
     selection ?? {
       vendorNameColumn: inspection.preselectedVendorNameColumn,
-      vendorNumberColumn: inspection.preselectedVendorNumberColumn,
+      vendorNumberColumn: inspection.preselectedVendorNumberColumn >= 0
+        ? inspection.preselectedVendorNumberColumn
+        : undefined,
     },
   );
 
@@ -269,7 +272,7 @@ export async function enqueueVendorListPreparation(
         payloadNumberColumn === undefined &&
         selected.vendorNameColumn.index ===
           inspection.preselectedVendorNameColumn &&
-        selected.vendorNumberColumn.index ===
+        selected.vendorNumberColumn?.index ===
           inspection.preselectedVendorNumberColumn
       );
     };
@@ -323,7 +326,7 @@ export async function enqueueVendorListPreparation(
           expectedGeneration: context.storageGeneration,
           expectedSha256: context.sha256,
           vendorNameColumn: selected.vendorNameColumn.index,
-          vendorNumberColumn: selected.vendorNumberColumn.index,
+          vendorNumberColumn: selected.vendorNumberColumn?.index,
         },
       },
       tx,
@@ -340,8 +343,8 @@ function parsedHeader(csv: string) {
   if (!headerRecord) {
     throw new VendorListError("The CSV must contain a header row.");
   }
-  if (headerRecord.values.length < 2) {
-    throw new VendorListError("The CSV must contain at least two columns.");
+  if (headerRecord.values.length < 1) {
+    throw new VendorListError("The CSV must contain a header row.");
   }
   const headers = headerRecord.values.map((name, index) => ({ index, name }));
   return { parsed, headerRecord, headers };
@@ -353,6 +356,8 @@ export function inspectVendorListCsv(csv: string) {
   return {
     headers,
     preselectedVendorNameColumn: trimmed.indexOf("vendorName"),
+    // Keep the public inspection sentinel stable. Selection converts -1 to
+    // undefined, but generated API clients still model this response as a number.
     preselectedVendorNumberColumn: trimmed.indexOf("vendorNumber"),
   };
 }
@@ -361,7 +366,8 @@ function validateColumnSelection(
   headers: VendorListHeader[],
   selection: VendorListColumnSelection,
 ) {
-  const indexes = [selection.vendorNameColumn, selection.vendorNumberColumn];
+  const indexes = [selection.vendorNameColumn, selection.vendorNumberColumn]
+    .filter((index): index is number => index !== undefined);
   if (
     !indexes.every(
       (index) =>
@@ -370,14 +376,16 @@ function validateColumnSelection(
   ) {
     throw new VendorListError("Selected Vendor List columns are invalid.");
   }
-  if (selection.vendorNameColumn === selection.vendorNumberColumn) {
+  if (selection.vendorNumberColumn !== undefined && selection.vendorNameColumn === selection.vendorNumberColumn) {
     throw new VendorListError(
       "Vendor name and vendor number must use different columns.",
     );
   }
   return {
     vendorNameColumn: headers[selection.vendorNameColumn],
-    vendorNumberColumn: headers[selection.vendorNumberColumn],
+    vendorNumberColumn: selection.vendorNumberColumn === undefined
+      ? undefined
+      : headers[selection.vendorNumberColumn],
   };
 }
 
@@ -395,16 +403,17 @@ export function parseVendorListCsv(
   const trimmedHeaders = headers.map((header) => header.name.trim());
   const effectiveSelection = selection ?? {
     vendorNameColumn: trimmedHeaders.indexOf("vendorName"),
-    vendorNumberColumn: trimmedHeaders.indexOf("vendorNumber"),
+    vendorNumberColumn: (() => {
+      const index = trimmedHeaders.indexOf("vendorNumber");
+      return index >= 0 ? index : undefined;
+    })(),
   };
   if (
     !selection &&
-    (headers.length !== 2 ||
-      effectiveSelection.vendorNameColumn < 0 ||
-      effectiveSelection.vendorNumberColumn < 0)
+    (headers.length > 2 || effectiveSelection.vendorNameColumn < 0)
   ) {
     throw new VendorListError(
-      'The CSV must contain exactly the columns "vendorName" and "vendorNumber".',
+      'The CSV must contain only "vendorName" and optional "vendorNumber" columns.',
     );
   }
   const selected = validateColumnSelection(headers, effectiveSelection);
@@ -417,10 +426,11 @@ export function parseVendorListCsv(
       continue;
     }
     const vendorName = record.values[selected.vendorNameColumn.index] ?? "";
-    const vendorNumber = record.values[selected.vendorNumberColumn.index] ?? "";
+    const vendorNumber = selected.vendorNumberColumn
+      ? record.values[selected.vendorNumberColumn.index] ?? ""
+      : "";
     const errors: string[] = [];
     if (!vendorName.trim()) errors.push("Vendor name is required.");
-    if (!vendorNumber.trim()) errors.push("Vendor number is required.");
     rows.push({
       rowNumber: record.rowNumber,
       vendorName,
@@ -784,7 +794,6 @@ function parseAutomaticRows(
     const vendorNumber = record.values[numberColumn.index] ?? "";
     const errors: string[] = [];
     if (!vendorName.trim()) errors.push("Vendor name is required.");
-    if (!vendorNumber.trim()) errors.push("Vendor number is required.");
     rows.push({
       rowNumber: record.rowNumber,
       vendorName,
@@ -879,6 +888,9 @@ function inspectSelectedAutomaticFile(
     vendorNameColumn: nameColumnIndex,
     vendorNumberColumn: numberColumnIndex,
   });
+  if (!selected.vendorNumberColumn) {
+    throw new VendorListError("Automatic Vendor List inspection requires a vendor number column.");
+  }
   return {
     sheet,
     header,
@@ -984,6 +996,13 @@ async function createAndApproveAutomaticVendorList(
     const records = await db.select({ id: returnedBusinessRecordsTable.id })
       .from(returnedBusinessRecordsTable)
       .where(eq(returnedBusinessRecordsTable.sourceFileId, context.sourceFileId));
+    await db.transaction((tx) =>
+      enqueueBusinessResolutionForRecords(
+        records.map((record) => record.id),
+        proposal.recordsRequestId,
+        tx,
+      )
+    );
     await enqueueStageTwoCreation(proposal);
     return {
       reviewItemId: review.id,
@@ -1008,6 +1027,13 @@ async function createAndApproveAutomaticVendorList(
       const records = await db.select({ id: returnedBusinessRecordsTable.id })
         .from(returnedBusinessRecordsTable)
         .where(eq(returnedBusinessRecordsTable.sourceFileId, context.sourceFileId));
+      await db.transaction((tx) =>
+        enqueueBusinessResolutionForRecords(
+          records.map((record) => record.id),
+          proposal.recordsRequestId,
+          tx,
+        )
+      );
       await enqueueStageTwoCreation(proposal);
       return {
         reviewItemId: current.id,
@@ -1172,10 +1198,10 @@ function proposalIdempotencyKey(
   sha256: string,
   selection: {
     vendorNameColumn: VendorListHeader;
-    vendorNumberColumn: VendorListHeader;
+    vendorNumberColumn?: VendorListHeader;
   },
 ) {
-  return `${sourceFileId}:${generation}:${sha256}:${selection.vendorNameColumn.index}:${selection.vendorNumberColumn.index}`;
+  return `${sourceFileId}:${generation}:${sha256}:${selection.vendorNameColumn.index}:${selection.vendorNumberColumn?.index ?? "none"}`;
 }
 
 type VendorListHistoryExecutor = Pick<typeof db, "select">;
@@ -1273,12 +1299,14 @@ export async function processVendorListJob(
     report = parseVendorListCsv(csv);
     selection = {
       vendorNameColumn: inspection.preselectedVendorNameColumn,
-      vendorNumberColumn: inspection.preselectedVendorNumberColumn,
+      vendorNumberColumn: inspection.preselectedVendorNumberColumn >= 0
+        ? inspection.preselectedVendorNumberColumn
+        : undefined,
     };
   } else {
     if (
       typeof rawNameColumn !== "number" ||
-      typeof rawNumberColumn !== "number"
+      (rawNumberColumn !== undefined && typeof rawNumberColumn !== "number")
     ) {
       throw new VendorListError("Vendor List job is missing its column mapping.");
     }
@@ -1391,19 +1419,15 @@ function parseProposal(value: Record<string, unknown> | null): VendorListProposa
     ) {
       throw new VendorListError("Vendor List proposal rows are invalid.", 409);
     }
-    if (
-      candidate.valid &&
-      (!candidate.vendorName.trim() || !candidate.vendorNumber.trim())
-    ) {
+    if (candidate.valid && !candidate.vendorName.trim()) {
       throw new VendorListError("Vendor List proposal rows are invalid.", 409);
     }
     return candidate as unknown as VendorListRow;
   });
   if (value.version === 2) {
-    const mappedColumns = (
-      ["vendorNameColumn", "vendorNumberColumn"] as const
-    ).map((key) => {
+    const validateMappedColumn = (key: "vendorNameColumn" | "vendorNumberColumn") => {
       const column = value[key];
+      if (key === "vendorNumberColumn" && column === undefined) return undefined;
       if (
         !column ||
         typeof column !== "object" ||
@@ -1417,8 +1441,11 @@ function parseProposal(value: Record<string, unknown> | null): VendorListProposa
         throw new VendorListError("Vendor List column mapping is invalid.", 409);
       }
       return column as VendorListHeader;
-    });
-    if (mappedColumns[0].index === mappedColumns[1].index) {
+    };
+    const nameColumn = validateMappedColumn("vendorNameColumn");
+    const numberColumn = validateMappedColumn("vendorNumberColumn");
+    if (!nameColumn) throw new VendorListError("Vendor List column mapping is invalid.", 409);
+    if (numberColumn && nameColumn.index === numberColumn.index) {
       throw new VendorListError("Vendor List column mapping is invalid.", 409);
     }
   }
@@ -1672,6 +1699,9 @@ export async function approveVendorList(
         })),
       );
     }
+    // Every accepted path lands here (including automatic approval), so the
+    // source rows and their durable identity work are committed atomically.
+    await enqueueBusinessResolutionForRecords(ids, proposal.recordsRequestId, tx);
     const now = new Date();
     if (selectedProposal) {
       await tx.update(reviewItemsTable).set({
@@ -1701,6 +1731,16 @@ export async function approveVendorList(
     ? selectedProposal
     : parseProposal((await db.select({ proposedData: reviewItemsTable.proposedData })
       .from(reviewItemsTable).where(eq(reviewItemsTable.id, reviewItemId)))[0]!.proposedData);
+  // The normal path queued resolution above in the acceptance transaction.
+  // Retrying a completed decision must also heal a prior interrupted enqueue.
+  const records = await db.select({ id: returnedBusinessRecordsTable.id })
+    .from(returnedBusinessRecordsTable)
+    .where(eq(returnedBusinessRecordsTable.sourceFileId, proposal.sourceFileId));
+  await db.transaction((tx) => enqueueBusinessResolutionForRecords(
+    records.map((record) => record.id),
+    proposal.recordsRequestId,
+    tx,
+  ));
   await enqueueStageTwoCreation(proposal);
   return resolved;
 }

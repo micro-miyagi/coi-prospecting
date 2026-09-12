@@ -27,15 +27,20 @@ import {
 } from "@workspace/db";
 import {
   approveCoiExtractionReview,
+  coiAiAccounting,
   coiExtractionAiMetadata,
   coiExtractionDependencies,
   COI_EXTRACTION_SCHEMA_VERSION,
   enqueueCoiExtraction,
   processCoiExtractionJob,
+  refreshCoiExtractionReviewCandidatesForRequest,
   rejectCoiExtractionReview,
   type CoiExtraction,
 } from "./coi-extraction";
 import { runCoiExtractionWorkerOnce } from "../worker";
+import { CoiPdfRendererUnavailableError } from "./coi-pdf-renderer";
+import { ensureCoiRendererReady } from "./coi-pdf-renderer-readiness";
+import { resolveReturnedBusinessRecord } from "./business-resolution";
 
 interface Fixture {
   token: string;
@@ -438,6 +443,90 @@ test("clear Stage 2 extraction persists a complete Stage 1 profile idempotently"
   assert.equal(laterRows.policies.length, 2);
 });
 
+test("identity resolution persists a saved clear COI proposal without another AI extraction", async () => {
+  const f = await fixture(1);
+  const source = await addSource(f, "saved-proposal");
+  const countCalls = installExtraction(source, extraction("Resolved after identity LLC"));
+  const job = await enqueue(source);
+
+  const first = await processCoiExtractionJob(job);
+  assert.ok("reviewRequired" in first);
+  assert.equal(first.reviewRequired, true);
+  assert.equal(countCalls(), 1);
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.processingJobId, job.id));
+  assert.equal(review?.status, "Open");
+
+  const resolvedCompanyId = `${f.prefix}-RESOLVED-COMPANY`;
+  const resolvedRecordId = `${f.prefix}-RESOLVED-RECORD`;
+  f.companyIds.push(resolvedCompanyId);
+  f.recordIds.push(resolvedRecordId);
+  await db.insert(companiesTable).values({
+    id: resolvedCompanyId,
+    legalName: "Resolved after identity LLC",
+  });
+  await db.insert(returnedBusinessRecordsTable).values({
+    id: resolvedRecordId,
+    publicEntityId: f.entityId,
+    recordsRequestId: f.stageOneId,
+    deliveryId: f.stageOneDeliveryId,
+    companyId: resolvedCompanyId,
+    businessName: "Resolved after identity LLC",
+  });
+
+  assert.equal(await refreshCoiExtractionReviewCandidatesForRequest(f.stageOneId), 1);
+  assert.equal(countCalls(), 1, "identity resolution reuses the saved extraction proposal");
+  const [resolvedReview] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.id, review!.id));
+  assert.equal(resolvedReview?.status, "Resolved");
+  const [persisted] = await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id));
+  assert.equal(persisted?.returnedBusinessRecordId, resolvedRecordId);
+});
+
+test("review insertion reconciles when identity resolution wins the insert race", async () => {
+  const f = await fixture(1);
+  const source = await addSource(f, "REVIEW-INSERT-RACE");
+  const resolvedRecordId = `${f.prefix}-RACE-RECORD`;
+  f.recordIds.push(resolvedRecordId);
+  await db.insert(returnedBusinessRecordsTable).values({
+    id: resolvedRecordId,
+    publicEntityId: f.entityId,
+    recordsRequestId: f.stageOneId,
+    deliveryId: f.stageOneDeliveryId,
+    businessName: "Race Resolved LLC",
+    vendorNumber: "RACE-1",
+  });
+  const resolutionJobId = `${f.prefix}-RACE-RESOLUTION`;
+  await db.insert(processingJobsTable).values({
+    id: resolutionJobId,
+    jobType: "returned-business.resolve",
+    idempotencyKey: resolutionJobId,
+    relatedRecordType: "records_request",
+    relatedRecordId: f.stageOneId,
+    payload: { returnedBusinessRecordId: resolvedRecordId },
+  });
+  const [resolutionJob] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.id, resolutionJobId));
+  const countCalls = installExtraction(source, extraction("Race Resolved LLC"));
+  coiExtractionDependencies.beforeReviewInsert = async () => {
+    const decision = await resolveReturnedBusinessRecord(resolutionJob!);
+    assert.equal(decision.kind, "created");
+    if (decision.kind === "created") f.companyIds.push(decision.companyId);
+  };
+  const job = await enqueue(source);
+  const result = await processCoiExtractionJob(job);
+  assert.equal(countCalls(), 1);
+  assert.ok("reviewRequired" in result);
+  assert.equal(result.reviewRequired, false);
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.processingJobId, job.id));
+  assert.equal(review?.status, "Resolved");
+  const [persisted] = await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id));
+  assert.equal(persisted?.returnedBusinessRecordId, resolvedRecordId);
+});
+
 test("ambiguous exact matches create one review and approval persists atomically", async () => {
   const f = await fixture(2);
   const source = await addSource(f, "AMBIGUOUS");
@@ -703,4 +792,31 @@ test("source identity mismatch fails terminally without invoking extraction and 
     error: "COI extraction job no longer matches its verified source.",
   });
   assert.equal((await rowsFor(f)).profiles.length, 0);
+});
+
+test("normal COI worker defers a renderer outage before the provider without an AI charge or failure review", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "RENDERER-MIDFLIGHT");
+  coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+    ? { sourceFile: source, bytes: pdfBytes }
+    : null;
+  coiExtractionDependencies.reserveAndExtract = async () => {
+    // The renderer guard fails before an AI provider reservation/request.
+    throw new CoiPdfRendererUnavailableError("renderer failed before provider");
+  };
+  assert.equal(await ensureCoiRendererReady({ force: true }), true);
+  const job = await enqueue(source);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id],
+    maxJobs: 1,
+    workerId: `${f.prefix}-RENDERER-WORKER`,
+  });
+  const [deferred] = await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.id, job.id));
+  assert.equal(deferred?.status, "Pending");
+  assert.equal(deferred?.attemptCount, 0);
+  assert.equal(coiAiAccounting(deferred?.payload ?? {}).actualCostUsd, 0);
+  const reviews = await db.select({ id: reviewItemsTable.id }).from(reviewItemsTable)
+    .where(eq(reviewItemsTable.processingJobId, job.id));
+  assert.equal(reviews.length, 0);
 });

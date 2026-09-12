@@ -8,6 +8,7 @@ import {
   inArray,
   lt,
   lte,
+  notInArray,
   sql,
 } from "drizzle-orm";
 import {
@@ -44,6 +45,7 @@ export interface ClaimJobOptions {
   now?: Date;
   jobType?: string;
   jobIds?: readonly string[];
+  excludeJobTypes?: readonly string[];
 }
 
 export interface ClaimedJobUpdate {
@@ -280,6 +282,9 @@ export async function claimNextJob(
             ? options.jobIds.length > 0
               ? inArray(processingJobsTable.id, [...options.jobIds])
               : sql`false`
+            : undefined,
+          options.excludeJobTypes?.length
+            ? notInArray(processingJobsTable.jobType, [...options.excludeJobTypes])
             : undefined,
         ),
       )

@@ -19,7 +19,8 @@ import {
 } from "@workspace/db";
 import { enqueueJob } from "../jobs/queue";
 import { createReviewItem } from "./review-items";
-import { renderPdfPages } from "./coi-pdf-renderer";
+import { CoiPdfRendererUnavailableError, renderPdfPages } from "./coi-pdf-renderer";
+import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
 import { readVerifiedSourceFile } from "./source-files";
 
 export { addRenderedPageBytes } from "./coi-pdf-renderer";
@@ -42,6 +43,16 @@ export class CoiExtractionError extends Error {
   ) {
     super(message);
     this.name = "CoiExtractionError";
+  }
+}
+
+/** A durable deferral, deliberately raised before PDF rendering or AI usage. */
+export class CoiBusinessResolutionPendingError extends Error {
+  constructor(readonly recordsRequestId: string, readonly unresolvedRecords: number) {
+    super(
+      `COI extraction is waiting for ${unresolvedRecords} accepted vendor Business identity decision${unresolvedRecords === 1 ? "" : "s"}.`,
+    );
+    this.name = "CoiBusinessResolutionPendingError";
   }
 }
 
@@ -183,6 +194,9 @@ export const coiExtractionDependencies = {
   // Kept injectable so focused tests can exercise cap decisions without a DB
   // connection or an OpenAI request.
   reserveAndExtract: extractWithoutDailyCap,
+  // Test-only synchronization point for the review-insert/identity-resolution
+  // race; production leaves it undefined.
+  beforeReviewInsert: undefined as undefined | (() => Promise<void>),
 };
 
 function positiveNumberEnv(name: string, fallback: number) {
@@ -1110,6 +1124,9 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
       verificationCheckboxAudit: corrected.checkboxAudit,
     };
   } catch (error) {
+    if (error instanceof CoiPdfRendererUnavailableError) {
+      throw error;
+    }
     if (error instanceof CoiExtractionError) {
       throw new CoiExtractionError(
         error.message,
@@ -1175,6 +1192,166 @@ export async function deliveryCandidates(deliveryId: string, executor: Pick<type
   return rows.filter((row): row is typeof row & { companyId: string } => row.companyId !== null);
 }
 
+/**
+ * Stage 2 continues to include every accepted vendor. An incoming COI can
+ * proceed whenever at least one resolved Vendor is a candidate. It defers
+ * only when identity work leaves the delivery with no possible Vendor at all,
+ * avoiding AI work that cannot be associated while not stranding clear COIs.
+ */
+export async function unresolvedBusinessRecordsForDelivery(
+  deliveryId: string,
+  executor: Pick<typeof db, "select"> = db,
+) {
+  const [scope] = await executor.select({
+    requestStage: recordsRequestsTable.stage,
+    originatingStageOneRequestId: recordsRequestsTable.originatingStageOneRequestId,
+  }).from(deliveriesTable)
+    .innerJoin(recordsRequestsTable, eq(recordsRequestsTable.id, deliveriesTable.recordsRequestId))
+    .where(eq(deliveriesTable.id, deliveryId))
+    .limit(1);
+  if (
+    !scope ||
+    scope.requestStage !== "Stage 2" ||
+    !scope.originatingStageOneRequestId
+  ) return { recordsRequestId: null, count: 0 };
+  const [unresolved] = await executor.select({
+    count: sql<number>`count(*)::int`,
+  }).from(returnedBusinessRecordsTable).where(and(
+    eq(returnedBusinessRecordsTable.recordsRequestId, scope.originatingStageOneRequestId),
+    isNull(returnedBusinessRecordsTable.companyId),
+    isNull(returnedBusinessRecordsTable.excludedAt),
+  ));
+  return {
+    recordsRequestId: scope.originatingStageOneRequestId,
+    count: unresolved?.count ?? 0,
+  };
+}
+
+/**
+ * An extraction review preserves its AI proposal. After an operator resolves
+ * a Vendor identity, refresh only its selectable candidates from the durable
+ * source relationships; do not render or call AI again.
+ */
+export async function refreshCoiExtractionReviewCandidatesForRequest(
+  originatingStageOneRequestId: string,
+) {
+  return db.transaction(async (tx) => {
+    if (!(await lockExistingRequestLifecycle(tx, originatingStageOneRequestId))) return 0;
+    const reviews = await tx.select({
+      id: reviewItemsTable.id,
+      proposedData: reviewItemsTable.proposedData,
+      sourceFileId: deliverySourceFilesTable.id,
+      deliveryId: deliverySourceFilesTable.deliveryId,
+      sourceSha256: deliverySourceFilesTable.sha256,
+      sourceStorageGeneration: deliverySourceFilesTable.storageGeneration,
+    }).from(reviewItemsTable)
+      .innerJoin(
+        deliverySourceFilesTable,
+        eq(reviewItemsTable.relatedRecordId, deliverySourceFilesTable.id),
+      )
+      .innerJoin(
+        deliveriesTable,
+        eq(deliverySourceFilesTable.deliveryId, deliveriesTable.id),
+      )
+      .innerJoin(
+        recordsRequestsTable,
+        eq(deliveriesTable.recordsRequestId, recordsRequestsTable.id),
+      )
+      .where(and(
+        eq(reviewItemsTable.reviewType, COI_EXTRACTION_REVIEW_TYPE),
+        eq(reviewItemsTable.status, "Open"),
+        eq(recordsRequestsTable.originatingStageOneRequestId, originatingStageOneRequestId),
+      ))
+      .for("update", { of: reviewItemsTable });
+    let refreshed = 0;
+    for (const item of reviews) {
+      const proposal = CoiExtractionReviewProposalSchema.safeParse(item.proposedData);
+      if (!proposal.success) continue;
+      const candidates = await deliveryCandidates(proposal.data.deliveryId, tx);
+      const proposedData = {
+        ...proposal.data,
+        candidates,
+      };
+      const sourceStillMatches = (
+        proposal.data.sourceFileId === item.sourceFileId &&
+        proposal.data.deliveryId === item.deliveryId &&
+        proposal.data.sourceSha256 === item.sourceSha256 &&
+        proposal.data.sourceStorageGeneration === item.sourceStorageGeneration
+      );
+      const extraction = proposal.data.extraction;
+      const companyIds = candidates.map((candidate) => candidate.companyId);
+      const aliases = companyIds.length
+        ? await tx.select({
+          companyId: companyAlternateNamesTable.companyId,
+          name: companyAlternateNamesTable.name,
+        }).from(companyAlternateNamesTable)
+          .where(inArray(companyAlternateNamesTable.companyId, companyIds))
+        : [];
+      const names = extraction.insuredLegalName
+        ? new Set([extraction.insuredLegalName, ...extraction.insuredDbas].map(normalize))
+        : new Set<string>();
+      const matches = candidates.filter((candidate) => [
+        candidate.businessName,
+        candidate.legalName,
+        candidate.dbaName,
+        ...aliases.filter((alias) => alias.companyId === candidate.companyId).map((alias) => alias.name),
+      ].filter(Boolean).some((name) => names.has(normalize(name!))));
+      const match = matches.length === 1 ? matches[0]! : null;
+      const [confirmedInsurance] = match
+        ? await tx.select({
+          agencyName: commercialRiskProfileInsuranceInformationTable.incumbentAgency,
+          agencyAddress: commercialRiskProfileInsuranceInformationTable.incumbentAgencyAddress,
+          producerName: commercialRiskProfileInsuranceInformationTable.incumbentProducer,
+        }).from(commercialRiskProfilesTable)
+          .innerJoin(
+            commercialRiskProfileInsuranceInformationTable,
+            eq(commercialRiskProfileInsuranceInformationTable.profileId, commercialRiskProfilesTable.id),
+          )
+          .where(eq(commercialRiskProfilesTable.companyId, match.companyId))
+          .limit(1)
+        : [];
+      const conflicts = confirmedInsurance && (
+        conflictsWithConfirmed(confirmedInsurance.agencyName, extraction.agencyName) ||
+        conflictsWithConfirmed(confirmedInsurance.agencyAddress, extraction.agencyAddress) ||
+        conflictsWithConfirmed(confirmedInsurance.producerName, extraction.producerName)
+      );
+      if (
+        sourceStillMatches &&
+        match &&
+        extraction.documentType === "coi" &&
+        extraction.uncertainFields.length === 0 &&
+        !conflicts
+      ) {
+        await persistCoiExtraction(
+          proposal.data.sourceFileId,
+          extraction,
+          { recordId: match.returnedBusinessRecordId, companyId: match.companyId },
+          tx,
+        );
+        await tx.update(reviewItemsTable).set({
+          status: "Resolved",
+          proposedData: {
+            ...proposedData,
+            approvedExtraction: extraction,
+            resolvedUncertainties: [],
+          },
+          resolutionNotes: "Vendor identity was resolved; saved the validated extraction without re-rendering or another AI request.",
+          resolvedAt: new Date(),
+          updatedAt: new Date(),
+        }).where(eq(reviewItemsTable.id, item.id));
+        refreshed += 1;
+        continue;
+      }
+      await tx.update(reviewItemsTable).set({
+        proposedData,
+        updatedAt: new Date(),
+      }).where(eq(reviewItemsTable.id, item.id));
+      refreshed += 1;
+    }
+    return refreshed;
+  });
+}
+
 async function review(
   job: ProcessingJob,
   source: Pick<DeliverySourceFile, "id" | "deliveryId" | "sha256" | "storageGeneration">,
@@ -1184,7 +1361,8 @@ async function review(
   verificationCheckboxAudit: CoiCheckboxAudit | undefined,
   candidates: CoiExtractionCandidate[],
 ) {
-  await createReviewItem({
+  await coiExtractionDependencies.beforeReviewInsert?.();
+  const created = await createReviewItem({
     reviewType: COI_EXTRACTION_REVIEW_TYPE,
     idempotencyKey: `${source.id}:${source.sha256}:${source.storageGeneration}:${COI_EXTRACTION_SCHEMA_VERSION}`,
     processingJobId: job.id, relatedRecordType: "delivery_source_file", relatedRecordId: source.id,
@@ -1200,6 +1378,25 @@ async function review(
       candidates,
     },
   });
+  const [scope] = await db.select({
+    originatingStageOneRequestId: recordsRequestsTable.originatingStageOneRequestId,
+    stage: recordsRequestsTable.stage,
+  }).from(deliveriesTable)
+    .innerJoin(recordsRequestsTable, eq(recordsRequestsTable.id, deliveriesTable.recordsRequestId))
+    .where(eq(deliveriesTable.id, source.deliveryId))
+    .limit(1);
+  if (!scope?.originatingStageOneRequestId || scope.stage !== "Stage 2") {
+    return { resolved: false };
+  }
+  // Resolution can win the race between candidate calculation and durable
+  // review creation. Reconcile after the insert so the second writer always
+  // gets a chance to persist a now-clear saved extraction.
+  await refreshCoiExtractionReviewCandidatesForRequest(scope.originatingStageOneRequestId);
+  const [reconciled] = await db.select({ status: reviewItemsTable.status })
+    .from(reviewItemsTable)
+    .where(eq(reviewItemsTable.id, created.id))
+    .limit(1);
+  return { resolved: reconciled?.status === "Resolved" };
 }
 
 const MAX_ACCOUNTED_ATTEMPTS = 10;
@@ -1355,10 +1552,27 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
   }
   if (!pdfSource(verified.sourceFile)) return { skipped: true, reason: "not-pdf" };
   if (verified.bytes.byteLength > MAX_BYTES) throw new CoiExtractionError("COI PDF exceeds the 15 MiB extraction limit.", false, sourceFileId);
+  const unresolved = await unresolvedBusinessRecordsForDelivery(
+    verified.sourceFile.deliveryId,
+  );
+  const candidatesBeforeExtraction = await deliveryCandidates(verified.sourceFile.deliveryId);
+  if (
+    unresolved.recordsRequestId &&
+    unresolved.count > 0 &&
+    candidatesBeforeExtraction.length === 0
+  ) {
+    throw new CoiBusinessResolutionPendingError(
+      unresolved.recordsRequestId,
+      unresolved.count,
+    );
+  }
   let extracted: CoiExtractionResponse;
   try {
     extracted = await coiExtractionDependencies.reserveAndExtract(job, verified.bytes);
   } catch (error) {
+    if (error instanceof CoiPdfRendererUnavailableError) {
+      throw error;
+    }
     if (error instanceof CoiExtractionError) {
       throw new CoiExtractionError(
         error.message,
@@ -1401,8 +1615,8 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
     ...aliases.filter((alias) => alias.companyId === candidate.companyId).map((alias) => alias.name),
   ].filter(Boolean).some((name) => names.has(normalize(name!))));
   if (matches.length !== 1) {
-    await review(job, verified.sourceFile, matches.length ? "COI extraction matches multiple returned businesses." : "COI extraction does not match a returned business.", extraction, checkboxAudit, verificationCheckboxAudit, candidates);
-    return { reviewRequired: true, ...aiResult };
+    const reconciled = await review(job, verified.sourceFile, matches.length ? "COI extraction matches multiple returned businesses." : "COI extraction does not match a returned business.", extraction, checkboxAudit, verificationCheckboxAudit, candidates);
+    return { reviewRequired: !reconciled.resolved, persisted: reconciled.resolved, ...aiResult };
   }
   const match = matches[0]!;
   const [confirmedInsurance] = await db.select({

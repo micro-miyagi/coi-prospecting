@@ -12,6 +12,11 @@ import {
 } from "./lib/stage-one-gmail-send-settings-startup";
 import { getStageOneGmailSendSettings } from "./lib/stage-one-gmail-send";
 import { runDefaultStageOneBackgroundPass } from "./worker";
+import {
+  ensureCoiRendererReady,
+  getCoiRendererReadiness,
+  type CoiRendererReadiness,
+} from "./lib/coi-pdf-renderer-readiness";
 
 export const STAGE_ONE_PASS_INTERVAL_MS = 10 * 60 * 1000;
 export const STAGE_ONE_SETTINGS_PREFLIGHT_TIMEOUT_MS = 30 * 1000;
@@ -32,6 +37,17 @@ export interface StageOneSupervisorOptions {
   settingsPreflightTimeoutMs?: number;
   isStopping?: () => boolean;
   signal?: AbortSignal;
+}
+
+export interface CoiRendererStartupOptions {
+  /**
+   * The API starts before the renderer check so health and diagnostic routes
+   * remain available when the packaged renderer is absent.
+   */
+  startApiServer?: () => Server;
+  ensureRendererReady?: () => Promise<boolean>;
+  getRendererReadiness?: () => Readonly<CoiRendererReadiness>;
+  logger?: SupervisorLogger;
 }
 
 function errorMessage(error: unknown) {
@@ -174,6 +190,56 @@ export async function runStageOneSupervisor(
   }
 }
 
+export async function startApiAndCheckCoiRenderer(
+  options: CoiRendererStartupOptions = {},
+) {
+  const apiServer = options.startApiServer ?? startApiServer;
+  const checkRenderer = options.ensureRendererReady ?? ensureCoiRendererReady;
+  const rendererReadiness = options.getRendererReadiness ?? getCoiRendererReadiness;
+  const startupLogger = options.logger ?? logger;
+
+  const server = apiServer();
+  let rendererReady = false;
+  try {
+    rendererReady = await checkRenderer();
+  } catch (error) {
+    startupLogger.error(
+      {
+        event: "coi-renderer-check",
+        buildId: rendererReadiness().buildId,
+        result: "unavailable",
+        error: errorMessage(error),
+      },
+      "Reserved VM COI renderer startup check failed; API remains available and COI work must be deferred",
+    );
+    return server;
+  }
+
+  const readiness = rendererReadiness();
+  if (rendererReady) {
+    startupLogger.info(
+      {
+        event: "coi-renderer-check",
+        buildId: readiness.buildId,
+        result: "ready",
+      },
+      "Reserved VM COI renderer startup check passed",
+    );
+  } else {
+    startupLogger.error(
+      {
+        event: "coi-renderer-check",
+        buildId: readiness.buildId,
+        result: "unavailable",
+        retryAfter: readiness.retryAfter?.toISOString(),
+        error: readiness.error,
+      },
+      "Reserved VM COI renderer startup check failed; API remains available and COI work must be deferred",
+    );
+  }
+  return server;
+}
+
 async function closeServer(server: Server) {
   server.close();
   await once(server, "close");
@@ -200,7 +266,7 @@ async function main() {
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
 
-  server = startApiServer();
+  server = await startApiAndCheckCoiRenderer();
   try {
     await runStageOneSupervisor({
       isStopping: () => stopping,

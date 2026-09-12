@@ -1,0 +1,174 @@
+Implement the two fixes below in Insurance Data Admin. Do not stop at a diagnosis or another proposed plan. Make the changes, test them, and leave them ready for review. Do not publish yet.
+
+OBJECTIVE
+
+After I import a Custodian and authorize the existing automatic workflow, the normal path must be:
+
+Stage 1 request sent → vendor-list reply imported → vendor records processed → Businesses automatically created or linked → Stage 2 request sent → COI reply imported → COIs rendered and extracted → COIs, policies, and Risk Profiles saved.
+
+I should handle genuine exceptions, not manually create and link every Business.
+
+Read the current repository instructions and implementation first. Preserve unrelated changes. Older documents requiring routine manual approvals do not override the current authorized automatic workflow.
+
+FIX 1: MAKE PDF RENDERING WORK IN THE DEPLOYED APP
+
+The previous change declared Poppler in .replit and added a build-time rendering test. Development tests passed, but production subsequently reported:
+
+spawn pdftoppm ENOENT
+
+Repeating that configuration change or showing another successful development render is not enough.
+
+1. Diagnose the actual deployment failure.
+
+Inspect the production build/start configuration and available read-only deployment logs.
+
+Distinguish between:
+- The intended code not actually running.
+- The executable not being included in the deployed environment.
+- The executable being present but unavailable to the production process because of its path or required libraries.
+
+Do not assume a publication checkpoint proves which code or dependencies are running.
+
+2. Implement a reproducible deployment fix.
+
+Prefer keeping the current renderer if it can be packaged reliably for the existing Reserved VM deployment.
+
+If that approach cannot reliably include the executable and its required libraries, replace only the PDF-to-image component with an implementation that can be packaged with the application.
+
+Do not redesign extraction or add an external rendering service.
+
+Do not rely on a manual shell installation, a development-only PATH, a hard-coded development /nix/store location, or copying an executable without its required runtime dependencies.
+
+Preserve the existing rendering limits, page order, temporary-file cleanup, and extraction behavior. Keep the configured AI model, extraction prompts, verification, and insurance schemas unchanged.
+
+3. Make runtime verification part of the shipped application.
+
+Retain a small, isolated rendering-check command in the deployment artifact. It must use the same rendering function as real COI extraction and a bundled synthetic PDF.
+
+It must actually render an image, validate the output, and confirm temporary-file cleanup. Checking executable presence or version alone is insufficient.
+
+Run this check during production startup before admitting COI extraction work. Keep the API available for diagnosis if rendering fails.
+
+Log the build identifier, renderer-check result, and an actionable error when it fails. Do not log credentials or document contents.
+
+A missing renderer is an infrastructure failure. Do not consume every document's retry allowance while the renderer is unavailable. Use the existing worker controls to defer COI processing and recheck availability without silently changing the persisted engine setting.
+
+4. Test the packaged result.
+
+Keep the build-time smoke test. Also test the actual packaged rendering command under a clean environment that does not accidentally inherit development-only dependencies.
+
+Test successful rendering, malformed-PDF failure, cleanup, and unavailable-renderer handling. Include a multipage fixture to confirm page order.
+
+Do not describe development or build-container success as deployed-runtime verification. That final verification will happen after I publish.
+
+FIX 2: AUTOMATICALLY CREATE OR LINK BUSINESSES
+
+Accepted vendor lists currently create returned-business records without their Business connections. COI matching then has no eligible Businesses, so Risk Profile creation cannot complete.
+
+Implement automatic Business resolution as part of the normal accepted vendor-list workflow.
+
+1. Cover both acceptance paths.
+
+Whether a clear vendor list is automatically accepted or an unclear list is accepted through the existing review process, its accepted rows must enter the same Business-resolution path.
+
+Preserve each returned-business record, its original name, vendor number, and source relationships.
+
+2. Resolve ordinary records automatically.
+
+- If a returned record already has a valid Business connection, preserve it.
+- Reuse an established connection for the same Custodian/vendor identity when it is unambiguous and the identifying information does not conflict.
+- Link to an existing Business when the available identifying information establishes a clear match.
+- When there is no plausible existing match, create a minimal Business from the available returned information and link the record automatically.
+- When existing candidates are ambiguous or identifying information conflicts, create an actionable item in the existing Work Queue.
+
+Do not require addresses, websites, enrichment, or fields the vendor list does not contain merely to create a new minimal Business.
+
+Do not invent missing fields or treat the returned name as independently verified legal identity.
+
+Vendor numbers are scoped to their Custodian, not globally unique identifiers. Name similarity alone must not merge unrelated Businesses.
+
+Do not introduce automatic fuzzy merging or overwrite confirmed Business information.
+
+3. Prevent duplicates and partial connections.
+
+Use the existing database and processing queue. Protect creation and linking with appropriate transactions, locks, and stable duplicate-prevention keys.
+
+Repeated processing, simultaneous workers, and recovery after interruption must not create another Business for the same already-resolved source/vendor or reassign an existing connection.
+
+Distinguish retry duplicates from genuinely uncertain real-world identities. Do not solve uncertainty by forcing a merge.
+
+4. Connect this work to the downstream pipeline.
+
+Schedule and process Business resolution so that clear records are linked before their COIs need Business candidates.
+
+Stage 2 must still request every accepted vendor/payee. Do not omit unresolved vendors or hold the entire Stage 2 request because a few Business matches need review.
+
+If Business resolution is still pending when COI processing reaches matching, defer or resume the downstream work through the existing queue. Do not leave it stranded or repeatedly pay to extract the same document because only its Business connection is missing.
+
+A genuine identity exception should explain what needs resolution. Once resolved, the existing processing path should continue without recreating requests or resending emails.
+
+Reuse the current COI, policy, and Risk Profile persistence code. Clear, complete extractions should save automatically. Preserve review requirements for genuine extraction uncertainty or conflicting information.
+
+TEST THE WHOLE PATH, NOT JUST THE HELPERS
+
+Add an isolated end-to-end test that starts with:
+- No Custodian for the test.
+- No test Businesses.
+- No pre-established Business connections.
+- No test Risk Profiles.
+
+Exercise the application's normal handlers and durable queue through:
+
+Custodian import and automatic-flow authorization
+→ Stage 1 send
+→ vendor-list reply intake
+→ vendor-list acceptance
+→ automatic Business creation/linking
+→ Stage 2 send
+→ COI reply intake
+→ real PDF rendering
+→ extraction handling
+→ saved COIs, policies, and Risk Profiles.
+
+Use an isolated test database and fake Gmail, storage, and AI responses where needed. Rendering must be real. Do not use live email or production records for development tests.
+
+The test must not manually create Businesses or populate companyId to make the downstream stages pass.
+
+Verify that:
+- New, clear vendors become Businesses without operator action.
+- An established vendor reuses its existing Business.
+- Ambiguous candidates create an actionable review item instead of a wrong link.
+- Business ambiguity does not remove vendors from Stage 2.
+- The expected insurance fields reach the correct Risk Profiles.
+- Repeated replies, repeated processing, and concurrent resolution do not duplicate sends or saved records.
+- Work resumes correctly after interruption.
+- Existing deletion and active-job protections still work.
+
+Run the relevant regression tests, workspace typecheck, and complete build. Use the existing OpenAPI/code-generation process if API contracts change.
+
+BOUNDARIES
+
+- No production database writes, resets, deletions, backfills, or manual job requeues by Agent.
+- No live email sends or paid AI calls during development verification.
+- Do not start a production worker or change production engine settings.
+- Do not bypass Agent's production-access restrictions.
+- Do not retry the existing production COI jobs.
+- No new workflow platform, second queue, broad UI redesign, enrichment, or billing work.
+- Do not restore routine per-draft or per-Business approvals for clear records.
+- Do not push to GitHub or publish until authorized.
+
+If schema changes are necessary, implement and test them in isolation and document the supported deployment step. Do not make an unapproved production schema change.
+
+FINISH WITH
+
+1. What caused the production-renderer failure, separating confirmed findings from anything still unverified.
+2. What changed and how the renderer is included in the deployment.
+3. The exact automatic Business-creation and matching behavior.
+4. Test commands and results, including the end-to-end test that began with no Businesses or links.
+5. Any schema/deployment requirements.
+6. The exact command or startup-log evidence needed to verify rendering after publication.
+7. The checkpoint/commit and changed-file inventory.
+
+State clearly whether the normal fresh workflow still has any manual step beyond the initial authorization and genuine exception handling.
+
+Leave the completed changes ready for review. Do not claim the production problem is resolved until the published runtime has passed verification.

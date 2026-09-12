@@ -99,6 +99,11 @@ import {
   findReturnedBusinessRecordCompanyConflicts,
   returnedBusinessRecordCompanyConflictDetails,
 } from "./returned-business-record-guards";
+import {
+  resolveBusinessIdentityReview,
+  resumeDeferredCoiExtractionsForRequest,
+} from "../lib/business-resolution";
+import { refreshCoiExtractionReviewCandidatesForRequest } from "../lib/coi-extraction";
 
 const router: IRouter = Router();
 
@@ -2034,6 +2039,7 @@ router.post(
         .select({
           id: returnedBusinessRecordsTable.id,
           companyId: returnedBusinessRecordsTable.companyId,
+          recordsRequestId: returnedBusinessRecordsTable.recordsRequestId,
         })
         .from(returnedBusinessRecordsTable)
         .where(
@@ -2041,7 +2047,8 @@ router.post(
             returnedBusinessRecordsTable.id,
             parsed.data.returnedBusinessRecordId,
           ),
-        );
+        )
+        .for("update", { of: returnedBusinessRecordsTable });
       if (!record) return { kind: "not-found" as const };
       if (record.companyId) {
         return { kind: "already-connected" as const };
@@ -2072,8 +2079,11 @@ router.post(
           ),
         )
         .returning({ id: returnedBusinessRecordsTable.id });
+      if (connected) {
+        await resolveBusinessIdentityReview(record.id, params.data.id, tx);
+      }
       return connected
-        ? { kind: "connected" as const }
+        ? { kind: "connected" as const, recordsRequestId: record.recordsRequestId }
         : { kind: "already-connected" as const };
     });
     if (result.kind === "not-found") {
@@ -2090,6 +2100,8 @@ router.post(
       res.status(409).json({ error: result.error });
       return;
     }
+    await refreshCoiExtractionReviewCandidatesForRequest(result.recordsRequestId);
+    await resumeDeferredCoiExtractionsForRequest(result.recordsRequestId);
 
     const updatedCompany = await findCompany(params.data.id);
     res.json(

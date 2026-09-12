@@ -137,12 +137,7 @@ export function SourceFilesSection({
   };
 
   const confirmVendorList = async () => {
-    if (
-      !vendorListSource ||
-      vendorNameColumn === null ||
-      vendorNumberColumn === null ||
-      vendorNameColumn === vendorNumberColumn
-    ) {
+    if (!vendorListSource || vendorNameColumn === null || vendorNameColumn === vendorNumberColumn) {
       return;
     }
     try {
@@ -152,7 +147,7 @@ export function SourceFilesSection({
         data: {
           confirmed: true,
           vendorNameColumn,
-          vendorNumberColumn,
+          ...(vendorNumberColumn === null ? {} : { vendorNumberColumn }),
         },
       });
       toast({
@@ -487,15 +482,16 @@ export function SourceFilesSection({
                       </Select>
                     </label>
                     <label className="space-y-2 text-sm font-semibold">
-                      <span>Vendor number column</span>
+                      <span>Vendor number column (optional)</span>
                       <Select
                         value={vendorNumberColumn === null ? undefined : String(vendorNumberColumn)}
-                        onValueChange={(value) => setVendorNumberColumn(Number(value))}
+                        onValueChange={(value) => setVendorNumberColumn(value === "__none__" ? null : Number(value))}
                       >
                         <SelectTrigger data-testid="select-vendor-number-column">
                           <SelectValue placeholder="Select a column" />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="__none__">No vendor number column</SelectItem>
                           {headers.data.headers.map((header) => (
                             <SelectItem key={header.index} value={String(header.index)} disabled={header.index === vendorNameColumn}>
                               {header.name || `Unnamed column ${header.index + 1}`}
@@ -521,7 +517,6 @@ export function SourceFilesSection({
                 headers.isLoading ||
                 headers.isError ||
                 vendorNameColumn === null ||
-                vendorNumberColumn === null ||
                 vendorNameColumn === vendorNumberColumn
               }
               data-testid="button-confirm-prepare-vendor-list"
