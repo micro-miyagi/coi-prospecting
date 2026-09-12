@@ -13,8 +13,9 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { serverErrorMessage } from '@/lib/server-error-message';
+import { CoiDocumentReading, needsWholeDocumentReview, type CoiDocumentReadingData } from './coi-document-reading';
 
-type Proposal = {
+type Proposal = CoiDocumentReadingData & {
   sourceFileId: string;
   deliveryId: string;
   sourceSha256: string;
@@ -92,6 +93,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
     )),
   ].filter((issue): issue is string => issue !== null);
   const canApprove = Boolean(
+    !needsWholeDocumentReview(proposal) &&
     candidateId &&
     allUncertaintiesResolved &&
     draftIssues.length === 0,
@@ -206,6 +208,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
 
   const save = async () => {
     if (!decision) return;
+    if (decision === 'approve' && needsWholeDocumentReview(proposal)) return;
     try {
       const updated = decision === 'approve'
         ? await approve.mutateAsync({
@@ -259,6 +262,8 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
 
       {/* Right: Review Form */}
       <div className="flex flex-col gap-6">
+        <CoiDocumentReading data={proposal} />
+        {!needsWholeDocumentReview(proposal) && <>
         {item.status === 'Open' && (
           <section className="rounded-md border bg-card p-5">
             <h2 className="font-semibold mb-3">Select Vendor (Returned Business)</h2>
@@ -492,6 +497,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
           </div>
         </section>
 
+        </>}
         {item.status === 'Open' && (
           <section className="rounded-md border bg-card p-5">
             <h2 className="font-semibold mb-4">Final Action</h2>
@@ -500,7 +506,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
                 {error}
               </div>
             )}
-            {draftIssues.length > 0 && (
+            {!needsWholeDocumentReview(proposal) && draftIssues.length > 0 && (
               <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
                 <p className="font-medium">Complete these fields before approval:</p>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -522,7 +528,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
                 Approve Corrected
               </Button>
             </div>
-            {!canApprove && (
+            {!canApprove && !needsWholeDocumentReview(proposal) && (
               <p className="mt-3 text-xs text-center text-muted-foreground">
                 Please select a vendor and check all uncertain fields above to enable approval.
               </p>

@@ -20,6 +20,11 @@ import {
 import { enqueueJob } from "../jobs/queue";
 import { createReviewItem } from "./review-items";
 import { CoiPdfRendererUnavailableError, renderPdfPages } from "./coi-pdf-renderer";
+import {
+  groupReviewSummary,
+  hasGroupedCoiCertificates,
+  type CoiDocumentPage,
+} from "./coi-extraction-grouping";
 import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
 import { readVerifiedSourceFile } from "./source-files";
 
@@ -27,7 +32,7 @@ export { addRenderedPageBytes } from "./coi-pdf-renderer";
 
 export const COI_EXTRACTION_JOB_TYPE = "coi-extraction";
 export const COI_EXTRACTION_REVIEW_TYPE = "coi-extraction";
-export const COI_EXTRACTION_SCHEMA_VERSION = "4";
+export const COI_EXTRACTION_SCHEMA_VERSION = "5";
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_PAGES = 25;
 const MODEL = "gpt-5.6-sol";
@@ -128,7 +133,22 @@ export const CoiCheckboxAdjudicationSchema = z.object({
   checkboxAudit: z.array(checkboxAuditItem).max(400),
 }).strict();
 export type CoiExtraction = z.infer<typeof CoiExtractionSchema>;
-type CoiCheckboxAudit = z.infer<typeof checkboxAuditItem>[];
+export type CoiCheckboxAudit = z.infer<typeof checkboxAuditItem>[];
+const coiDocumentPage = z.object({
+  page: z.number().int().positive().max(MAX_PAGES),
+  kind: z.enum(["certificate", "continuation", "unknown", "blank"]),
+  certificateId: z.string().min(1).nullable(),
+  evidence: z.string().trim().min(1).max(500),
+}).strict();
+const coiCertificateResult = z.object({
+  id: z.string().trim().min(1),
+  pages: z.array(z.number().int().positive().max(MAX_PAGES)).min(1).max(MAX_PAGES),
+  extraction: CoiExtractionSchema,
+  checkboxAudit: z.array(checkboxAuditItem).max(400).optional(),
+  method: z.enum(["acroform", "visual"]).optional(),
+  issues: z.array(z.string().trim().min(1)).max(30).optional(),
+}).strict();
+export type CoiCertificateExtraction = z.infer<typeof coiCertificateResult>;
 export type CoiExtractionAiMetadata = {
   provider: "openai";
   model: typeof MODEL;
@@ -148,6 +168,16 @@ export type CoiExtractionResponse = {
   aiAttempts?: CoiAiAttemptSummary[];
   checkboxAudit?: CoiCheckboxAudit;
   verificationCheckboxAudit?: CoiCheckboxAudit;
+  /**
+   * A document result is intentionally additive. `extraction` remains for
+   * legacy single-certificate callers, but callers must not persist it when
+   * this contains more than one certificate.
+   */
+  certificates?: CoiCertificateExtraction[];
+  documentPages?: CoiDocumentPage[];
+  readingProvenance?: unknown;
+  documentIssues?: string[];
+  requiresDocumentReview?: boolean;
 };
 export type CoiAiAttemptSummary = CoiExtractionAiMetadata & {
   attempt: number;
@@ -175,11 +205,140 @@ export const CoiExtractionReviewProposalSchema = z.object({
   extraction: CoiExtractionSchema,
   checkboxAudit: z.array(checkboxAuditItem).max(400).optional(),
   verificationCheckboxAudit: z.array(checkboxAuditItem).max(400).optional(),
+  certificates: z.array(coiCertificateResult).max(MAX_PAGES).optional(),
+  documentPages: z.array(coiDocumentPage).max(MAX_PAGES).optional(),
+  readingProvenance: z.unknown().optional(),
+  documentIssues: z.array(z.string().trim().min(1)).max(30).optional(),
+  requiresDocumentReview: z.boolean().optional(),
   candidates: z.array(CoiExtractionCandidateSchema),
   approvedExtraction: CoiExtractionSchema.optional(),
   resolvedUncertainties: z.array(z.string().trim().min(1)).optional(),
 }).strict();
 export type CoiExtractionCandidate = z.infer<typeof CoiExtractionCandidateSchema>;
+const CoiVisualDocumentSchema = z.object({
+  certificates: z.array(coiCertificateResult.extend({
+    method: z.literal("visual").optional(),
+  })).min(1).max(MAX_PAGES),
+  documentPages: z.array(coiDocumentPage).min(1).max(MAX_PAGES),
+  documentIssues: z.array(z.string().trim().min(1)).max(30),
+}).strict();
+
+function hasDocumentAssociationIssue(
+  pages: readonly CoiDocumentPage[],
+  issues: readonly string[],
+) {
+  return pages.some((page) => page.kind === "unknown") ||
+    issues.some((issue) => /\b(?:association|continuation|schedule|endorsement)\b.{0,80}\b(?:unclear|unknown|unresolved|ambiguous)\b/i.test(issue));
+}
+
+function hasUnresolvedStructuredSourceConflict(issues: readonly string[]) {
+  return issues.some((issue) =>
+    /\/V.*\/AS\s+(?:disagreement|conflict)|rendered appearance.*differs from\s*\/V/i.test(issue)
+  );
+}
+
+/**
+ * A document result is safe to treat as one certificate only when its page
+ * inventory is a complete, internally consistent partition of the rendered
+ * PDF. Keep this independent of model prose: page IDs, page ownership, and
+ * evidence locations are all deterministic checks.
+ */
+export function validateCoiDocumentInventory(
+  certificates: readonly CoiCertificateExtraction[],
+  documentPages: readonly CoiDocumentPage[],
+  expectedPageCount?: number,
+  knownCertificateStartPages: readonly number[] = [],
+) {
+  const issues: string[] = [];
+  const ids = new Set<string>();
+  const certificatesById = new Map<string, CoiCertificateExtraction>();
+  for (const certificate of certificates) {
+    if (ids.has(certificate.id)) {
+      issues.push(`Document inventory has duplicate certificate ID ${certificate.id}.`);
+    }
+    ids.add(certificate.id);
+    certificatesById.set(certificate.id, certificate);
+    if (!certificate.pages.length || new Set(certificate.pages).size !== certificate.pages.length) {
+      issues.push(`Certificate ${certificate.id} has empty or duplicate page references.`);
+    }
+  }
+  const pageRecords = new Map<number, CoiDocumentPage[]>();
+  for (const page of documentPages) {
+    const records = pageRecords.get(page.page) ?? [];
+    records.push(page);
+    pageRecords.set(page.page, records);
+    if (expectedPageCount && (page.page < 1 || page.page > expectedPageCount)) {
+      issues.push(`Document inventory references out-of-range page ${page.page}.`);
+    }
+    if (page.certificateId && !certificatesById.has(page.certificateId)) {
+      issues.push(`Document inventory page ${page.page} references unknown certificate ${page.certificateId}.`);
+    }
+    if (
+      (page.kind === "certificate" || page.kind === "continuation") &&
+      !page.certificateId
+    ) {
+      issues.push(`Document inventory ${page.kind} page ${page.page} has no certificate association.`);
+    }
+    if (page.kind === "unknown") {
+      issues.push(`Document inventory page ${page.page} remains unknown or unassociated.`);
+    }
+  }
+  if (expectedPageCount) {
+    for (let page = 1; page <= expectedPageCount; page += 1) {
+      const records = pageRecords.get(page) ?? [];
+      if (records.length !== 1) {
+        issues.push(
+          records.length
+            ? `Document inventory lists page ${page} more than once.`
+            : `Document inventory is missing rendered page ${page}.`,
+        );
+      }
+    }
+  }
+  for (const knownStart of knownCertificateStartPages) {
+    const records = pageRecords.get(knownStart) ?? [];
+    const record = records[0];
+    if (
+      records.length !== 1 || record?.kind !== "certificate" ||
+      !record.certificateId ||
+      !certificatesById.get(record.certificateId)?.pages.includes(knownStart)
+    ) {
+      issues.push(`Visual inventory reclassified known certificate-start page ${knownStart} as a continuation, blank, or unassociated page.`);
+    }
+  }
+  for (const certificate of certificates) {
+    const certificatePages = new Set(certificate.pages);
+    const inventoryPages = documentPages
+      .filter((page) => page.certificateId === certificate.id)
+      .map((page) => page.page);
+    if (
+      inventoryPages.length !== certificatePages.size ||
+      inventoryPages.some((page) => !certificatePages.has(page))
+    ) {
+      issues.push(`Certificate ${certificate.id} pages do not match its document inventory references.`);
+    }
+    const starts = documentPages.filter((page) =>
+      page.certificateId === certificate.id && page.kind === "certificate"
+    );
+    if (starts.length !== 1) {
+      issues.push(`Certificate ${certificate.id} must have exactly one certificate-start page.`);
+    }
+    const evidence = [
+      ...certificate.extraction.evidence,
+      ...certificate.extraction.policies.flatMap((policy) => [
+        ...policy.evidence,
+        ...policy.limits.map((limit) => limit.evidence),
+      ]),
+      ...(certificate.checkboxAudit ?? []).map((item) => item.evidence),
+    ];
+    for (const item of evidence) {
+      if (!certificatePages.has(item.page)) {
+        issues.push(`Certificate ${certificate.id} has evidence on page ${item.page}, outside its page group.`);
+      }
+    }
+  }
+  return [...new Set(issues)].slice(0, 30);
+}
 
 export class CoiExtractionReviewError extends Error {
   constructor(message: string, readonly status: 404 | 409 = 409) {
@@ -191,6 +350,12 @@ export class CoiExtractionReviewError extends Error {
 export const coiExtractionDependencies = {
   readSourceFile: readVerifiedSourceFile,
   extract: extractCoi,
+  // Tests can exercise real PDF parsing and rendering without credentials or
+  // a paid request. Production leaves this unset and uses the configured
+  // OpenAI client below.
+  openaiClient: undefined as undefined | {
+    responses: { create: (request: unknown) => Promise<unknown> };
+  },
   // Kept injectable so focused tests can exercise cap decisions without a DB
   // connection or an OpenAI request.
   reserveAndExtract: extractWithoutDailyCap,
@@ -298,6 +463,7 @@ function sourceLocation(items: { page: number; text: string }[]) {
 
 export const COI_EXTRACTION_PROMPT = [
   "Extract this entire PDF certificate of insurance accurately and concisely.",
+  "First inventory every page. Return certificates as separate results: never merge two certificate forms or their insurer rosters, insureds, policies, or evidence. Return documentPages with each page's certificate, continuation, unknown, or blank classification and certificateId. A continuation belongs to a certificate only when the source identifies that association; otherwise record a specific documentIssues entry.",
   "Return only supported schema fields and never infer from filenames or folders.",
   "The certificate holder is not the insured; include each visible full address with the correct party.",
   "If the holder box says FOR INFORMATIONAL PURPOSES ONLY, use a null certificateHolder unless a holder entity is actually named there.",
@@ -307,7 +473,7 @@ export const COI_EXTRACTION_PROMPT = [
   "Include the visible INSR LTR, carrier, and NAIC together in each policy's exact evidence so the mapping can be audited.",
   "Inspect every page in order, including certificate forms, remarks, schedules, and endorsements, before returning the result.",
   "Use top-level evidence to show that every page containing insurance data was inspected.",
-  "Return one policy item per distinct coverage row found on any page, even when several coverages share one package policy number.",
+  "Within each certificate result, return one policy item per distinct coverage row found on that certificate or its associated continuation pages, even when several coverages share one package policy number.",
   "Never merge General Liability, Auto, Umbrella/Excess, Workers Compensation, Crime, or EPL into one item.",
   "A blank coverage row is not a policy, and printed example values on an otherwise blank certificate form are not issued coverage.",
   "An endorsement is evidence for an existing policy, not a new policy, unless it explicitly identifies a distinct coverage row.",
@@ -402,7 +568,11 @@ function requiredCheckboxAuditSelections(coverage: string | null) {
   return [] as const;
 }
 
-function checkboxAuditStates(extraction: CoiExtraction, audit: CoiCheckboxAudit) {
+function checkboxAuditStates(
+  extraction: CoiExtraction,
+  audit: CoiCheckboxAudit,
+  options: { trustedStructuredEvidence?: boolean } = {},
+) {
   const states = new Map<string, CoiCheckboxAudit[number]["state"]>();
   const issues: string[] = [];
   for (const item of audit) {
@@ -417,11 +587,13 @@ function checkboxAuditStates(extraction: CoiExtraction, audit: CoiCheckboxAudit)
       issues.push(`${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: checkbox audit conflicts for ${item.selection}.`);
       continue;
     }
-    if (!checkboxSelectionPattern(item.selection).test(item.evidence.text)) {
+    if (!options.trustedStructuredEvidence &&
+      !checkboxSelectionPattern(item.selection).test(item.evidence.text)) {
       issues.push(`${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: checkbox audit evidence does not identify ${item.selection}.`);
     }
     if (
       item.state === "checked" &&
+      !options.trustedStructuredEvidence &&
       !checkboxAuditHasAlignedCheckedEvidence(item.selection, item.evidence.text)
     ) {
       issues.push(`${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: checked ${item.selection} lacks a tightly aligned visible mark in its evidence.`);
@@ -437,7 +609,11 @@ function checkboxAuditStates(extraction: CoiExtraction, audit: CoiCheckboxAudit)
           /\bEXCESS LIABILITY\s*\(\s*FOLLOW[- ]FORM\s*\)/i.test(item.evidence.text)
         )
       );
-    if (item.state === "printed-applicable" && !supportedPrintedApplicable) {
+    if (
+      item.state === "printed-applicable" &&
+      !options.trustedStructuredEvidence &&
+      !supportedPrintedApplicable
+    ) {
       issues.push(`${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: printed wording cannot establish ${item.selection} without a visible mark.`);
     }
     states.set(key, item.state);
@@ -446,7 +622,9 @@ function checkboxAuditStates(extraction: CoiExtraction, audit: CoiCheckboxAudit)
     const label = item.coverage ?? item.policyNumber ?? `Policy ${index + 1}`;
     for (const selection of requiredCheckboxAuditSelections(item.coverage)) {
       const state = states.get(`${index}:${selection}`);
-      if (!state) issues.push(`${label}: checkbox audit is missing ${selection}.`);
+      if (!state && !options.trustedStructuredEvidence) {
+        issues.push(`${label}: checkbox audit is missing ${selection}.`);
+      }
       if (state === "unclear") issues.push(`${label}: ${selection} checkbox alignment is unclear.`);
     }
   });
@@ -568,9 +746,12 @@ function removeAuditedNonSelectionAnnotations(
 export function markIncompleteCoiExtraction(
   extraction: CoiExtraction,
   checkboxAudit?: CoiCheckboxAudit,
+  options: { trustedStructuredEvidence?: boolean } = {},
 ): CoiExtraction {
   if (extraction.documentType !== "coi") return extraction;
-  const audited = checkboxAudit ? checkboxAuditStates(extraction, checkboxAudit) : null;
+  const audited = checkboxAudit
+    ? checkboxAuditStates(extraction, checkboxAudit, options)
+    : null;
   const issues = [...extraction.uncertainFields, ...(audited?.issues ?? [])];
   if (!extraction.insuredLegalName) issues.push("Insured legal name is missing or unreadable.");
   if (!extraction.policies.length) issues.push("No readable insurance policies were extracted.");
@@ -655,7 +836,7 @@ export function markIncompleteCoiExtraction(
         (
           (
             audited
-              ? !auditSupportsSelection
+          ? !auditSupportsSelection
               : (
                   !evidencePattern.test(selectionEvidence) &&
                   !explicitCheckedSelection &&
@@ -802,6 +983,8 @@ export function parseCoiProviderResponse(
     usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number } | null;
   },
   settings = coiExtractionCostSettings(),
+  expectedPageCount?: number,
+  knownCertificateStartPages: readonly number[] = [],
 ): CoiExtractionResponse {
   const usage = response.usage;
   const ai = coiExtractionAiMetadata({
@@ -816,15 +999,61 @@ export function parseCoiProviderResponse(
     throw new CoiExtractionError(reason, true, undefined, ai);
   }
   try {
+    const raw = JSON.parse(response.output_text);
+    const visualDocument = CoiVisualDocumentSchema.safeParse(raw);
+    if (visualDocument.success) {
+      const certificates = visualDocument.data.certificates.map((certificate) => ({
+        ...certificate,
+        extraction: markIncompleteCoiExtraction(
+          normalizePolicyRetentionTerms(
+            separatePolicyNumberNarrative(certificate.extraction),
+          ),
+          certificate.checkboxAudit,
+        ),
+        method: "visual" as const,
+      }));
+      const inventoryIssues = validateCoiDocumentInventory(
+        certificates,
+        visualDocument.data.documentPages,
+        expectedPageCount,
+        knownCertificateStartPages,
+      );
+      const documentIssues = [...new Set([
+        ...visualDocument.data.documentIssues,
+        ...certificates.flatMap((certificate) => certificate.issues ?? []),
+        ...inventoryIssues,
+      ])].slice(0, 30);
+      return {
+        extraction: certificates[0]!.extraction,
+        ai,
+        checkboxAudit: certificates.length === 1 ? certificates[0]!.checkboxAudit : undefined,
+        certificates,
+        documentPages: visualDocument.data.documentPages,
+        documentIssues,
+        requiresDocumentReview: hasGroupedCoiCertificates(certificates) ||
+          documentIssues.length > 0 ||
+          hasDocumentAssociationIssue(visualDocument.data.documentPages, documentIssues),
+      };
+    }
+    const parsed = CoiExtractionSchema.parse(raw);
+    const legacyInventoryIssue = expectedPageCount && expectedPageCount > 1
+      ? "Visual COI extraction returned no document inventory for a multi-page PDF; page associations require review."
+      : null;
     return {
       extraction: markIncompleteCoiExtraction(
         normalizePolicyRetentionTerms(
           separatePolicyNumberNarrative(
-            CoiExtractionSchema.parse(JSON.parse(response.output_text)),
+            parsed,
           ),
         ),
       ),
       ai,
+      ...(legacyInventoryIssue
+        ? {
+            documentIssues: [legacyInventoryIssue],
+            requiresDocumentReview: true,
+          }
+        : {}),
     };
   } catch {
     throw new CoiExtractionError(
@@ -999,21 +1228,255 @@ function checkboxEvidenceExplicitlyUnmarked(text: string) {
     .test(text);
 }
 
+type StructuredCoiReaderResult = {
+  certificates: Array<{
+    id: string;
+    pages: number[];
+    extraction: CoiExtraction;
+    checkboxAudit?: CoiCheckboxAudit;
+    method: "acroform";
+    issues: string[];
+  }>;
+  pages: CoiDocumentPage[];
+  fields: unknown;
+  needsVisualFallback: boolean;
+  issues: string[];
+};
+
+function normalizedStructuredCertificates(
+  structured: StructuredCoiReaderResult,
+): CoiCertificateExtraction[] {
+  return structured.certificates.map((certificate) => {
+    const extraction = normalizePolicyRetentionTerms(
+      separatePolicyNumberNarrative(CoiExtractionSchema.parse(certificate.extraction)),
+    );
+    const checkboxAudit = certificate.checkboxAudit
+      ? z.array(checkboxAuditItem).max(400).parse(certificate.checkboxAudit)
+      : undefined;
+    const withStructuredSelections = checkboxAudit
+      ? {
+          ...extraction,
+          policies: extraction.policies.map((policy, policyIndex) => {
+            const selections = checkboxAudit
+              .filter((item) => item.policyIndex === policyIndex &&
+                (item.state === "checked" || item.state === "printed-applicable"))
+              .map((item) => item.selection);
+            if (!selections.length) return policy;
+            const existing = policy.formBasis
+              ? policy.formBasis.split(";").map((item) => item.trim()).filter(Boolean)
+              : [];
+            return {
+              ...policy,
+              formBasis: [...new Set([...existing, ...selections])].join("; "),
+            };
+          }),
+        }
+      : extraction;
+    return {
+      id: certificate.id,
+      pages: certificate.pages,
+      extraction: markIncompleteCoiExtraction(withStructuredSelections, checkboxAudit, {
+        // This sidecar comes only from the server-side AcroForm reader. It is
+        // not accepted from the review API and therefore cannot be forged by
+        // a client as proof of a checked value.
+        trustedStructuredEvidence: true,
+      }),
+      checkboxAudit,
+      method: certificate.method,
+      issues: certificate.issues,
+    };
+  });
+}
+
+async function readStructuredCoi(bytes: Buffer): Promise<{
+  document: StructuredCoiReaderResult | null;
+  fallbackReason?: string;
+}> {
+  try {
+    // The reader is intentionally best-effort. Scanned, flattened, malformed,
+    // and unfamiliar PDFs continue through the existing renderer/model path.
+    const { readStructuredCoiPdf } = await import("./coi-pdf-structured-reader");
+    return {
+      document: await readStructuredCoiPdf(bytes) as StructuredCoiReaderResult,
+    };
+  } catch (error) {
+    // A direct-reader failure must not erase the reason it was unavailable,
+    // while still allowing the established visual reader to handle flattened
+    // or unsupported forms.
+    return {
+      document: null,
+      fallbackReason: error instanceof Error
+        ? error.message.slice(0, 300)
+        : "Structured PDF inspection was unavailable.",
+    };
+  }
+}
+
+/**
+ * Reads AcroForm values before rendering. A complete recognizable form avoids
+ * a model request; all other PDFs retain the established visual path.
+ */
 export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> {
+  if (bytes.byteLength > MAX_BYTES) {
+    throw new Error("COI PDF exceeds the 15 MiB extraction limit.");
+  }
+  const pages = pageCount(bytes);
+  if (pages > MAX_PAGES) throw new Error("COI PDF exceeds the 25 page extraction limit.");
+  const structuredAttempt = await readStructuredCoi(bytes);
+  const structured = structuredAttempt.document;
+  if (structured?.certificates.length && !structured.needsVisualFallback) {
+    const certificates = normalizedStructuredCertificates(structured);
+    const extraction = certificates[0]!.extraction;
+    const documentIssues = [...new Set([
+      ...structured.issues,
+      ...certificates.flatMap((certificate) => certificate.issues ?? []),
+      ...validateCoiDocumentInventory(certificates, structured.pages, pages),
+    ])].slice(0, 30);
+    return {
+      extraction,
+      ai: coiExtractionAiMetadata({ inputTokens: 0, outputTokens: 0 }),
+      checkboxAudit: certificates.length === 1 ? certificates[0]!.checkboxAudit : undefined,
+      certificates,
+      documentPages: structured.pages,
+      readingProvenance: {
+        reader: "acroform",
+        fields: structured.fields,
+      },
+      documentIssues,
+      // The current persistence model is deliberately single-certificate.
+      // Keep every result in a review rather than silently saving extraction[0].
+      requiresDocumentReview: hasGroupedCoiCertificates(certificates) ||
+        documentIssues.length > 0 ||
+        hasDocumentAssociationIssue(structured.pages, documentIssues) ||
+        hasUnresolvedStructuredSourceConflict(documentIssues),
+    };
+  }
+  const visual = await extractVisualCoi(
+    bytes,
+    structured?.pages
+      .filter((page) => page.kind === "certificate")
+      .map((page) => page.page) ?? [],
+  );
+  if (!structured?.certificates.length) {
+    const readerProvenance = structured
+      ? {
+          reader: "acroform+visual",
+          fields: structured.fields,
+          structuredReaderIssues: structured.issues,
+        }
+      : {
+          reader: "visual-fallback",
+          structuredReaderReason: structuredAttempt.fallbackReason,
+        };
+    return {
+      ...visual,
+      readingProvenance: readerProvenance,
+      // The final visual inventory decides whether an initially unknown or
+      // unsupported page has a resolved association. Reader diagnostics stay
+      // visible in provenance but do not automatically create a review.
+      requiresDocumentReview: visual.requiresDocumentReview === true ||
+        (visual.documentIssues?.length ?? 0) > 0 ||
+        hasGroupedCoiCertificates(visual.certificates ?? []) ||
+        hasDocumentAssociationIssue(
+          visual.documentPages ?? [],
+          visual.documentIssues ?? [],
+        ) ||
+        Boolean(structured && hasUnresolvedStructuredSourceConflict(structured.issues)),
+    };
+  }
+
+  // A recognizable document can still need visual reading for flattened or
+  // unresolved values. Prefer the visual document inventory when it found
+  // more certificates (for example, a fillable certificate plus a flattened
+  // one); otherwise retain the structured group and replace its one result.
+  const structuredCertificates = normalizedStructuredCertificates(structured);
+  const certificates = (visual.certificates?.length ?? 0) >= structuredCertificates.length
+    ? visual.certificates!
+    : structuredCertificates;
+  if (
+    certificates === structuredCertificates &&
+    structuredCertificates.length === 1
+  ) {
+    certificates[0] = {
+      ...certificates[0]!,
+      extraction: visual.extraction,
+      checkboxAudit: visual.checkboxAudit,
+      method: "visual",
+      issues: [...new Set([
+        ...(certificates[0]!.issues ?? []),
+        ...visual.extraction.uncertainFields,
+      ])].slice(0, 30),
+    };
+  }
+  const finalPages = visual.documentPages ?? structured.pages;
+  const documentIssues = [...new Set([
+    ...(visual.documentIssues ?? []),
+    ...structured.issues.filter((issue) => hasUnresolvedStructuredSourceConflict([issue])),
+    ...validateCoiDocumentInventory(
+      certificates, finalPages, pages,
+      structured.pages.filter((page) => page.kind === "certificate").map((page) => page.page),
+    ),
+  ])].slice(0, 30);
+  return {
+    ...visual,
+    certificates,
+    documentPages: finalPages,
+    readingProvenance: { reader: "acroform+visual", fields: structured.fields },
+    documentIssues,
+    requiresDocumentReview: visual.requiresDocumentReview === true ||
+      documentIssues.length > 0 ||
+      hasGroupedCoiCertificates(certificates) ||
+      hasDocumentAssociationIssue(
+        visual.documentPages ?? structured.pages,
+        visual.documentIssues ?? [],
+      ) ||
+      hasUnresolvedStructuredSourceConflict(structured.issues),
+  };
+}
+
+function retainVisualDocumentMetadata(
+  result: CoiExtractionResponse,
+  initial: CoiExtractionResponse,
+): CoiExtractionResponse {
+  if (!initial.certificates?.length) return result;
+  return {
+    ...result,
+    certificates: initial.certificates.map((certificate, index) => index === 0
+      ? {
+          ...certificate,
+          extraction: result.extraction,
+          checkboxAudit: result.checkboxAudit,
+          issues: [...new Set([
+            ...(certificate.issues ?? []),
+            ...result.extraction.uncertainFields,
+          ])].slice(0, 30),
+        }
+      : certificate),
+    documentPages: initial.documentPages,
+    documentIssues: initial.documentIssues,
+    requiresDocumentReview: initial.requiresDocumentReview,
+  };
+}
+
+async function extractVisualCoi(
+  bytes: Buffer,
+  knownCertificateStartPages: readonly number[] = [],
+): Promise<CoiExtractionResponse> {
   // Validate server-only pricing configuration before any external request.
   const settings = coiExtractionCostSettings();
   if (bytes.byteLength > MAX_BYTES) throw new Error("COI PDF exceeds the 15 MiB extraction limit.");
   const pages = pageCount(bytes);
   if (pages > MAX_PAGES) throw new Error("COI PDF exceeds the 25 page extraction limit.");
   const renderedPages = await renderPdfPages(bytes, pages);
-  const { openai } = await import("@workspace/integrations-openai-ai-server");
+  const openai = coiExtractionDependencies.openaiClient ??
+    (await import("@workspace/integrations-openai-ai-server")).openai;
   const requestFormat = {
     verbosity: "low" as const,
     format: {
       type: "json_schema" as const,
       name: "coi_extraction",
       strict: true,
-      schema: z.toJSONSchema(CoiExtractionSchema),
+      schema: z.toJSONSchema(CoiVisualDocumentSchema),
     },
   };
   const verificationRequestFormat = {
@@ -1050,8 +1513,19 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
     ] }],
     text: requestFormat,
   } as never);
-  const initial = parseCoiProviderResponse(response, settings);
+  const initial = parseCoiProviderResponse(
+    response as Parameters<typeof parseCoiProviderResponse>[0],
+    settings,
+    pages,
+    knownCertificateStartPages,
+  );
   let accumulatedAi = initial.ai;
+  // Grouped visual results are deliberately retained as a document review.
+  // A single-record persistence path must never select extraction[0] from a
+  // PDF that visibly contains another certificate.
+  if (initial.requiresDocumentReview || hasGroupedCoiCertificates(initial.certificates ?? [])) {
+    return initial;
+  }
   try {
     const verification = await openai.responses.create({
       model: MODEL, store: false, max_output_tokens: 8000,
@@ -1069,18 +1543,21 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
       ] }],
       text: verificationRequestFormat,
     } as never);
-    const corrected = parseCoiVerificationProviderResponse(verification, settings);
+    const corrected = parseCoiVerificationProviderResponse(
+      verification as Parameters<typeof parseCoiVerificationProviderResponse>[0],
+      settings,
+    );
     accumulatedAi = combineAiMetadata(accumulatedAi, corrected.ai);
     if (
       corrected.extraction.documentType !== "coi" ||
       corrected.extraction.uncertainFields.length > 0 ||
       !corrected.checkboxAudit
     ) {
-      return {
+      return retainVisualDocumentMetadata({
         extraction: corrected.extraction,
         ai: accumulatedAi,
         checkboxAudit: corrected.checkboxAudit,
-      };
+      }, initial);
     }
     const policies = corrected.extraction.policies.map((item, policyIndex) => ({
       policyIndex,
@@ -1105,7 +1582,7 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
       text: adjudicationRequestFormat,
     } as never);
     const adjudicated = parseCoiCheckboxAdjudicationProviderResponse(
-      adjudicationResponse,
+      adjudicationResponse as Parameters<typeof parseCoiCheckboxAdjudicationProviderResponse>[0],
       settings,
     );
     accumulatedAi = combineAiMetadata(accumulatedAi, adjudicated.ai);
@@ -1113,7 +1590,7 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
       corrected.checkboxAudit,
       adjudicated.checkboxAudit,
     );
-    return {
+    return retainVisualDocumentMetadata({
       extraction: reconcileCoiCheckboxAudits(
         corrected.extraction,
         corrected.checkboxAudit,
@@ -1122,7 +1599,7 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
       ai: accumulatedAi,
       checkboxAudit: completedAdjudication,
       verificationCheckboxAudit: corrected.checkboxAudit,
-    };
+    }, initial);
   } catch (error) {
     if (error instanceof CoiPdfRendererUnavailableError) {
       throw error;
@@ -1320,6 +1797,8 @@ export async function refreshCoiExtractionReviewCandidatesForRequest(
         match &&
         extraction.documentType === "coi" &&
         extraction.uncertainFields.length === 0 &&
+        !proposal.data.requiresDocumentReview &&
+        !hasGroupedCoiCertificates(proposal.data.certificates ?? []) &&
         !conflicts
       ) {
         await persistCoiExtraction(
@@ -1360,6 +1839,9 @@ async function review(
   checkboxAudit: CoiCheckboxAudit | undefined,
   verificationCheckboxAudit: CoiCheckboxAudit | undefined,
   candidates: CoiExtractionCandidate[],
+  document?: Pick<CoiExtractionResponse,
+    "certificates" | "documentPages" | "readingProvenance" | "documentIssues" | "requiresDocumentReview"
+  >,
 ) {
   await coiExtractionDependencies.beforeReviewInsert?.();
   const created = await createReviewItem({
@@ -1375,6 +1857,11 @@ async function review(
       extraction,
       checkboxAudit,
       verificationCheckboxAudit,
+      certificates: document?.certificates,
+      documentPages: document?.documentPages,
+      readingProvenance: document?.readingProvenance,
+      documentIssues: document?.documentIssues,
+      requiresDocumentReview: document?.requiresDocumentReview,
       candidates,
     },
   });
@@ -1591,17 +2078,40 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
     aiAttempts = [],
     checkboxAudit,
     verificationCheckboxAudit,
+    certificates,
+    documentPages,
+    readingProvenance,
+    documentIssues,
+    requiresDocumentReview,
   } = extracted;
   const aiResult = {
     ai,
     aiAttempts,
     checkboxAudit,
     verificationCheckboxAudit,
+    certificates,
+    documentPages,
+    readingProvenance,
+    documentIssues,
+    requiresDocumentReview,
   };
   if (extraction.documentType === "other") return { skipped: true, reason: "other", ...aiResult };
   const candidates = await deliveryCandidates(verified.sourceFile.deliveryId);
+  if (requiresDocumentReview || hasGroupedCoiCertificates(certificates ?? [])) {
+    await review(
+      job,
+      verified.sourceFile,
+      groupReviewSummary(certificates ?? []),
+      extraction,
+      checkboxAudit,
+      verificationCheckboxAudit,
+      candidates,
+      aiResult,
+    );
+    return { reviewRequired: true, ...aiResult };
+  }
   if (!extraction.insuredLegalName || extraction.uncertainFields.length) {
-    await review(job, verified.sourceFile, "COI extraction needs review: insured identity or fields are uncertain.", extraction, checkboxAudit, verificationCheckboxAudit, candidates);
+    await review(job, verified.sourceFile, "COI extraction needs review: insured identity or fields are uncertain.", extraction, checkboxAudit, verificationCheckboxAudit, candidates, aiResult);
     return { reviewRequired: true, ...aiResult };
   }
   const companyIds = candidates.map((candidate) => candidate.companyId);
@@ -1615,7 +2125,7 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
     ...aliases.filter((alias) => alias.companyId === candidate.companyId).map((alias) => alias.name),
   ].filter(Boolean).some((name) => names.has(normalize(name!))));
   if (matches.length !== 1) {
-    const reconciled = await review(job, verified.sourceFile, matches.length ? "COI extraction matches multiple returned businesses." : "COI extraction does not match a returned business.", extraction, checkboxAudit, verificationCheckboxAudit, candidates);
+    const reconciled = await review(job, verified.sourceFile, matches.length ? "COI extraction matches multiple returned businesses." : "COI extraction does not match a returned business.", extraction, checkboxAudit, verificationCheckboxAudit, candidates, aiResult);
     return { reviewRequired: !reconciled.resolved, persisted: reconciled.resolved, ...aiResult };
   }
   const match = matches[0]!;
@@ -1645,6 +2155,7 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
       checkboxAudit,
       verificationCheckboxAudit,
       candidates,
+      aiResult,
     );
     return { reviewRequired: true, ...aiResult };
   }
@@ -1768,10 +2279,43 @@ export type CoiExtractionApproval = {
   notes?: string | null;
 };
 
+export function assertCoiAuditPolicyBindings(
+  original: CoiExtraction,
+  corrected: CoiExtraction,
+  sourceAudit: CoiCheckboxAudit | undefined,
+) {
+  if (!sourceAudit?.length) return;
+  const auditedIndexes = [...new Set(sourceAudit.map((item) => item.policyIndex))];
+  for (const index of auditedIndexes) {
+    const before = original.policies[index];
+    const after = corrected.policies[index];
+    if (
+      !before ||
+      !after ||
+      normalize(before.coverage ?? "") !== normalize(after.coverage ?? "") ||
+      normalize(before.policyNumber ?? "") !== normalize(after.policyNumber ?? "")
+    ) {
+      throw new CoiExtractionReviewError(
+        "Corrected policy order or coverage no longer matches the server-verified checkbox audit. Supply a fresh explicit review instead of reusing that audit.",
+      );
+    }
+    const auditPages = new Set(sourceAudit
+      .filter((item) => item.policyIndex === index)
+      .map((item) => item.evidence.page));
+    if (!after.evidence.some((item) => auditPages.has(item.page))) {
+      throw new CoiExtractionReviewError(
+        "Corrected policy evidence no longer identifies the page used by the server-verified checkbox audit.",
+      );
+    }
+  }
+}
+
 export function validateCorrectedCoiExtraction(
   original: CoiExtraction,
   corrected: CoiExtraction,
   resolvedUncertainties: string[],
+  sourceAudit?: CoiCheckboxAudit,
+  options: { trustedStructuredEvidence?: boolean } = {},
 ) {
   const expected = [...new Set(original.uncertainFields)];
   const resolved = [...new Set(resolvedUncertainties)];
@@ -1783,10 +2327,18 @@ export function validateCorrectedCoiExtraction(
       "Every original uncertainty must be explicitly reviewed before approval.",
     );
   }
+  const parsed = CoiExtractionSchema.parse(corrected);
+  assertCoiAuditPolicyBindings(original, parsed, sourceAudit);
   const normalized = normalizePolicyRetentionTerms(
-    separatePolicyNumberNarrative(CoiExtractionSchema.parse(corrected)),
+    separatePolicyNumberNarrative({
+      ...parsed,
+      // Review payload uncertainty text is never source evidence. Recalculate
+      // deterministic completeness from the corrected values and the
+      // server-stored audit so resolved warnings cannot remain stale.
+      uncertainFields: [],
+    }),
   );
-  const complete = markIncompleteCoiExtraction(normalized);
+  const complete = markIncompleteCoiExtraction(normalized, sourceAudit, options);
   if (complete.documentType !== "coi" || complete.uncertainFields.length) {
     throw new CoiExtractionReviewError(
       `Corrected COI still has unresolved material uncertainty: ${complete.uncertainFields.join(" ")}`,
@@ -1805,10 +2357,27 @@ export async function approveCoiExtractionReview(
     if (item.reviewType !== COI_EXTRACTION_REVIEW_TYPE) throw new CoiExtractionReviewError("Review item is not a COI extraction review.");
     const proposal = CoiExtractionReviewProposalSchema.safeParse(item.proposedData);
     if (!proposal.success) throw new CoiExtractionReviewError("COI extraction proposal is invalid.");
+    if (
+      proposal.data.requiresDocumentReview ||
+      hasGroupedCoiCertificates(proposal.data.certificates ?? [])
+    ) {
+      throw new CoiExtractionReviewError(
+        "This source contains grouped certificate results and cannot be saved through the single-certificate approval path.",
+      );
+    }
+    const structuredCertificate = proposal.data.certificates?.length === 1 &&
+      proposal.data.certificates[0]!.method === "acroform"
+      ? proposal.data.certificates[0]!
+      : null;
+    // The review body cannot provide an audit or provenance. Only this
+    // server-stored AcroForm sidecar receives the structured-evidence path.
+    const sourceAudit = structuredCertificate?.checkboxAudit ?? proposal.data.checkboxAudit;
     const corrected = validateCorrectedCoiExtraction(
       proposal.data.extraction,
       approval.correctedExtraction,
       approval.resolvedUncertainties,
+      sourceAudit,
+      { trustedStructuredEvidence: Boolean(structuredCertificate) },
     );
     const verified = await coiExtractionDependencies.readSourceFile(proposal.data.sourceFileId);
     if (!verified) throw new CoiExtractionReviewError("COI source file not found.", 404);

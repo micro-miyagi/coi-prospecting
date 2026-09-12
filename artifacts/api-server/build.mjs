@@ -24,6 +24,10 @@ async function buildIdentifier() {
     "../../pnpm-lock.yaml",
     "src/lib/coi-pdf-renderer.ts",
     "src/lib/coi-pdf-renderer-page-runner.mjs",
+    "src/lib/coi-pdf-structured-reader.ts",
+    "src/lib/coi-pdf-structured-page-runner.mjs",
+    "src/lib/coi-pdf-structured-reader-smoke.ts",
+    "src/lib/coi-pdf-structured-reader-smoke-runner.ts",
     "src/lib/coi-pdf-renderer-build-info.ts",
     "src/lib/coi-pdf-renderer-smoke.ts",
     "src/lib/coi-pdf-renderer-smoke-runner.ts",
@@ -121,11 +125,17 @@ async function testPackagedRendererArtifact(distDir) {
   const directory = await mkdtemp(path.join(tmpdir(), "coi-renderer-package-"));
   const packagedDist = path.join(directory, "dist");
   const smokeBundle = path.join(packagedDist, "coi-pdf-renderer-smoke.mjs");
+  const structuredSmokeBundle = path.join(packagedDist, "coi-pdf-structured-reader-smoke.mjs");
   try {
     // Running the copied closure from /tmp proves this command does not resolve
     // source files, workspace dependencies, PATH tools, or development paths.
     await cp(distDir, packagedDist, { recursive: true, force: true });
     await execFileAsync(process.execPath, [smokeBundle], {
+      cwd: packagedDist,
+      env: cleanRendererEnvironment(directory),
+      timeout: 120_000,
+    });
+    await execFileAsync(process.execPath, [structuredSmokeBundle], {
       cwd: packagedDist,
       env: cleanRendererEnvironment(directory),
       timeout: 120_000,
@@ -170,9 +180,17 @@ async function buildAll() {
         artifactDir,
         "src/lib/coi-pdf-renderer-smoke-runner.ts",
       ),
+      "coi-pdf-structured-reader-smoke": path.resolve(
+        artifactDir,
+        "src/lib/coi-pdf-structured-reader-smoke-runner.ts",
+      ),
       "coi-pdf-renderer-page-runner": path.resolve(
         artifactDir,
         "src/lib/coi-pdf-renderer-page-runner.mjs",
+      ),
+      "coi-pdf-structured-page-runner": path.resolve(
+        artifactDir,
+        "src/lib/coi-pdf-structured-page-runner.mjs",
       ),
     },
     platform: "node",

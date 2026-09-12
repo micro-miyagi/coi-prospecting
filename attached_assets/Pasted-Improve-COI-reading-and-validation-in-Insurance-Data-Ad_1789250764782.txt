@@ -1,0 +1,92 @@
+Improve COI reading and validation in Insurance Data Admin.
+
+Read the current code and repository instructions first. Extend the existing extraction system. Do not rebuild it.
+
+Goal
+
+Read COIs accurately without creating unnecessary review items. Clear information should continue through the existing automatic workflow. Only genuinely missing, unreadable, conflicting, or ambiguous information should require review.
+
+1. Read structured PDF information first
+
+For recognized fillable forms, read the named fields directly, including:
+- Text values such as insured names, policy numbers, dates, and limits.
+- Selected and unselected checkbox states.
+- Text fields containing selection marks such as “X,” including Additional Insured and Waiver of Subrogation columns.
+
+Do not rely only on checkbox widgets, because some selections are entered in text fields.
+
+Use embedded text with its page position where useful. Keep visual extraction for scans, flattened forms, unfamiliar layouts, and information the direct reader cannot resolve.
+
+All reading methods should produce the same extraction format for each certificate. Preserve the original values and enough field/page information to check them.
+
+Do not hard-code the parser to Bob’s or Sam’s names, filenames, or policy values. Map recognized form fields. If a field is unfamiliar, use the existing fallback rather than guessing.
+
+If embedded values conflict with the visible document, identify that conflict rather than silently choosing one.
+
+2. Fix checkbox validation
+
+Replace the checks that depend on particular wording in an AI-generated explanation.
+
+For example, these descriptions should not produce different results solely because they use different words:
+- “Visible X aligned with OCCUR.”
+- “OCCUR checkbox contains a visible X.”
+
+Validate the selection against its actual field, label, policy row, and supporting source information.
+
+Directly read field values should not need an AI-written sentence to pass validation. For visual extraction, retain checks that the mark belongs to the correct option and policy row.
+
+Do not simply remove validation or accept every “checked” claim. Blank boxes, negated wording, and marks belonging to neighboring options must not become affirmative selections.
+
+Use the same validation rules during extraction and operator approval. An accurate value should not pass one path and fail the other.
+
+Recalculate active issues after a correction so resolved problems do not remain as stale warnings.
+
+3. Keep certificates and continuation pages separate
+
+Identify whether each page is:
+- A certificate.
+- A continuation, schedule, or endorsement belonging to a certificate.
+- A separate certificate within the same PDF.
+
+Keep each certificate’s insured, insurer roster, policies, and page references together. Do not combine different insureds or assign one certificate’s insurer roster to another.
+
+When a page’s association is genuinely unclear, explain that specific issue in the existing review queue.
+
+This build covers reading and grouping, not a redesign of database saving. If the existing save path cannot yet handle multiple certificates from one file, preserve all separate results in a clearly labeled review item. Do not merge them, discard them, or save only the first and mark the entire file complete.
+
+4. Test with real document fixtures
+
+Use the existing original PDFs:
+- Bob’s Roofing: ACORD 25 fillable.pdf.
+- Sam’s Masonry: ACORD 25 - Sams.pdf.
+
+Also test flattened, scanned, and multipage examples. Include a continuation page and a file containing separate certificates.
+
+Verify the extracted names, policy numbers, dates, limits, and selected options against the documents. Include blank fields, conflicting values, unreadable content, and a mark beside the wrong option.
+
+For Bob’s and Sam’s, the false checkbox warnings should disappear. Their genuinely blank insurer-letter fields should remain blank and be identified accurately. Resolving that missing association is outside this build.
+
+Test both automatic validation and review approval. Tests must exercise actual PDF reading, not only pass prewritten extraction objects to validators. Clearly distinguish real document-reading results from tests using mocked AI responses.
+
+Run the relevant existing tests, workspace typecheck, and full build.
+
+Scope limits
+
+Keep the working renderer, configured AI model, processing queue, original files, and source relationships.
+
+Do not add single-insurer inference, change Business matching, expand Risk Profile field mapping, change inbox timing, or build partial-save behavior. Those are separate tasks.
+
+Make only the supporting API or schema changes needed for this work, using the existing code-generation process. Avoid new services, a custom OCR system, or a broad UI redesign.
+
+Do not change production records or engine settings, approve existing reviews, reprocess production files, send emails, push to GitHub, or publish.
+
+Finish with
+
+- What changed.
+- The files changed.
+- Test commands and results.
+- Which false warnings were eliminated and which genuine issues remain.
+- Any limitations in the tested document types.
+- Any required deployment steps.
+
+Leave the changes ready for review. Do not claim this fixes every COI format or that production has been verified.

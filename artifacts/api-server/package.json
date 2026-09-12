@@ -7,6 +7,7 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "coi-renderer-smoke": "node --enable-source-maps ./dist/coi-pdf-renderer-smoke.mjs",
+    "coi-structured-reader-smoke": "node --enable-source-maps ./dist/coi-pdf-structured-reader-smoke.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "worker": "node --enable-source-maps ./dist/worker.mjs",
     "worker:reply-scan": "node --enable-source-maps ./dist/worker.mjs reply-scan",

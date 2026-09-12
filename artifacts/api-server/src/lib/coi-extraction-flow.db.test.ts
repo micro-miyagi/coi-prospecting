@@ -595,6 +595,72 @@ test("ambiguous exact matches create one review and approval persists atomically
   );
 });
 
+test("grouped COI results preserve every certificate in review and reject the single-record approval path", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "GROUPED");
+  const first = extraction(`${f.prefix} insured`);
+  const second = extraction(`${f.prefix} second insured`, {
+    evidence: [{ page: 2, text: "TEST second certificate" }],
+  });
+  coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+    ? { sourceFile: source, bytes: pdfBytes }
+    : null;
+  coiExtractionDependencies.reserveAndExtract = async () => ({
+    extraction: first,
+    ai: coiExtractionAiMetadata({ inputTokens: 0, outputTokens: 0 }),
+    aiAttempts: [],
+    certificates: [
+      {
+        id: "certificate-1",
+        pages: [1],
+        extraction: first,
+        method: "visual" as const,
+        issues: [],
+      },
+      {
+        id: "certificate-2",
+        pages: [2],
+        extraction: second,
+        method: "visual" as const,
+        issues: [],
+      },
+    ],
+    documentPages: [
+      { page: 1, kind: "certificate" as const, certificateId: "certificate-1", evidence: "Certificate 1." },
+      { page: 2, kind: "certificate" as const, certificateId: "certificate-2", evidence: "Certificate 2." },
+    ],
+    documentIssues: [],
+    requiresDocumentReview: true,
+  });
+  const job = await enqueue(source);
+  await runCoiExtractionWorkerOnce({
+    jobIds: [job.id], maxJobs: 1, workerId: `${f.prefix}-GROUPED-WORKER`,
+  });
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  const proposal = review!.proposedData as {
+    certificates?: Array<{ id: string; extraction: CoiExtraction }>;
+    documentPages?: Array<{ page: number; certificateId: string | null }>;
+    requiresDocumentReview?: boolean;
+  };
+  assert.equal(review!.status, "Open");
+  assert.equal(proposal.certificates?.length, 2);
+  assert.equal(proposal.certificates?.[1]?.extraction.insuredLegalName, `${f.prefix} second insured`);
+  assert.equal(proposal.documentPages?.[1]?.certificateId, "certificate-2");
+  assert.equal(proposal.requiresDocumentReview, true);
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
+  await assert.rejects(
+    approveCoiExtractionReview(review!.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: first,
+      resolvedUncertainties: [],
+      notes: "TEST must not save first grouped result",
+    }),
+    /grouped certificate results.*cannot be saved/i,
+  );
+});
+
 test("uncertain extraction saves only after explicit correction", async () => {
   const f = await fixture();
   const source = await addSource(f, "UNCERTAIN");

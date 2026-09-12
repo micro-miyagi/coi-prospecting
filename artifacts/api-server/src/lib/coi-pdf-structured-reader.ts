@@ -1,0 +1,500 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import type { CoiExtraction } from "./coi-extraction";
+
+const execFileAsync = promisify(execFile);
+const MAX_STRUCTURED_PDF_BYTES = 50 * 1024 * 1024;
+const STRUCTURED_READER_TIMEOUT_MS = 30_000;
+
+type CoiCheckboxSelection =
+  | "Any Auto" | "Owned Auto" | "Scheduled Auto" | "Hired Auto" | "Non-Owned Auto"
+  | "Claims-Made" | "Occurrence" | "Umbrella" | "Excess Liability"
+  | "Policy Aggregate" | "Project Aggregate" | "Location Aggregate"
+  | "Per Statute" | "Other" | "Follow Form" | "Additional Insured"
+  | "Waiver of Subrogation";
+
+export type CoiCheckboxAudit = Array<{
+  policyIndex: number;
+  selection: CoiCheckboxSelection;
+  state: "checked" | "unmarked" | "not-present" | "printed-applicable" | "unclear";
+  evidence: { page: number; text: string };
+}>;
+
+export type StructuredCoiField = {
+  id: string;
+  name: string | null;
+  type: string | null;
+  value: string | string[] | null;
+  rawV: string | null;
+  rawAS: string | null;
+  exportValue: string | string[] | null;
+  buttonValue: string | string[] | null;
+  appearanceText: string | null;
+  checkBox: boolean;
+  radioButton: boolean;
+  hasAppearance: boolean;
+  rect: [number, number, number, number] | null;
+  page: number;
+  vAndAppearanceConflict: boolean;
+  appearanceComparison: "consistent" | "conflict" | "unavailable" | "not-applicable";
+};
+
+export type StructuredCoiDocument = {
+  certificates: Array<{
+    id: string;
+    pages: number[];
+    extraction: CoiExtraction;
+    checkboxAudit: CoiCheckboxAudit;
+    method: "acroform";
+    issues: string[];
+  }>;
+  pages: Array<{
+    page: number;
+    kind: "certificate" | "continuation" | "unknown" | "blank";
+    certificateId: string | null;
+    evidence: string;
+  }>;
+  fields: StructuredCoiField[];
+  needsVisualFallback: boolean;
+  issues: string[];
+  // Aliases used by the extraction integration. Retaining the canonical
+  // names above keeps this module independently useful to future callers.
+  documentPages: StructuredCoiDocument["pages"];
+  readingProvenance: StructuredCoiField[];
+  documentIssues: string[];
+  requiresDocumentReview: boolean;
+};
+
+type RunnerField = Omit<StructuredCoiField, "page">;
+type RunnerPage = {
+  page: number;
+  width: number;
+  height: number;
+  hasRasterContent: boolean;
+  hasOtherPaint: boolean;
+  text: Array<{ text: string; x: number; y: number; width: number; height: number }>;
+  fields: RunnerField[];
+};
+type RunnerResult = {
+  pageCount: number;
+  pages: RunnerPage[];
+  rawAppearanceInspection: string;
+};
+
+function runnerPath() {
+  return join(dirname(fileURLToPath(import.meta.url)), "coi-pdf-structured-page-runner.mjs");
+}
+
+function clean(value: string | string[] | null | undefined) {
+  const text = Array.isArray(value) ? value.join("; ") : value;
+  const trimmed = text?.replace(/\s+/g, " ").trim();
+  return trimmed || null;
+}
+
+function normalized(value: string | null | undefined) {
+  return (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function isoDate(value: string | null) {
+  if (!value) return null;
+  const match = value.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/) ??
+    value.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2})\b/);
+  if (!match) return null;
+  const [year, month, day] = match[1].length === 4
+    ? [match[1], match[2], match[3]]
+    : [match[3], match[1], match[2]];
+  const parsed = new Date(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T00:00:00Z`);
+  return Number.isNaN(parsed.valueOf()) ? null : `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+}
+
+function fieldEvidence(page: number, field: StructuredCoiField, value = clean(field.value)) {
+  const location = field.rect ? ` @ ${field.rect.map((item) => Math.round(item)).join(",")}` : "";
+  return `${field.name ?? field.id}${location}: ${value ?? "blank"}`.slice(0, 500);
+}
+
+function emptyExtraction(): CoiExtraction {
+  return {
+    documentType: "coi", insuredLegalName: null, insuredDbas: [], insuredAddress: null,
+    certificateHolder: null, agencyName: null, agencyAddress: null, producerName: null,
+    issueDate: null, insurers: [], policies: [], uncertainFields: [], evidence: [],
+  };
+}
+
+function fieldAlias(field: Pick<StructuredCoiField, "name">) {
+  const name = normalized(field.name);
+  // Canonical names in the supplied ACORD 25 PDFs include the stable XFA-like
+  // `F[0].P1[0]` prefix and an instance suffix such as `_A[0]`.
+  return name.replace(/^f0p10/, "").replace(/[a-f]0$/, "");
+}
+
+function fieldLeafAlias(field: StructuredCoiField) {
+  const leaf = field.name?.split(".").at(-1) ?? "";
+  return normalized(leaf).replace(/[a-f]0$/, "");
+}
+
+function hasFieldAlias(field: StructuredCoiField, aliases: readonly string[]) {
+  return aliases.includes(fieldAlias(field)) || aliases.includes(fieldLeafAlias(field));
+}
+
+function firstField(fields: StructuredCoiField[], aliases: readonly string[]) {
+  return fields.find((field) => hasFieldAlias(field, aliases) && clean(field.value));
+}
+
+function isChecked(field: StructuredCoiField) {
+  const value = clean(field.rawAS ?? field.value);
+  if (!value || /^off$/i.test(value)) return false;
+  if (field.checkBox || field.radioButton) {
+    const exportValue = clean(field.exportValue);
+    return !exportValue || normalized(value) === normalized(exportValue) || !/^off$/i.test(value);
+  }
+  return /^(x|yes|true|checked|1)$/i.test(value);
+}
+
+const coverageDefinitions = [
+  { coverage: "Commercial General Liability", fieldToken: "generalliability", match: /commercialgeneralliability|generalliability|\bgl\b/i },
+  { coverage: "Automobile Liability", fieldToken: "automobileliability", match: /automobileliability|autoliability|\bauto\b/i },
+  { coverage: "Umbrella Liability", fieldToken: "umbrellaliability", match: /umbrellaliability|excessliability|\bumbrella\b|\bexcess\b/i },
+  { coverage: "Workers Compensation", fieldToken: "workerscompensation", match: /workerscompensation|workerscomp|workcomp|\bwc\b/i },
+] as const;
+
+const selections: Array<{ selection: CoiCheckboxSelection; aliases: readonly string[] }> = [
+  { selection: "Any Auto", aliases: ["anyauto", "vehicleanyautoindicator"] }, { selection: "Owned Auto", aliases: ["ownedauto", "vehicleownedautosindicator"] },
+  { selection: "Scheduled Auto", aliases: ["scheduledauto", "vehiclescheduledautosindicator"] }, { selection: "Hired Auto", aliases: ["hiredauto", "vehiclehiredautosindicator"] },
+  { selection: "Non-Owned Auto", aliases: ["nonownedauto", "vehiclenonownedautosindicator"] }, { selection: "Claims-Made", aliases: ["claimsmade", "generalliabilityclaimsmadeindicator", "umbrellaliabilityclaimsmadeindicator"] },
+  { selection: "Occurrence", aliases: ["occurrence", "occur", "generalliabilityoccurrenceindicator", "umbrellaliabilityoccurrenceindicator"] }, { selection: "Umbrella", aliases: ["umbrella"] },
+  { selection: "Excess Liability", aliases: ["excessliability", "excess"] }, { selection: "Policy Aggregate", aliases: ["policyaggregate"] },
+  { selection: "Project Aggregate", aliases: ["projectaggregate"] }, { selection: "Location Aggregate", aliases: ["locationaggregate"] },
+  { selection: "Per Statute", aliases: ["perstatute"] }, { selection: "Other", aliases: ["other"] },
+  { selection: "Follow Form", aliases: ["followform"] }, { selection: "Additional Insured", aliases: ["additionalinsured", "certificateofinsurancegeneralliabilityadditionalinsuredcode", "certificateofinsuranceautomobileliabilityadditionalinsuredcode", "certificateofinsuranceumbrellaliabilityadditionalinsuredcode", "certificateofinsuranceworkerscompensationadditionalinsuredcode"] },
+  { selection: "Waiver of Subrogation", aliases: ["waiverofsubrogation", "policygeneralliabilitysubrogationwaivedcode", "policyautomobileliabilitysubrogationwaivedcode", "policyumbrellaliabilitysubrogationwaivedcode", "policyworkerscompensationsubrogationwaivedcode"] },
+];
+
+const limitLabels: Array<{ type: string; aliases: readonly string[] }> = [
+  { type: "Each Occurrence", aliases: ["eachoccurrence", "generalliabilityeachoccurrencelimitamount"] },
+  { type: "Damage To Rented Premises", aliases: ["damagetorentedpremises", "damagetorented"] },
+  { type: "Medical Expense", aliases: ["medicalexpense", "medexp"] },
+  { type: "Personal And Advertising Injury", aliases: ["personalandadvertisinginjury", "personalinjury"] },
+  { type: "General Aggregate", aliases: ["generalaggregate", "generalliabilitygeneralaggregatelimitamount"] },
+  { type: "Products-Completed Operations Aggregate", aliases: ["productscompletedoperationsaggregate", "productscompleted", "productscompop"] },
+  { type: "Combined Single Limit", aliases: ["combinedsinglelimit", "vehiclecombinedsinglelimiteachaccidentamount"] },
+  { type: "Bodily Injury Per Person", aliases: ["bodilyinjuryperperson"] },
+  { type: "Bodily Injury Per Accident", aliases: ["bodilyinjuryperaccident"] },
+  { type: "Property Damage", aliases: ["propertydamage"] },
+  { type: "Each Accident", aliases: ["eachaccident"] },
+  { type: "Disease Each Employee", aliases: ["diseaseeachemployee"] },
+  { type: "Disease Policy Limit", aliases: ["diseasepolicylimit"] },
+];
+
+type CoiLimit = CoiExtraction["policies"][number]["limits"][number];
+
+function directLimit(
+  value: string,
+  type: string,
+  field: StructuredCoiField,
+  page: RunnerPage,
+): CoiLimit {
+  const numeric = value.replace(/[$,\s]/g, "");
+  const [left, bottom, right, top] = field.rect ?? [0, 0, 0, 0];
+  const centerY = (bottom + top) / 2;
+  // A numeric field is not necessarily USD. ACORD prints the currency marker
+  // immediately to the left of dollar-denominated limit cells.
+  const hasPrintedDollar = Boolean(field.rect && page.text.some((item) =>
+    item.text.trim() === "$" && Math.abs(item.y - centerY) <= 10 &&
+    item.x <= left && left - item.x <= 14 && right > left,
+  ));
+  const evidence = { page: page.page, text: fieldEvidence(page.page, field, value) };
+  if (/^\d+(?:\.\d+)?$/.test(numeric) && hasPrintedDollar) {
+    return { type, amount: Number(numeric), statedValue: null, currency: "USD", evidence };
+  }
+  return { type, amount: null, statedValue: value, currency: null, evidence };
+}
+
+function printableRows(page: RunnerPage) {
+  const rows: Array<{ text: string; x: number; y: number }> = [];
+  for (const item of [...page.text].sort((left, right) => right.y - left.y || left.x - right.x)) {
+    const row = rows.find((candidate) => Math.abs(candidate.y - item.y) <= 3);
+    if (row) row.text += ` ${item.text}`;
+    else rows.push({ text: item.text, x: item.x, y: item.y });
+  }
+  return rows;
+}
+
+function closestCoverage(page: RunnerPage, field: StructuredCoiField) {
+  if (!field.rect) return null;
+  const center = (field.rect[1] + field.rect[3]) / 2;
+  const labels = printableRows(page)
+    .map((item) => ({ item, normalized: normalized(item.text) }))
+    .flatMap(({ item, normalized: label }) => coverageDefinitions
+      .filter((definition) => definition.match.test(label))
+      .map((definition) => ({ ...definition, distance: Math.abs(item.y - center) })));
+  const declaredCoverage = coverageDefinitions.find((definition) => fieldAlias(field).includes(definition.fieldToken));
+  const declaredLabel = labels
+    .filter((label) => label.coverage === declaredCoverage?.coverage)
+    .sort((left, right) => left.distance - right.distance)[0];
+  if (declaredCoverage && declaredLabel && declaredLabel.distance <= 65) return declaredCoverage.coverage;
+  const closest = labels.sort((left, right) => left.distance - right.distance)[0];
+  return closest && closest.distance <= 48 ? closest.coverage : null;
+}
+
+function fieldsForCoverage(page: RunnerPage, fields: StructuredCoiField[], coverage: string) {
+  // A recognizable field name is useful corroboration, but it is not enough:
+  // PDF producers frequently reuse names, and a moved widget must not become
+  // a trusted coverage-row selection.
+  return fields.filter((field) => closestCoverage(page, field) === coverage);
+}
+
+function selectionIsAligned(
+  page: RunnerPage,
+  field: StructuredCoiField,
+  selection: { selection: CoiCheckboxSelection; aliases: readonly string[] },
+) {
+  if (!field.rect) return false;
+  const [left, bottom, right, top] = field.rect;
+  const centerY = (bottom + top) / 2;
+  const labels = page.text.filter((item) => selection.aliases.includes(normalized(item.text)));
+  // ACORD widgets sit on the same horizontal baseline as their printed label.
+  // A named field in another column/row is not adequate evidence on its own.
+  if (labels.some((label) => Math.abs(label.y - centerY) <= 18 &&
+    label.x >= left - 28 && label.x <= right + 220)) return true;
+  // ACORD 25 prints ADDL INSD/SUBR WVD and auto-option labels once in a
+  // column header, above the individual policy row. For explicit ACORD field
+  // aliases, require that standardized column, not merely the field name.
+  const inAcordColumn = (
+    (selection.selection === "Additional Insured" && left >= 170 && right <= 200) ||
+    (selection.selection === "Waiver of Subrogation" && left >= 190 && right <= 220) ||
+    (selection.selection === "Occurrence" && left >= 105 && right <= 140) ||
+    (selection.selection === "Claims-Made" && left >= 60 && right <= 105) ||
+    (["Any Auto", "Owned Auto", "Scheduled Auto", "Hired Auto", "Non-Owned Auto"].includes(selection.selection) &&
+      left >= 30 && right <= 125)
+  );
+  return inAcordColumn && page.text.some((item) => /coverage|policy\s+number/i.test(item.text));
+}
+
+function acroformCertificate(page: RunnerPage) {
+  const text = page.text.map((item) => item.text).join(" ").replace(/\s+/g, " ");
+  const hasAcord25Field = page.fields.some((field) =>
+    ["formcompletiondate", "namedinsuredfullname", "policygeneralliabilitypolicynumberidentifier"]
+      .includes(fieldAlias(field)),
+  );
+  return (/certificate\s+of\s+liability\s+insurance/i.test(text) ||
+    (hasAcord25Field && /\binsured\b/i.test(text) && /\bcoverages\b/i.test(text))) &&
+    page.fields.length > 0;
+}
+
+function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoiField[]) {
+  const extraction = emptyExtraction();
+  const issues: string[] = [];
+  const pageFields = allFields.filter((field) => field.page === page.page);
+  const evidence = (field: StructuredCoiField, value?: string | null) => ({
+    page: page.page, text: fieldEvidence(page.page, field, value),
+  });
+  const insured = firstField(pageFields, ["insured", "insuredname", "namedinsured", "insuredlegalname", "namedinsuredfullname"]);
+  const insuredAddress = firstField(pageFields, ["insuredaddress", "insuredaddr", "namedinsuredmailingaddresslineone"]);
+  const holder = firstField(pageFields, ["certificateholder", "holder", "certificateholderfullname"]);
+  const producer = firstField(pageFields, ["producer", "producername", "producerfullname"]);
+  const agency = firstField(pageFields, ["agency", "agencyname"]);
+  const agencyAddress = firstField(pageFields, ["agencyaddress", "agencyaddr", "produceraddress", "produceraddr", "producermailingaddresslineone"]);
+  const date = firstField(pageFields, ["date", "issuedate", "certificatedate", "formcompletiondate"]);
+  extraction.insuredLegalName = insured ? clean(insured.value) : null;
+  extraction.insuredAddress = insuredAddress ? clean(insuredAddress.value) : null;
+  extraction.certificateHolder = holder ? clean(holder.value) : null;
+  extraction.producerName = producer ? clean(producer.value) : null;
+  extraction.agencyName = agency ? clean(agency.value) : null;
+  extraction.agencyAddress = agencyAddress ? clean(agencyAddress.value) : null;
+  extraction.issueDate = date ? isoDate(clean(date.value)) : null;
+  for (const field of [insured, insuredAddress, holder, producer, agency, agencyAddress, date]) {
+    if (field && clean(field.value)) extraction.evidence.push(evidence(field));
+  }
+
+  const insurerByLetter = new Map<string, { carrier: string; naic: string | null }>();
+  for (const field of pageFields) {
+    const name = fieldAlias(field);
+    const directLetter = [..."ABCDEF"].find((item) =>
+      name === `insurer${item.toLowerCase()}` ||
+      name === `insurer${item.toLowerCase()}name` ||
+      name === `insurerfullname${item.toLowerCase()}`,
+    );
+    const instanceLetter = /_([A-F])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
+    const letter = directLetter ?? (name === "insurerfullname" ? instanceLetter : undefined);
+    const value = clean(field.value);
+    if (letter && value) {
+      insurerByLetter.set(letter, { carrier: value, naic: null });
+      extraction.insurers.push(value);
+      extraction.evidence.push(evidence(field));
+    }
+  }
+  for (const field of pageFields) {
+    if (fieldAlias(field) !== "insurernaiccode") continue;
+    const letter = /_([A-F])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
+    const naic = clean(field.value);
+    const roster = letter && insurerByLetter.get(letter);
+    if (roster && naic) roster.naic = naic;
+  }
+  extraction.insurers = [...new Set(extraction.insurers)];
+
+  const policiesByCoverage = new Map<string, CoiExtraction["policies"][number]>();
+  for (const definition of coverageDefinitions) {
+    const rowFields = fieldsForCoverage(page, pageFields, definition.coverage);
+    const policyNumber = firstField(rowFields, ["policynumber", "policyno", "policynum", "policy", "policygeneralliabilitypolicynumberidentifier", "policyautomobileliabilitypolicynumberidentifier", "policyumbrellaliabilitypolicynumberidentifier", "policyworkerscompensationpolicynumberidentifier"]);
+    const effective = firstField(rowFields, ["effectivedate", "effective", "effdate", "policygeneralliabilityeffectivedate", "policyautomobileliabilityeffectivedate", "policyumbrellaliabilityeffectivedate", "policyworkerscompensationeffectivedate"]);
+    const expiration = firstField(rowFields, ["expirationdate", "expiration", "expirydate", "expiry", "expdate", "policygeneralliabilityexpirationdate", "policyautomobileliabilityexpirationdate", "policyumbrellaliabilityexpirationdate", "policyworkerscompensationexpirationdate"]);
+    const insurerLetter = firstField(rowFields, ["insurerletter", "insrltr", "carrierletter", "policygeneralliabilityinsurerlettercode", "policyautomobileliabilityinsurerlettercode", "policyumbrellaliabilityinsurerlettercode", "policyworkerscompensationinsurerlettercode"]);
+    const carrier = firstField(rowFields, ["carrier", "carriername", "insurername"]);
+    const populated = [policyNumber, effective, expiration, insurerLetter, carrier].some((field) => field && clean(field.value));
+    if (!populated) continue;
+    const rowEvidence = [policyNumber, effective, expiration, insurerLetter, carrier]
+      .filter((field): field is StructuredCoiField => Boolean(field && clean(field.value)))
+      .map((field) => evidence(field));
+    const letter = clean(insurerLetter?.value)?.toUpperCase() ?? null;
+    const limits: CoiExtraction["policies"][number]["limits"] = [];
+    for (const { type, aliases } of limitLabels) {
+      const limitField = rowFields.find((field) => hasFieldAlias(field, aliases) && clean(field.value));
+      const value = limitField && clean(limitField.value);
+      if (limitField && value) limits.push(directLimit(value, type, limitField, page));
+    }
+    const roster = letter ? insurerByLetter.get(letter) : undefined;
+    const policy = {
+      coverage: definition.coverage,
+      carrier: clean(carrier?.value) ?? roster?.carrier ?? null,
+      carrierIdentifier: roster?.naic ?? null,
+      policyNumber: clean(policyNumber?.value) ?? null,
+      effectiveDate: isoDate(clean(effective?.value) ?? null),
+      expirationDate: isoDate(clean(expiration?.value) ?? null),
+      formBasis: null,
+      limits,
+      evidence: rowEvidence,
+    };
+    policiesByCoverage.set(definition.coverage, policy);
+  }
+  extraction.policies = [...policiesByCoverage.values()];
+
+  const checkboxAudit: CoiCheckboxAudit = [];
+  for (const [policyIndex, policy] of extraction.policies.entries()) {
+    const rowFields = pageFields.filter((field) => {
+      return closestCoverage(page, field) === policy.coverage;
+    });
+    for (const selection of selections) {
+      const selectionField = rowFields.find((field) => hasFieldAlias(field, selection.aliases));
+      if (!selectionField) continue;
+      const aligned = selectionIsAligned(page, selectionField, selection);
+      checkboxAudit.push({
+        policyIndex, selection: selection.selection,
+        state: aligned ? (isChecked(selectionField) ? "checked" : "unmarked") : "unclear",
+        evidence: evidence(selectionField),
+      });
+      if (!aligned) {
+        issues.push(`Field ${selectionField.name ?? selectionField.id} is not aligned with the printed ${selection.selection} label; its state is not trusted.`);
+      }
+    }
+  }
+  for (const field of pageFields.filter((item) => item.vAndAppearanceConflict)) {
+    issues.push(field.checkBox || field.radioButton
+      ? `Field ${field.name ?? field.id} has conflicting /V (${field.rawV}) and /AS (${field.rawAS}) states.`
+      : `Field ${field.name ?? field.id} has a rendered appearance (${field.appearanceText}) that conflicts with /V (${field.rawV}).`);
+  }
+  if (!extraction.insuredLegalName) issues.push("Recognized ACORD form has no directly readable insured field.");
+  if (!extraction.policies.length) issues.push("Recognized ACORD form has no safely mapped policy rows.");
+  return { id, pages: [page.page], extraction, checkboxAudit, method: "acroform" as const, issues };
+}
+
+function isBlank(page: RunnerPage) {
+  return page.text.length === 0 && page.fields.length === 0 && !page.hasRasterContent && !page.hasOtherPaint;
+}
+
+function exactContinuationCertificate(page: RunnerPage, certificates: StructuredCoiDocument["certificates"]) {
+  const text = page.text.map((item) => item.text).join(" ");
+  if (!/\b(continuation|schedule|endorsement)\b/i.test(text)) return null;
+  const matching = certificates.filter((certificate) => certificate.extraction.policies
+    .map((policy) => policy.policyNumber)
+    .filter((number): number is string => Boolean(number))
+    .some((number) => text.includes(number)));
+  return matching.length === 1 ? matching[0] : null;
+}
+
+function classify(result: RunnerResult): StructuredCoiDocument {
+  const fields = result.pages.flatMap((page) => page.fields.map((field) => ({
+    ...field,
+    rect: field.rect as StructuredCoiField["rect"],
+    page: page.page,
+  })));
+  const certificates: StructuredCoiDocument["certificates"] = [];
+  const pages: StructuredCoiDocument["pages"] = [];
+  const issues: string[] = [];
+  for (const page of result.pages) {
+    if (acroformCertificate(page)) {
+      const certificate = buildCertificate(`certificate-${certificates.length + 1}`, page, fields);
+      certificates.push(certificate);
+      pages.push({ page: page.page, kind: "certificate", certificateId: certificate.id, evidence: "ACORD certificate title and AcroForm widgets." });
+    } else if (isBlank(page)) {
+      pages.push({ page: page.page, kind: "blank", certificateId: null, evidence: "No embedded text or AcroForm widgets." });
+    } else {
+      pages.push({ page: page.page, kind: "unknown", certificateId: null, evidence: "No recognized fillable ACORD certificate signature." });
+    }
+  }
+  for (const page of result.pages) {
+    const record = pages.find((item) => item.page === page.page);
+    if (!record || record.kind !== "unknown") continue;
+    const certificate = exactContinuationCertificate(page, certificates);
+    if (certificate) {
+      certificate.pages.push(page.page);
+      record.kind = "continuation";
+      record.certificateId = certificate.id;
+      record.evidence = "Continuation/schedule text repeats exactly one extracted policy number.";
+    }
+  }
+  for (const field of fields.filter((field) => field.vAndAppearanceConflict)) {
+    issues.push(field.checkBox || field.radioButton
+      ? `PDF form conflict on page ${field.page}: ${field.name ?? field.id} has /V and /AS disagreement.`
+      : `PDF form conflict on page ${field.page}: ${field.name ?? field.id} has a rendered appearance that differs from /V.`);
+  }
+  const unverifiableButtons = fields.filter((field) =>
+    (field.checkBox || field.radioButton) &&
+    (field.rawAS === null || (field.rawV === null && !/^off$/i.test(field.rawAS))),
+  );
+  if (unverifiableButtons.length) {
+    issues.push(`${unverifiableButtons.length} checkbox/radio widget appearance state${unverifiableButtons.length === 1 ? "" : "s"} cannot be compared to /V; visual fallback is required.`);
+  }
+  const unavailableTextAppearances = fields.filter((field) =>
+    field.type === "Tx" && field.hasAppearance && clean(field.value) !== null &&
+    field.appearanceComparison === "unavailable",
+  );
+  if (unavailableTextAppearances.length) {
+    issues.push(`${unavailableTextAppearances.length} populated text widget appearance${unavailableTextAppearances.length === 1 ? "" : "s"} cannot be compared to its value; visual fallback is required.`);
+  }
+  if (!certificates.length) issues.push("No recognized fillable ACORD certificate was found; preserve fields and use visual extraction.");
+  // Association alone does not read a schedule's limits or endorsements.
+  // Let the visual path read every continuation before treating the file as complete.
+  const needsVisualFallback = pages.some((page) => page.kind === "unknown" || page.kind === "continuation") ||
+    fields.some((field) => field.vAndAppearanceConflict) ||
+    unverifiableButtons.length > 0 ||
+    unavailableTextAppearances.length > 0 ||
+    certificates.some((certificate) => certificate.issues.length > 0);
+  const document: StructuredCoiDocument = {
+    certificates, pages, fields, needsVisualFallback, issues,
+    documentPages: pages, readingProvenance: fields, documentIssues: issues,
+    requiresDocumentReview: needsVisualFallback || certificates.some((certificate) => certificate.issues.length > 0),
+  };
+  return document;
+}
+
+export async function readStructuredCoiPdf(bytes: Buffer): Promise<StructuredCoiDocument> {
+  if (!Buffer.isBuffer(bytes)) throw new TypeError("COI structured PDF reader requires a Buffer.");
+  if (!bytes.length) throw new Error("COI structured PDF reader received an empty file.");
+  if (bytes.length > MAX_STRUCTURED_PDF_BYTES) throw new Error("COI structured PDF exceeds the 50 MiB extraction limit.");
+  const directory = await mkdtemp(join(tmpdir(), "coi-structured-"));
+  try {
+    const pdfPath = join(directory, "source.pdf");
+    await writeFile(pdfPath, bytes);
+    const { stdout } = await execFileAsync(process.execPath, [runnerPath(), pdfPath], {
+      timeout: STRUCTURED_READER_TIMEOUT_MS,
+      maxBuffer: 8 * 1024 * 1024,
+    });
+    return classify(JSON.parse(stdout) as RunnerResult);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
