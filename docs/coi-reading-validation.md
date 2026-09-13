@@ -1,5 +1,10 @@
 # COI reading and validation
 
+The subsequent same-page visual coverage-row correction and its final,
+commit-bound verification are recorded in
+[COI visual coverage-row correction](coi-row-association-validation.md).
+The results and Git-state notes below describe the earlier completed correction.
+
 ## Scope
 
 The existing COI pipeline now inspects recognized AcroForm fields before using
