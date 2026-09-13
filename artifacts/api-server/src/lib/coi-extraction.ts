@@ -28,6 +28,7 @@ import {
 } from "./coi-extraction-grouping";
 import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
 import { readVerifiedSourceFile } from "./source-files";
+import { visualCheckboxRowIssue } from "./coi-checkbox-row-association";
 
 export { addRenderedPageBytes } from "./coi-pdf-renderer";
 
@@ -634,6 +635,11 @@ function checkboxAuditStates(
     if (!options.trustedStructuredEvidence &&
       !checkboxAuditNamesExactOption(item.selection, item.evidence)) {
       issues.push(`${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: checkbox audit evidence does not identify ${item.selection}.`);
+    }
+    if (!options.trustedStructuredEvidence &&
+      (item.state === "checked" || item.state === "printed-applicable")) {
+      const rowIssue = visualCheckboxRowIssue(extraction.policies, item.policyIndex, item.evidence);
+      if (rowIssue) issues.push(rowIssue);
     }
     if (item.evidence.policyRow) {
       const rowKey = `${item.evidence.page}:${item.evidence.policyRow}`;

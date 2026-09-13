@@ -42,6 +42,7 @@ import {
   refreshCoiExtractionReviewCandidatesForRequest,
   rejectCoiExtractionReview,
   type CoiExtraction,
+  type CoiCheckboxAudit,
 } from "./coi-extraction";
 import { runCoiExtractionWorkerOnce } from "../worker";
 import { CoiPdfRendererUnavailableError } from "./coi-pdf-renderer";
@@ -236,6 +237,115 @@ function installExtraction(source: DeliverySourceFile, value: CoiExtraction) {
     };
   };
   return () => calls;
+}
+
+function samePageMultipolicyExtraction(
+  insuredLegalName: string,
+  rows = ["Commercial General Liability row", "Automobile Liability row"],
+) {
+  const template = extraction(insuredLegalName).policies[0]!;
+  const policies: CoiExtraction["policies"] = [
+    {
+      ...template,
+      coverage: "Commercial General Liability",
+      policyNumber: "TEST-GL-001",
+      formBasis: "Additional Insured",
+      evidence: [{ page: 1, text: `${rows[0]}; TEST-GL-001` }],
+      limits: [{
+        ...template.limits[0]!,
+        evidence: { page: 1, text: `${rows[0]} limit` },
+      }],
+    },
+    {
+      ...template,
+      coverage: "Automobile Liability",
+      policyNumber: "TEST-AUTO-001",
+      formBasis: "Additional Insured",
+      evidence: [{ page: 1, text: `${rows[1]}: TEST-AUTO-001` }],
+      limits: [{
+        ...template.limits[0]!,
+        type: "Combined Single Limit",
+        evidence: { page: 1, text: `${rows[1]} limit` },
+      }],
+    },
+  ];
+  return extraction(insuredLegalName, { policies });
+}
+
+function singlePolicyGenericRowExtraction(insuredLegalName: string) {
+  const value = samePageMultipolicyExtraction(insuredLegalName, ["policy row", "unused row"]);
+  return { ...value, policies: [value.policies[0]!] };
+}
+
+function fullVisualPolicyAudit(
+  value: CoiExtraction,
+  policyRows: readonly string[],
+  checkedAdditionalInsuredRows: readonly string[] = policyRows,
+): CoiCheckboxAudit {
+  return value.policies.flatMap((policy, policyIndex) => {
+    const selections = /general liability/i.test(policy.coverage ?? "")
+      ? [
+          "Claims-Made", "Occurrence", "Policy Aggregate", "Project Aggregate",
+          "Location Aggregate", "Additional Insured", "Waiver of Subrogation",
+        ] as const
+      : /auto(?:mobile)? liability/i.test(policy.coverage ?? "")
+        ? [
+            "Any Auto", "Owned Auto", "Scheduled Auto", "Hired Auto",
+            "Non-Owned Auto", "Additional Insured", "Waiver of Subrogation",
+          ] as const
+        : [];
+    const row = policyRows[policyIndex]!;
+    const checkedRow = checkedAdditionalInsuredRows[policyIndex] ?? row;
+    return selections.map((selection) => {
+      const checked = selection === "Additional Insured";
+      const evidenceRow = checked ? checkedRow : row;
+      return {
+        policyIndex,
+        selection,
+        state: checked ? "checked" as const : "not-present" as const,
+        evidence: {
+          page: 1,
+          text: checked
+            ? `Visible X aligned with ${selection} in ${evidenceRow}`
+            : `${selection} is not present for ${evidenceRow}`,
+          optionLabel: selection,
+          mark: checked ? "X" as const : "blank" as const,
+          markRelationship: checked ? "aligned-option" as const : "not-present" as const,
+          policyRow: evidenceRow,
+        },
+      };
+    });
+  });
+}
+
+async function createApprovalReview(
+  f: Fixture,
+  suffix: string,
+  value: CoiExtraction,
+  checkboxAudit: CoiCheckboxAudit,
+) {
+  const source = await addSource(f, suffix);
+  coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+    ? { sourceFile: source, bytes: pdfBytes }
+    : null;
+  coiExtractionDependencies.reserveAndExtract = async () => ({
+    extraction: value,
+    ai: coiExtractionAiMetadata({ inputTokens: 0, outputTokens: 0 }),
+    aiAttempts: [],
+    checkboxAudit,
+    documentIssues: [],
+    requiresDocumentReview: false,
+  });
+  const result = await processCoiExtractionJob(await enqueue(source));
+  assert.ok("reviewRequired" in result && result.reviewRequired);
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  assert.ok(review);
+  return {
+    source,
+    review,
+    proposal: CoiExtractionReviewProposalSchema.parse(review.proposedData),
+  };
 }
 
 async function enqueue(source: DeliverySourceFile) {
@@ -597,6 +707,116 @@ test("ambiguous exact matches create one review and approval persists atomically
     rejectCoiExtractionReview(reviews[0]!.id, "TEST conflict"),
     /not open/i,
   );
+});
+
+test("same-page GL and Auto rows keep checked Additional Insured evidence and allow a number correction", async () => {
+  const f = await fixture(2);
+  const value = samePageMultipolicyExtraction(`${f.prefix} insured`);
+  const audit = fullVisualPolicyAudit(value, [
+    "Commercial General Liability row",
+    "Automobile Liability row",
+  ]);
+  const { review, proposal } = await createApprovalReview(f, "SAME-PAGE-ROWS", value, audit);
+  assert.equal(
+    audit.find((item) => item.policyIndex === 0 && item.selection === "Additional Insured")
+      ?.evidence.policyRow,
+    "Commercial General Liability row",
+  );
+  assert.equal(
+    audit.find((item) => item.policyIndex === 1 && item.selection === "Additional Insured")
+      ?.evidence.policyRow,
+    "Automobile Liability row",
+  );
+  const corrected = structuredClone(proposal.extraction);
+  corrected.policies[0]!.policyNumber = "TEST-GL-CORRECTED";
+  const approved = await approveCoiExtractionReview(review.id, {
+    returnedBusinessRecordId: f.recordIds[0]!,
+    correctedExtraction: corrected,
+    resolvedUncertainties: [],
+    notes: "TEST same source row number correction",
+  });
+  assert.equal(approved.status, "Approved");
+  const persisted = await rowsFor(f);
+  assert.deepEqual(
+    persisted.policies.map((policy) => [policy.coverage, policy.policyNumber]),
+    [
+      ["Commercial General Liability", "TEST-GL-CORRECTED"],
+      ["Automobile Liability", "TEST-AUTO-001"],
+    ],
+  );
+});
+
+test("same-page checked Additional Insured row mismatches are rejected in either direction", async () => {
+  for (const [suffix, checkedRows] of [
+    ["AUTO-USES-GL-ROW", ["Commercial General Liability row", "Commercial General Liability row"]],
+    ["GL-USES-AUTO-ROW", ["Automobile Liability row", "Automobile Liability row"]],
+  ] as const) {
+    const f = await fixture(2);
+    const value = samePageMultipolicyExtraction(`${f.prefix} insured`);
+    const audit = fullVisualPolicyAudit(
+      value,
+      ["Commercial General Liability row", "Automobile Liability row"],
+      checkedRows,
+    );
+    const { review, proposal } = await createApprovalReview(f, suffix, value, audit);
+    await assert.rejects(
+      approveCoiExtractionReview(review.id, {
+        returnedBusinessRecordId: f.recordIds[0]!,
+        correctedExtraction: proposal.extraction,
+        resolvedUncertainties: [],
+        notes: "TEST reject checked Additional Insured row mismatch",
+      }),
+      /row|coverage|association|audit/i,
+    );
+    assert.equal((await rowsFor(f)).policies.length, 0);
+  }
+});
+
+test("generic visual rows require unique same-page evidence, but remain supported for one policy", async () => {
+  {
+    const f = await fixture(2);
+    const value = samePageMultipolicyExtraction(`${f.prefix} insured`, ["policy row", "policy row"]);
+    const audit = fullVisualPolicyAudit(value, ["policy row", "policy row"]);
+    const { review, proposal } = await createApprovalReview(f, "GENERIC-AMBIGUOUS", value, audit);
+    await assert.rejects(
+      approveCoiExtractionReview(review.id, {
+        returnedBusinessRecordId: f.recordIds[0]!,
+        correctedExtraction: proposal.extraction,
+        resolvedUncertainties: [],
+        notes: "TEST reject ambiguous same-page generic rows",
+      }),
+      /row|coverage|association|ambiguous|audit/i,
+    );
+    assert.equal((await rowsFor(f)).policies.length, 0);
+  }
+
+  {
+    const f = await fixture(2);
+    const value = samePageMultipolicyExtraction(`${f.prefix} insured`, ["policy row A", "policy row B"]);
+    const audit = fullVisualPolicyAudit(value, ["policy row A", "policy row B"]);
+    const { review, proposal } = await createApprovalReview(f, "GENERIC-UNIQUE", value, audit);
+    const approved = await approveCoiExtractionReview(review.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: proposal.extraction,
+      resolvedUncertainties: [],
+      notes: "TEST unique policy evidence binds generic rows",
+    });
+    assert.equal(approved.status, "Approved");
+  }
+
+  {
+    const f = await fixture(2);
+    const value = singlePolicyGenericRowExtraction(`${f.prefix} insured`);
+    const audit = fullVisualPolicyAudit(value, ["policy row"]);
+    const { review, proposal } = await createApprovalReview(f, "GENERIC-SINGLE", value, audit);
+    const approved = await approveCoiExtractionReview(review.id, {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: proposal.extraction,
+      resolvedUncertainties: [],
+      notes: "TEST single policy generic row remains supported",
+    });
+    assert.equal(approved.status, "Approved");
+  }
 });
 
 test("grouped COI results preserve every certificate in review and reject the single-record approval path", async () => {

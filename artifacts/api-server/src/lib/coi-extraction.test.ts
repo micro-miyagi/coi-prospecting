@@ -447,7 +447,7 @@ test("MOCKED AI ONLY: an actual fillable source can retain direct and rendered r
             optionLabel: item.selection,
             mark: "X" as const,
             markRelationship: "aligned-option" as const,
-            policyRow: `policy-${item.policyIndex + 1}`,
+            policyRow: directCertificate.extraction.policies[item.policyIndex]!.coverage!,
           },
         }
   );
@@ -976,23 +976,23 @@ test("typed visual checkbox evidence accepts an exact row/option mark without ex
   const extraction = CoiExtractionSchema.parse({
     ...base,
     policies: [{
-      coverage: "Automobile Liability",
+      coverage: "Commercial General Liability",
       carrier: "TEST CARRIER",
       carrierIdentifier: null,
-      policyNumber: "AUTO-TYPED",
+      policyNumber: "GL-TYPED",
       effectiveDate: "2026-01-01",
       expirationDate: "2027-01-01",
       formBasis: "Occurrence",
       limits: [{
-        type: "Combined Single Limit", amount: 1, statedValue: null, currency: "USD",
-        evidence: { page: 1, text: "Combined limit $1" },
+        type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD",
+        evidence: { page: 1, text: "Each occurrence $1" },
       }],
-      evidence: [{ page: 1, text: "AUTO row" }],
+      evidence: [{ page: 1, text: "GL row" }],
     }],
   });
   const audit = [
-    ["Any Auto", "unmarked"], ["Owned Auto", "unmarked"], ["Scheduled Auto", "unmarked"],
-    ["Hired Auto", "unmarked"], ["Non-Owned Auto", "unmarked"],
+    ["Claims-Made", "unmarked"], ["Policy Aggregate", "unmarked"],
+    ["Project Aggregate", "unmarked"], ["Location Aggregate", "unmarked"],
     ["Additional Insured", "unmarked"], ["Waiver of Subrogation", "unmarked"],
   ].map(([selection, state]) => ({
     policyIndex: 0,

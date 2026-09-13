@@ -9,6 +9,12 @@ Do not make equivalent selection evidence pass or fail because of the wording of
 
 Corrected-review approvals must pass the same retention, follow-form, policy-number, evidence, and completeness normalization used by automatic intake before persistence.
 
+Treat an explicit coverage-row contradiction as invalid even when the option,
+mark, and page agree. A free-text row name is not an independent identity.
+Resolve same-page observations using named coverage or unique existing source
+evidence; ambiguous associations remain reviews. A generic description is
+sufficient only when existing source information leaves one candidate row.
+
 **Why:** Visual audits found both nearby-option misreadings and unnecessary review warnings caused solely by explanation wording. Native form values can resolve the latter without model calls, but their appearance and row binding still matter. Bounded reading/rendering protects workers from hostile documents. Independent visual adjudication remains useful when source evidence is incomplete or disputed. An extracted policy number is a correctable reading, not a reliable source-row identity: making it immutable blocks legitimate corrections, while using only array position can transfer an audit when rows move. A reviewer acknowledging a disagreement does not supply new source evidence that resolves it.
 
 **How to apply:** Keep reading/rendering limits explicit. Test original PDFs as well as positive, negative, neighboring-mark, stale-appearance, and equivalent-wording cases. Never trust a client-supplied provenance claim or transfer an audit to a different policy row. Preserve separate certificate results; unsupported multi-certificate saving must stop at document review rather than silently saving the first result.
