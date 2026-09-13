@@ -113,7 +113,10 @@ function isoDate(value: string | null) {
 
 function fieldEvidence(page: number, field: StructuredCoiField, value = clean(field.value)) {
   const location = field.rect ? ` @ ${field.rect.map((item) => Math.round(item)).join(",")}` : "";
-  return `${field.name ?? field.id}${location}: ${value ?? "blank"}`.slice(0, 500);
+  // Annotation ids and rectangles are stable direct-reader bindings. Keep them
+  // with every value so a later policy-number correction cannot silently reuse
+  // checkbox evidence from a different source row.
+  return `${field.name ?? "unnamed"} [field ${field.id}]${location}: ${value ?? "blank"}`.slice(0, 500);
 }
 
 function emptyExtraction(): CoiExtraction {
@@ -144,16 +147,6 @@ function firstField(fields: StructuredCoiField[], aliases: readonly string[]) {
   return fields.find((field) => hasFieldAlias(field, aliases) && clean(field.value));
 }
 
-function isChecked(field: StructuredCoiField) {
-  const value = clean(field.rawAS ?? field.value);
-  if (!value || /^off$/i.test(value)) return false;
-  if (field.checkBox || field.radioButton) {
-    const exportValue = clean(field.exportValue);
-    return !exportValue || normalized(value) === normalized(exportValue) || !/^off$/i.test(value);
-  }
-  return /^(x|yes|true|checked|1)$/i.test(value);
-}
-
 const coverageDefinitions = [
   { coverage: "Commercial General Liability", fieldToken: "generalliability", match: /commercialgeneralliability|generalliability|\bgl\b/i },
   { coverage: "Automobile Liability", fieldToken: "automobileliability", match: /automobileliability|autoliability|\bauto\b/i },
@@ -169,9 +162,48 @@ const selections: Array<{ selection: CoiCheckboxSelection; aliases: readonly str
   { selection: "Excess Liability", aliases: ["excessliability", "excess"] }, { selection: "Policy Aggregate", aliases: ["policyaggregate"] },
   { selection: "Project Aggregate", aliases: ["projectaggregate"] }, { selection: "Location Aggregate", aliases: ["locationaggregate"] },
   { selection: "Per Statute", aliases: ["perstatute"] }, { selection: "Other", aliases: ["other"] },
-  { selection: "Follow Form", aliases: ["followform"] }, { selection: "Additional Insured", aliases: ["additionalinsured", "certificateofinsurancegeneralliabilityadditionalinsuredcode", "certificateofinsuranceautomobileliabilityadditionalinsuredcode", "certificateofinsuranceumbrellaliabilityadditionalinsuredcode", "certificateofinsuranceworkerscompensationadditionalinsuredcode"] },
-  { selection: "Waiver of Subrogation", aliases: ["waiverofsubrogation", "policygeneralliabilitysubrogationwaivedcode", "policyautomobileliabilitysubrogationwaivedcode", "policyumbrellaliabilitysubrogationwaivedcode", "policyworkerscompensationsubrogationwaivedcode"] },
+  { selection: "Follow Form", aliases: ["followform"] }, { selection: "Additional Insured", aliases: ["additionalinsured", "addlinsd", "certificateofinsurancegeneralliabilityadditionalinsuredcode", "certificateofinsuranceautomobileliabilityadditionalinsuredcode", "certificateofinsuranceumbrellaliabilityadditionalinsuredcode", "certificateofinsuranceworkerscompensationadditionalinsuredcode"] },
+  { selection: "Waiver of Subrogation", aliases: ["waiverofsubrogation", "subrwvd", "policygeneralliabilitysubrogationwaivedcode", "policyautomobileliabilitysubrogationwaivedcode", "policyumbrellaliabilitysubrogationwaivedcode", "policyworkerscompensationsubrogationwaivedcode"] },
 ];
+
+function selectionState(
+  field: StructuredCoiField,
+  selection: CoiCheckboxSelection,
+): CoiCheckboxAudit[number]["state"] {
+  // A disagreement or an unavailable positive button comparison remains a
+  // visual-review issue even when one PDF representation happens to be useful.
+  if (field.vAndAppearanceConflict || field.appearanceComparison === "conflict") {
+    return "unclear";
+  }
+  const value = clean(field.rawAS ?? field.rawV ?? field.value);
+  if (!value || /^off$/i.test(value)) return "unmarked";
+  if (field.appearanceComparison === "unavailable") return "unclear";
+  if (field.checkBox || field.radioButton) {
+    // A checked PDF button can use an arbitrary export name (ACORD commonly
+    // uses `1`), but it is trustworthy only when /V and /AS agree.
+    return field.rawAS !== null && field.rawV !== null &&
+      normalized(field.rawAS) === normalized(field.rawV)
+      ? "checked"
+      : "unclear";
+  }
+  const directText = normalized(value);
+  // These are finite, textual status tokens. Do not apply them to a native
+  // button's arbitrary export name: a selected button whose export is `No`,
+  // for example, is still a selected button when /V and /AS agree.
+  if (["no", "n", "false", "0", "unselected", "unchecked"].includes(directText)) {
+    return "unmarked";
+  }
+  if (["x", "yes", "true", "checked", "1"].includes(directText)) return "checked";
+  // ACORD's ADDL INSD and SUBR WVD cells conventionally use Y as a textual
+  // affirmative. It must not be generalized to ordinary coverage options.
+  if (
+    directText === "y" &&
+    (selection === "Additional Insured" || selection === "Waiver of Subrogation")
+  ) {
+    return "checked";
+  }
+  return "unclear";
+}
 
 const limitLabels: Array<{ type: string; aliases: readonly string[] }> = [
   { type: "Each Occurrence", aliases: ["eachoccurrence", "generalliabilityeachoccurrencelimitamount"] },
@@ -255,7 +287,43 @@ function selectionIsAligned(
   if (!field.rect) return false;
   const [left, bottom, right, top] = field.rect;
   const centerY = (bottom + top) / 2;
+  const centerX = (left + right) / 2;
   const labels = page.text.filter((item) => selection.aliases.includes(normalized(item.text)));
+  // Do not let a field name override a closer, explicit printed option label.
+  // This is deliberately bounded and opportunistic: PDFs can split labels
+  // across text items, so missing target text does not by itself fail an
+  // otherwise standardized ACORD-column check.
+  const optionLabels = page.text.flatMap((item) => selections
+    .filter((candidate) => candidate.aliases.includes(normalized(item.text)))
+    .map((candidate) => ({ item, selection: candidate.selection })));
+  const targetHasSameBaselineLabel = optionLabels.some((candidate) =>
+    candidate.selection === selection.selection && Math.abs(candidate.item.y - centerY) <= 18,
+  );
+  const nearbyOptionLabels = optionLabels.filter(({ item }) =>
+    Math.abs(item.y - centerY) <= (targetHasSameBaselineLabel ? 18 : 60),
+  );
+  const nearestTargetLabel = nearbyOptionLabels
+    .filter((candidate) => candidate.selection === selection.selection)
+    .sort((left, right) =>
+      Math.abs(left.item.x - centerX) - Math.abs(right.item.x - centerX))[0];
+  // For ordinary inline labels compare only their shared row. For a standard
+  // ACORD column header, compare the header's own row instead of unrelated
+  // inline controls below it.
+  const comparableOptionLabels = nearestTargetLabel
+    ? nearbyOptionLabels.filter((candidate) =>
+      targetHasSameBaselineLabel ||
+      Math.abs(candidate.item.y - nearestTargetLabel.item.y) <= 18,
+    )
+    : [];
+  const nearestTargetDistance = nearestTargetLabel
+    ? Math.abs(nearestTargetLabel.item.x - centerX)
+    : null;
+  const nearerDifferentOption = nearestTargetDistance !== null &&
+    comparableOptionLabels.some((candidate) =>
+      candidate.selection !== selection.selection &&
+      Math.abs(candidate.item.x - centerX) + 3 < nearestTargetDistance,
+    );
+  if (nearerDifferentOption) return false;
   // ACORD widgets sit on the same horizontal baseline as their printed label.
   // A named field in another column/row is not adequate evidence on its own.
   if (labels.some((label) => Math.abs(label.y - centerY) <= 18 &&
@@ -336,7 +404,15 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
   }
   extraction.insurers = [...new Set(extraction.insurers)];
 
-  const policiesByCoverage = new Map<string, CoiExtraction["policies"][number]>();
+  const policyRows: Array<{
+    policy: CoiExtraction["policies"][number];
+    selections: Array<{
+      field: StructuredCoiField;
+      selection: CoiCheckboxSelection;
+      state: CoiCheckboxAudit[number]["state"];
+      aligned: boolean;
+    }>;
+  }> = [];
   for (const definition of coverageDefinitions) {
     const rowFields = fieldsForCoverage(page, pageFields, definition.coverage);
     const policyNumber = firstField(rowFields, ["policynumber", "policyno", "policynum", "policy", "policygeneralliabilitypolicynumberidentifier", "policyautomobileliabilitypolicynumberidentifier", "policyumbrellaliabilitypolicynumberidentifier", "policyworkerscompensationpolicynumberidentifier"]);
@@ -344,50 +420,81 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
     const expiration = firstField(rowFields, ["expirationdate", "expiration", "expirydate", "expiry", "expdate", "policygeneralliabilityexpirationdate", "policyautomobileliabilityexpirationdate", "policyumbrellaliabilityexpirationdate", "policyworkerscompensationexpirationdate"]);
     const insurerLetter = firstField(rowFields, ["insurerletter", "insrltr", "carrierletter", "policygeneralliabilityinsurerlettercode", "policyautomobileliabilityinsurerlettercode", "policyumbrellaliabilityinsurerlettercode", "policyworkerscompensationinsurerlettercode"]);
     const carrier = firstField(rowFields, ["carrier", "carriername", "insurername"]);
-    const populated = [policyNumber, effective, expiration, insurerLetter, carrier].some((field) => field && clean(field.value));
-    if (!populated) continue;
-    const rowEvidence = [policyNumber, effective, expiration, insurerLetter, carrier]
-      .filter((field): field is StructuredCoiField => Boolean(field && clean(field.value)))
-      .map((field) => evidence(field));
-    const letter = clean(insurerLetter?.value)?.toUpperCase() ?? null;
-    const limits: CoiExtraction["policies"][number]["limits"] = [];
+    const directLimits: Array<{ field: StructuredCoiField; limit: CoiLimit }> = [];
     for (const { type, aliases } of limitLabels) {
       const limitField = rowFields.find((field) => hasFieldAlias(field, aliases) && clean(field.value));
       const value = limitField && clean(limitField.value);
-      if (limitField && value) limits.push(directLimit(value, type, limitField, page));
+      if (limitField && value) directLimits.push({
+        field: limitField,
+        limit: directLimit(value, type, limitField, page),
+      });
     }
-    const roster = letter ? insurerByLetter.get(letter) : undefined;
+    const rowSelections = selections.flatMap((selection) => {
+      const field = rowFields.find((candidate) => hasFieldAlias(candidate, selection.aliases));
+      if (!field) return [];
+      const aligned = selectionIsAligned(page, field, selection);
+      return [{
+        field,
+        selection: selection.selection,
+        aligned,
+        state: aligned ? selectionState(field, selection.selection) : "unclear" as const,
+      }];
+    });
+    // A preprinted ACORD row often has empty widgets. Do not manufacture a
+    // policy from those template fields, but retain an actual limit (including
+    // zero) or a directly supported affirmative selection even without a
+    // policy number, dates, or carrier.
+    const populated = [policyNumber, effective, expiration, carrier]
+      .some((field) => field && clean(field.value)) ||
+      directLimits.length > 0 ||
+      rowSelections.some((item) => item.state === "checked");
+    if (!populated) continue;
+    const rowEvidence = [
+      policyNumber, effective, expiration, insurerLetter, carrier,
+      ...directLimits.map((item) => item.field),
+      ...rowSelections.filter((item) => item.state === "checked").map((item) => item.field),
+    ]
+      .filter((field): field is StructuredCoiField => Boolean(field && clean(field.value)))
+      .map((field) => evidence(field))
+      .filter((item, index, values) => values.findIndex((candidate) => candidate.text === item.text) === index)
+      .slice(0, 20);
+    const insurerLetterValue = clean(insurerLetter?.value);
+    const roster = insurerLetterValue
+      ? insurerByLetter.get(insurerLetterValue.toUpperCase())
+      : undefined;
     const policy = {
       coverage: definition.coverage,
+      // A populated INSR LTR is an explicit row-to-roster binding. Do not
+      // infer one from a blank letter or roster order, and prefer a direct row
+      // carrier field where the form supplies it.
       carrier: clean(carrier?.value) ?? roster?.carrier ?? null,
       carrierIdentifier: roster?.naic ?? null,
       policyNumber: clean(policyNumber?.value) ?? null,
       effectiveDate: isoDate(clean(effective?.value) ?? null),
       expirationDate: isoDate(clean(expiration?.value) ?? null),
       formBasis: null,
-      limits,
+      limits: directLimits.map((item) => item.limit),
       evidence: rowEvidence,
     };
-    policiesByCoverage.set(definition.coverage, policy);
+    policyRows.push({ policy, selections: rowSelections });
   }
-  extraction.policies = [...policiesByCoverage.values()];
+  extraction.policies = policyRows.map((item) => item.policy);
 
   const checkboxAudit: CoiCheckboxAudit = [];
-  for (const [policyIndex, policy] of extraction.policies.entries()) {
-    const rowFields = pageFields.filter((field) => {
-      return closestCoverage(page, field) === policy.coverage;
-    });
-    for (const selection of selections) {
-      const selectionField = rowFields.find((field) => hasFieldAlias(field, selection.aliases));
-      if (!selectionField) continue;
-      const aligned = selectionIsAligned(page, selectionField, selection);
+  for (const [policyIndex, row] of policyRows.entries()) {
+    for (const item of row.selections) {
       checkboxAudit.push({
-        policyIndex, selection: selection.selection,
-        state: aligned ? (isChecked(selectionField) ? "checked" : "unmarked") : "unclear",
-        evidence: evidence(selectionField),
+        policyIndex, selection: item.selection,
+        state: item.state,
+        evidence: {
+          page: page.page,
+          text: `${item.selection}: ${fieldEvidence(page.page, item.field)}; structured state ${item.state}`.slice(0, 500),
+        },
       });
-      if (!aligned) {
-        issues.push(`Field ${selectionField.name ?? selectionField.id} is not aligned with the printed ${selection.selection} label; its state is not trusted.`);
+      if (!item.aligned) {
+        issues.push(`Field ${item.field.name ?? item.field.id} is not aligned with the printed ${item.selection} label; its state is not trusted.`);
+      } else if (item.state === "unclear") {
+        issues.push(`Field ${item.field.name ?? item.field.id} has an unrecognized or unverifiable value for ${item.selection}; visual fallback is required.`);
       }
     }
   }

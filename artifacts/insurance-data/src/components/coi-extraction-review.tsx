@@ -23,6 +23,8 @@ type Proposal = CoiDocumentReadingData & {
   candidates: Array<{ returnedBusinessRecordId: string; businessName: string; companyId: string; legalName: string | null; dbaName: string | null }>;
   extraction: CoiExtraction;
   approvedExtraction?: CoiExtraction;
+  checkboxAudit?: Array<{ policyIndex: number; selection: string; state: string }>;
+  verificationCheckboxAudit?: Array<{ policyIndex: number; selection: string; state: string }>;
 };
 
 const blankEvidence = (): CoiEvidence => ({ page: 1, text: '' });
@@ -45,6 +47,18 @@ function proposalFrom(item: ReviewItem): Proposal | null {
     : null;
 }
 
+function hasIndependentAuditConflict(proposal: Proposal) {
+  const primary = proposal.checkboxAudit ?? [];
+  const verifier = proposal.verificationCheckboxAudit ?? [];
+  const negative = new Set(["unmarked", "not-present"]);
+  return primary.some((item) => verifier.some((other) =>
+    item.policyIndex === other.policyIndex &&
+    item.selection === other.selection &&
+    item.state !== other.state &&
+    !(negative.has(item.state) && negative.has(other.state))
+  ));
+}
+
 export function CoiExtractionReview({ item }: { item: ReviewItem }) {
   const proposal = proposalFrom(item);
   const queryClient = useQueryClient();
@@ -63,6 +77,8 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
 
   const originalUncertainties = proposal.extraction.uncertainFields;
   const allUncertaintiesResolved = originalUncertainties.every(f => resolvedUncertainties.has(f));
+  const activeAuditConflict = hasIndependentAuditConflict(proposal);
+  const sourceBoundRows = draft.policies.some(policy => Boolean(policy.sourceRowToken));
   const draftIssues = [
     !draft.insuredLegalName ? 'Insured legal name is required.' : null,
     draft.policies.length === 0 ? 'At least one policy is required.' : null,
@@ -96,6 +112,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
     !needsWholeDocumentReview(proposal) &&
     candidateId &&
     allUncertaintiesResolved &&
+    !activeAuditConflict &&
     draftIssues.length === 0,
   );
 
@@ -316,6 +333,11 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
               </div>
             </div>
           )}
+          {activeAuditConflict && (
+            <div className="mb-6 rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+              Independent source audits disagree on a policy selection. It remains blocked even if every warning is acknowledged; reject this review until the source can be read consistently.
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2 text-sm">
             <div className="space-y-1">
@@ -402,14 +424,19 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
         <section className="rounded-md border bg-card p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-semibold">Policies</h2>
-            <Button type="button" variant="outline" size="sm" onClick={addPolicy}>Add policy</Button>
+            {!sourceBoundRows && <Button type="button" variant="outline" size="sm" onClick={addPolicy}>Add policy</Button>}
           </div>
+          {sourceBoundRows && (
+            <p className="mb-4 text-xs text-muted-foreground">
+              Policy rows are bound to the original document. You may correct values, including a policy number, but cannot add, remove, reorder, or transfer rows.
+            </p>
+          )}
           <div className="space-y-6">
             {draft.policies.map((policy, pIdx) => (
               <div key={pIdx} className="border rounded-md p-4 bg-muted/20 space-y-4">
-                <div className="flex justify-end">
+                {!sourceBoundRows && <div className="flex justify-end">
                   <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => removePolicy(pIdx)}>Remove policy</Button>
-                </div>
+                </div>}
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
                   <div className="space-y-1">
                     <label className="text-xs uppercase text-muted-foreground font-medium">Coverage</label>
@@ -444,7 +471,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
                 <div className="mt-4 pt-3 border-t border-border/50">
                   <div className="flex justify-between items-center mb-3">
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground">Limits</h4>
-                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => addLimit(pIdx)}>Add Limit</Button>
+                    {!sourceBoundRows && <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => addLimit(pIdx)}>Add Limit</Button>}
                   </div>
                   {policy.limits.length > 0 ? (
                     <div className="space-y-2">
@@ -466,9 +493,9 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
                              }
                            }} title="Stated Value" />
                            <Input placeholder="Currency" className="w-20" value={limit.currency || ''} onChange={e => updateLimit(pIdx, lIdx, 'currency', e.target.value || null)} title="Currency" />
-                          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-destructive shrink-0" onClick={() => removeLimit(pIdx, lIdx)} title="Remove limit">×</Button>
-                           <Input type="number" className="w-20" placeholder="Page" value={limit.evidence.page} onChange={e => updateLimit(pIdx, lIdx, 'evidence', { ...limit.evidence, page: parseInt(e.target.value) || 1 })} title="Limit evidence page" />
-                           <Input className="min-w-[220px] flex-[2]" placeholder="Exact limit evidence" value={limit.evidence.text} onChange={e => updateLimit(pIdx, lIdx, 'evidence', { ...limit.evidence, text: e.target.value })} title="Exact limit evidence" />
+                           <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-destructive shrink-0" onClick={() => removeLimit(pIdx, lIdx)} title="Remove limit">×</Button>
+                            <Input type="number" readOnly={sourceBoundRows} className="w-20" placeholder="Page" value={limit.evidence.page} onChange={e => updateLimit(pIdx, lIdx, 'evidence', { ...limit.evidence, page: parseInt(e.target.value) || 1 })} title="Limit evidence page" />
+                            <Input readOnly={sourceBoundRows} className="min-w-[220px] flex-[2]" placeholder="Exact limit evidence" value={limit.evidence.text} onChange={e => updateLimit(pIdx, lIdx, 'evidence', { ...limit.evidence, text: e.target.value })} title="Exact limit evidence" />
                         </div>
                       ))}
                     </div>
@@ -479,14 +506,14 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
                 <div className="mt-4 border-t border-border/50 pt-3">
                   <div className="mb-3 flex items-center justify-between">
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground">Policy evidence</h4>
-                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => updatePolicy(pIdx, 'evidence', [...policy.evidence, blankEvidence()])}>Add evidence</Button>
+                    {!sourceBoundRows && <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => updatePolicy(pIdx, 'evidence', [...policy.evidence, blankEvidence()])}>Add evidence</Button>}
                   </div>
                   <div className="space-y-2">
                     {policy.evidence.map((evidence, evidenceIndex) => (
                       <div className="flex gap-2" key={evidenceIndex}>
-                        <Input type="number" className="w-20" value={evidence.page} onChange={(event) => updatePolicyEvidence(pIdx, evidenceIndex, 'page', parseInt(event.target.value) || 1)} title="Policy evidence page" />
-                        <Input className="flex-1" value={evidence.text} onChange={(event) => updatePolicyEvidence(pIdx, evidenceIndex, 'text', event.target.value)} placeholder="Exact policy evidence" />
-                        <Button type="button" variant="ghost" size="icon" className="text-destructive" onClick={() => updatePolicy(pIdx, 'evidence', policy.evidence.filter((_, index) => index !== evidenceIndex))} title="Remove evidence">×</Button>
+                        <Input type="number" readOnly={sourceBoundRows} className="w-20" value={evidence.page} onChange={(event) => updatePolicyEvidence(pIdx, evidenceIndex, 'page', parseInt(event.target.value) || 1)} title="Policy evidence page" />
+                        <Input readOnly={sourceBoundRows} className="flex-1" value={evidence.text} onChange={(event) => updatePolicyEvidence(pIdx, evidenceIndex, 'text', event.target.value)} placeholder="Exact policy evidence" />
+                        {!sourceBoundRows && <Button type="button" variant="ghost" size="icon" className="text-destructive" onClick={() => updatePolicy(pIdx, 'evidence', policy.evidence.filter((_, index) => index !== evidenceIndex))} title="Remove evidence">×</Button>}
                       </div>
                     ))}
                   </div>
@@ -523,7 +550,7 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
                 disabled={!canApprove}
                 onClick={() => setDecision('approve')}
                 data-testid="button-approve-coi-extraction"
-                title={!canApprove ? "Resolve all uncertain fields and select a candidate before approving." : undefined}
+                title={!canApprove ? "Resolve all active source issues, including audit disagreements, and select a candidate before approving." : undefined}
               >
                 Approve Corrected
               </Button>

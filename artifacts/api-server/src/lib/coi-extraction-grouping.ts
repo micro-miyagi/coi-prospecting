@@ -17,6 +17,18 @@ export type CoiCertificateResult<TExtraction, TAudit = unknown> = {
   checkboxAudit?: TAudit;
   method?: "acroform" | "visual";
   issues?: string[];
+  /**
+   * Independent readers of the same page group are retained rather than
+   * replacing one another.  `extraction` is the current proposed reading;
+   * this collection is the reviewable source record when readers differ.
+   */
+  sourceReadings?: Array<{
+    method: "acroform" | "visual";
+    pages: number[];
+    extraction: TExtraction;
+    checkboxAudit?: TAudit;
+    issues?: string[];
+  }>;
 };
 
 export function hasGroupedCoiCertificates<TExtraction>(
@@ -31,4 +43,9 @@ export function groupReviewSummary<TExtraction>(
   return certificates.length > 1
     ? `COI extraction needs review: ${certificates.length} separate certificates were found in one source file.`
     : "COI extraction needs review: insured identity or fields are uncertain.";
+}
+
+export function samePageGroup(left: readonly number[], right: readonly number[]) {
+  return left.length === right.length &&
+    left.every((page) => right.includes(page));
 }

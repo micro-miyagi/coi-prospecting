@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test, { afterEach } from "node:test";
 import { and, eq, inArray } from "drizzle-orm";
 import {
@@ -31,7 +35,9 @@ import {
   coiExtractionAiMetadata,
   coiExtractionDependencies,
   COI_EXTRACTION_SCHEMA_VERSION,
+  CoiExtractionReviewProposalSchema,
   enqueueCoiExtraction,
+  extractCoi,
   processCoiExtractionJob,
   refreshCoiExtractionReviewCandidatesForRequest,
   rejectCoiExtractionReview,
@@ -540,9 +546,7 @@ test("ambiguous exact matches create one review and approval persists atomically
     .where(eq(reviewItemsTable.relatedRecordId, source.id));
   assert.equal(reviews.length, 1);
   assert.equal(reviews[0]!.status, "Open");
-  const proposal = reviews[0]!.proposedData as {
-    candidates: Array<{ returnedBusinessRecordId: string }>;
-  };
+  const proposal = CoiExtractionReviewProposalSchema.parse(reviews[0]!.proposedData);
   assert.deepEqual(
     proposal.candidates.map((candidate) => candidate.returnedBusinessRecordId).sort(),
     [...f.recordIds].sort(),
@@ -557,13 +561,13 @@ test("ambiguous exact matches create one review and approval persists atomically
   const approved = await Promise.all([
     approveCoiExtractionReview(reviews[0]!.id, {
       returnedBusinessRecordId: f.recordIds[0]!,
-      correctedExtraction: value,
+      correctedExtraction: proposal.extraction,
       resolvedUncertainties: [],
       notes: "TEST approval",
     }),
     approveCoiExtractionReview(reviews[0]!.id, {
       returnedBusinessRecordId: f.recordIds[0]!,
-      correctedExtraction: value,
+      correctedExtraction: proposal.extraction,
       resolvedUncertainties: [],
       notes: "TEST approval",
     }),
@@ -574,7 +578,7 @@ test("ambiguous exact matches create one review and approval persists atomically
   await assert.rejects(
     approveCoiExtractionReview(reviews[0]!.id, {
       returnedBusinessRecordId: f.recordIds[1]!,
-      correctedExtraction: value,
+      correctedExtraction: proposal.extraction,
       resolvedUncertainties: [],
       notes: "TEST conflict",
     }),
@@ -583,7 +587,7 @@ test("ambiguous exact matches create one review and approval persists atomically
   await assert.rejects(
     approveCoiExtractionReview(reviews[0]!.id, {
       returnedBusinessRecordId: f.recordIds[0]!,
-      correctedExtraction: { ...value, insuredAddress: "TEST conflicting correction" },
+      correctedExtraction: { ...proposal.extraction, insuredAddress: "TEST conflicting correction" },
       resolvedUncertainties: [],
       notes: "TEST approval",
     }),
@@ -695,14 +699,15 @@ test("uncertain extraction saves only after explicit correction", async () => {
   const [review] = await db.select().from(reviewItemsTable)
     .where(eq(reviewItemsTable.relatedRecordId, source.id));
   assert.equal(review!.status, "Open");
+  const sourceBound = CoiExtractionReviewProposalSchema.parse(review!.proposedData).extraction;
   await assert.rejects(
     approveCoiExtractionReview(review!.id, {
       returnedBusinessRecordId: f.recordIds[0]!,
       correctedExtraction: {
-        ...proposed,
+        ...sourceBound,
         uncertainFields: [],
         policies: [{
-          ...proposed.policies[0]!,
+          ...sourceBound.policies[0]!,
           carrier: "TEST Corrected Carrier",
         }],
       },
@@ -714,10 +719,10 @@ test("uncertain extraction saves only after explicit correction", async () => {
   const approved = await approveCoiExtractionReview(review!.id, {
     returnedBusinessRecordId: f.recordIds[0]!,
     correctedExtraction: {
-      ...proposed,
+      ...sourceBound,
       uncertainFields: [],
       policies: [{
-        ...proposed.policies[0]!,
+        ...sourceBound.policies[0]!,
         carrier: "TEST Corrected Carrier",
       }],
     },
@@ -788,7 +793,7 @@ test("changed source cannot accept an old corrected extraction", async () => {
   await assert.rejects(
     approveCoiExtractionReview(review!.id, {
       returnedBusinessRecordId: f.recordIds[0]!,
-      correctedExtraction: value,
+      correctedExtraction: CoiExtractionReviewProposalSchema.parse(review!.proposedData).extraction,
       resolvedUncertainties: [],
       notes: "TEST stale approval",
     }),
@@ -886,3 +891,248 @@ test("normal COI worker defers a renderer outage before the provider without an 
     .where(eq(reviewItemsTable.processingJobId, job.id));
   assert.equal(reviews.length, 0);
 });
+
+function originalPdfPath(name: "bobs.pdf" | "sams.pdf") {
+  const path = [
+    join(dirname(fileURLToPath(import.meta.url)), "fixtures/coi", name),
+    join(process.cwd(), "artifacts/api-server/src/lib/fixtures/coi", name),
+    join(process.cwd(), "../artifacts/api-server/src/lib/fixtures/coi", name),
+  ].find(existsSync);
+  assert.ok(path, `Original PDF fixture ${name} must exist`);
+  return path;
+}
+
+test("a top-level non-COI cover result cannot skip a later retained certificate review", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "cover-with-coi");
+  const later = extraction(`${f.prefix} insured`);
+  later.evidence.forEach((item) => { item.page = 2; });
+  later.policies.forEach((policy) => {
+    policy.evidence.forEach((item) => { item.page = 2; });
+    policy.limits.forEach((limit) => { limit.evidence.page = 2; });
+  });
+  installExtraction(source, later);
+  coiExtractionDependencies.reserveAndExtract = async () => ({
+    extraction: extraction("", { documentType: "other", policies: [], insuredLegalName: null }),
+    ai: coiExtractionAiMetadata({ inputTokens: 0, outputTokens: 0 }),
+    aiAttempts: [],
+    certificates: [{
+      id: "certificate-after-cover", pages: [2], extraction: later, method: "visual" as const,
+    }],
+    documentPages: [
+      { page: 1, kind: "unknown" as const, certificateId: null, evidence: "Cover letter, not a COI." },
+      { page: 2, kind: "certificate" as const, certificateId: "certificate-after-cover", evidence: "COI follows cover." },
+    ],
+    documentIssues: [],
+    requiresDocumentReview: false,
+  });
+  const result = await processCoiExtractionJob(await enqueue(source));
+  assert.ok("reviewRequired" in result && result.reviewRequired);
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  const proposal = CoiExtractionReviewProposalSchema.parse(review!.proposedData);
+  assert.equal(proposal.certificates?.[0]?.extraction.insuredLegalName, later.insuredLegalName);
+  assert.equal((await rowsFor(f)).policies.length, 0);
+});
+
+test("REAL ORIGINAL PDFs through isolated review: number correction, explicit carrier input, and repeat approval", async () => {
+  let modelCalls = 0;
+  coiExtractionDependencies.openaiClient = {
+    responses: { create: async () => {
+      modelCalls += 1;
+      throw new Error("Original PDF approval regression must not call a model");
+    } },
+  };
+  for (const filename of ["bobs.pdf", "sams.pdf"] as const) {
+    const f = await fixture();
+    const source = await addSource(f, filename);
+    const bytes = await readFile(originalPdfPath(filename));
+    source.sha256 = createHash("sha256").update(bytes).digest("hex");
+    source.sizeBytes = bytes.byteLength;
+    await db.update(deliverySourceFilesTable).set({
+      sha256: source.sha256, sizeBytes: source.sizeBytes,
+    }).where(eq(deliverySourceFilesTable.id, source.id));
+    coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+      ? { sourceFile: source, bytes }
+      : null;
+    let original: CoiExtraction | undefined;
+    coiExtractionDependencies.reserveAndExtract = async () => {
+      // Actual PDF.js reading, with only accounting/storage mocked. Inject one
+      // misread value after parsing to exercise the operator correction path.
+      const result = await extractCoi(bytes);
+      original = structuredClone(result.extraction);
+      assert.ok(original.policies.length > 0);
+      assert.ok(original.policies.every((policy) => policy.carrier === null));
+      assert.match(original.uncertainFields.join("\n"), /carrier mapping is missing/i);
+      result.extraction.policies[0]!.policyNumber += "-TEST-MISREAD";
+      return { ...result, aiAttempts: [] };
+    };
+    const job = await enqueue(source);
+    const result = await processCoiExtractionJob(job);
+    assert.ok("reviewRequired" in result && result.reviewRequired);
+    assert.ok(original);
+    assert.equal((await rowsFor(f)).policies.length, 0, "Incomplete reading is not partly saved");
+    const [review] = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.processingJobId, job.id));
+    assert.equal(review?.status, "Open");
+    const proposal = CoiExtractionReviewProposalSchema.parse(review!.proposedData);
+    assert.ok(proposal.certificates?.length);
+    const corrected = structuredClone(proposal.extraction);
+    corrected.policies[0]!.policyNumber = original.policies[0]!.policyNumber;
+    for (const policy of corrected.policies) {
+      // Explicit test operator input, deliberately not the document's roster.
+      if (policy.carrier === null) policy.carrier = "TEST OPERATOR VERIFIED CARRIER";
+    }
+    corrected.uncertainFields = [];
+    const approval = {
+      returnedBusinessRecordId: f.recordIds[0]!,
+      correctedExtraction: corrected,
+      resolvedUncertainties: proposal.extraction.uncertainFields,
+      notes: "TEST operator corrected a misread number and supplied missing carrier data",
+    };
+    await assert.rejects(approveCoiExtractionReview(review!.id, {
+      ...approval,
+      correctedExtraction: { ...corrected, policies: [...corrected.policies].reverse() },
+    }), /row|order|coverage|association/i);
+    assert.equal((await approveCoiExtractionReview(review!.id, approval)).status, "Approved");
+    const first = await rowsFor(f);
+    assert.equal(first.policies.length, original.policies.length);
+    assert.ok(first.policies.some((policy) => policy.policyNumber === original!.policies[0]!.policyNumber));
+    const ids = first.policies.map((policy) => policy.id);
+    const limitsBefore = await db.select().from(commercialRiskProfilePolicyLimitRecordsTable)
+      .where(inArray(commercialRiskProfilePolicyLimitRecordsTable.policyRecordId, ids));
+    const refsBefore = await db.select().from(commercialRiskProfilePolicySourceReferencesTable)
+      .where(eq(commercialRiskProfilePolicySourceReferencesTable.sourceFileId, source.id));
+    assert.equal((await approveCoiExtractionReview(review!.id, approval)).status, "Approved");
+    assert.deepEqual((await rowsFor(f)).policies, first.policies);
+    assert.equal((await db.select().from(coiRecordsTable)
+      .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 1);
+    assert.deepEqual(await db.select().from(commercialRiskProfilePolicyLimitRecordsTable)
+      .where(inArray(commercialRiskProfilePolicyLimitRecordsTable.policyRecordId, ids)), limitsBefore);
+    assert.deepEqual(await db.select().from(commercialRiskProfilePolicySourceReferencesTable)
+      .where(eq(commercialRiskProfilePolicySourceReferencesTable.sourceFileId, source.id)), refsBefore);
+  }
+  assert.equal(modelCalls, 0);
+});
+
+for (const persistencePath of ["automatic", "identity-refresh"] as const) {
+test(`${persistencePath} cannot save a clear matching extraction with a retained-reading disagreement`, async () => {
+  const f = await fixture();
+  const source = await addSource(f, `audit-${persistencePath}`);
+  const value = extraction(`${f.prefix} insured`);
+  installExtraction(source, value);
+  const checked = {
+    policyIndex: 0, selection: "Occurrence" as const, state: "checked" as const,
+    evidence: { page: 1, text: "Source field contains X beside OCCUR" },
+  };
+  const unmarked = {
+    ...checked, state: "unmarked" as const,
+    evidence: { page: 1, text: "OCCUR is unmarked in the independent reading" },
+  };
+  coiExtractionDependencies.reserveAndExtract = async () => ({
+    extraction: value,
+    ai: coiExtractionAiMetadata({ inputTokens: 0, outputTokens: 0 }),
+    aiAttempts: [],
+    checkboxAudit: [checked],
+    certificates: [{
+      id: "source-certificate", pages: [1], extraction: value,
+      method: "acroform" as const, checkboxAudit: [checked],
+      sourceReadings: [{
+        method: "visual" as const, pages: [1], extraction: value,
+        checkboxAudit: [unmarked],
+      }],
+    }],
+    documentPages: [{
+      page: 1, kind: "certificate" as const,
+      certificateId: "source-certificate", evidence: "Certificate page",
+    }],
+    documentIssues: [],
+    requiresDocumentReview: false,
+  });
+  const result = await processCoiExtractionJob(await enqueue(source));
+  assert.ok("reviewRequired" in result && result.reviewRequired);
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  assert.equal(review!.status, "Open");
+  if (persistencePath === "identity-refresh") {
+    // Simulate an older saved proposal with stale clear flags. The candidate
+    // is now an exact match, but refreshing identity must recompute audits.
+    const stale = CoiExtractionReviewProposalSchema.parse(review!.proposedData);
+    stale.requiresDocumentReview = false;
+    stale.documentIssues = [];
+    stale.extraction.uncertainFields = [];
+    await db.update(reviewItemsTable).set({ proposedData: stale })
+      .where(eq(reviewItemsTable.id, review!.id));
+    assert.equal(await refreshCoiExtractionReviewCandidatesForRequest(f.stageOneId), 1);
+    const [refreshed] = await db.select().from(reviewItemsTable)
+      .where(eq(reviewItemsTable.id, review!.id));
+    assert.equal(refreshed!.status, "Open");
+    assert.match(CoiExtractionReviewProposalSchema.parse(refreshed!.proposedData)
+      .extraction.uncertainFields.join(" "), /disagree/i);
+  }
+  assert.equal((await rowsFor(f)).policies.length, 0);
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
+});
+}
+
+for (const auditLocation of ["verification", "retained-reading"] as const) {
+test(`REAL ORIGINAL PDF review cannot discard a ${auditLocation} audit disagreement by acknowledging warnings`, async () => {
+  const f = await fixture();
+  const source = await addSource(f, "independent-audit");
+  const bytes = await readFile(originalPdfPath("bobs.pdf"));
+  coiExtractionDependencies.openaiClient = {
+    responses: { create: async () => { throw new Error("No model calls in this original PDF test"); } },
+  };
+  coiExtractionDependencies.readSourceFile = async (id) => id === source.id
+    ? { sourceFile: source, bytes }
+    : null;
+  coiExtractionDependencies.reserveAndExtract = async () => {
+    const result = await extractCoi(bytes);
+    const verification = structuredClone(result.checkboxAudit!);
+    verification.forEach((item) => {
+      if (item.state !== "checked") return;
+      item.evidence.optionLabel = item.selection;
+      item.evidence.mark = "X";
+      item.evidence.markRelationship = "aligned-option";
+      item.evidence.policyRow = `source-policy-${item.policyIndex}`;
+    });
+    const checked = verification.find((item) => item.state === "checked");
+    assert.ok(checked);
+    // Mock only the independent checker disagreement, not the original read.
+    checked.state = "unmarked";
+    checked.evidence.text = `${checked.selection} is unmarked in independent check`;
+    if (auditLocation === "retained-reading") {
+      result.certificates![0]!.sourceReadings = [{
+        method: "visual",
+        pages: [...result.certificates![0]!.pages],
+        extraction: structuredClone(result.extraction),
+        checkboxAudit: verification,
+        issues: [],
+      }];
+      return { ...result, aiAttempts: [] };
+    }
+    return { ...result, verificationCheckboxAudit: verification, aiAttempts: [] };
+  };
+  await processCoiExtractionJob(await enqueue(source));
+  const [review] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.relatedRecordId, source.id));
+  const proposal = CoiExtractionReviewProposalSchema.parse(review!.proposedData);
+  // A stale clear flag must not disable manual approval's own audit checks.
+  await db.update(reviewItemsTable).set({
+    proposedData: { ...proposal, requiresDocumentReview: false, documentIssues: [] },
+  }).where(eq(reviewItemsTable.id, review!.id));
+  const corrected = structuredClone(proposal.extraction);
+  corrected.policies.forEach((policy) => { policy.carrier = "TEST OPERATOR VERIFIED CARRIER"; });
+  corrected.uncertainFields = [];
+  await assert.rejects(approveCoiExtractionReview(review!.id, {
+    returnedBusinessRecordId: f.recordIds[0]!,
+    correctedExtraction: corrected,
+    resolvedUncertainties: proposal.extraction.uncertainFields,
+    notes: "TEST acknowledgment alone must not resolve contradictory source audits",
+  }), /disagree|conflict|uncertainty/i);
+  assert.equal((await rowsFor(f)).policies.length, 0);
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 0);
+});
+}

@@ -8,6 +8,13 @@ export type CertificateReading = {
   checkboxAudit?: unknown;
   method?: string;
   issues?: string[];
+  sourceReadings?: Array<{
+    method: string;
+    pages: number[];
+    extraction: CoiExtraction;
+    checkboxAudit?: unknown;
+    issues?: string[];
+  }>;
 };
 
 export type DocumentPageReading = {
@@ -80,6 +87,25 @@ export function CoiDocumentReading({ data }: { data: CoiDocumentReadingData }): 
                 <li key={issue}>{issue}</li>
               ))}
             </ul>
+            {!!certificate.sourceReadings?.length && (
+              <div className="space-y-2 rounded border border-amber-500/30 bg-amber-500/5 p-3">
+                <p className="font-medium">Independent source readings</p>
+                <p className="text-xs text-muted-foreground">
+                  These readings are kept side-by-side; a disagreement remains blocked until resolved from the source document.
+                </p>
+                {certificate.sourceReadings.map((reading, readingIndex) => (
+                  <details key={`${reading.method}:${readingIndex}`} open>
+                    <summary className="cursor-pointer text-xs font-medium">
+                      {reading.method} reading — {reading.extraction.insuredLegalName || 'Insured unreadable'}
+                      {' — '}pages {reading.pages.join(', ')}
+                    </summary>
+                    <pre className="mt-2 max-h-72 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap break-all">
+                      {JSON.stringify(reading, null, 2)}
+                    </pre>
+                  </details>
+                ))}
+              </div>
+            )}
             <details>
               <summary className="cursor-pointer">Complete extraction and selection audit</summary>
               <pre className="mt-2 max-h-96 overflow-auto rounded bg-muted p-3 text-xs whitespace-pre-wrap break-all">

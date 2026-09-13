@@ -3460,6 +3460,10 @@ components:
           type: ["string", "null"]
           pattern: "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
         formBasis: { type: ["string", "null"], minLength: 1 }
+        sourceRowToken:
+          type: string
+          format: uuid
+          description: Opaque server-issued source row binding. Preserve unchanged on correction.
         limits:
           type: array
           maxItems: 40

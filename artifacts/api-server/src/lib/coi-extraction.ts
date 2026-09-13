@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod/v4";
@@ -23,6 +23,7 @@ import { CoiPdfRendererUnavailableError, renderPdfPages } from "./coi-pdf-render
 import {
   groupReviewSummary,
   hasGroupedCoiCertificates,
+  samePageGroup,
   type CoiDocumentPage,
 } from "./coi-extraction-grouping";
 import { lockExistingRequestLifecycle } from "./request-lifecycle-lock";
@@ -90,6 +91,8 @@ const policy = z.object({
   policyNumber: nullableText, effectiveDate: isoTwentyFirstCenturyDate.nullable(),
   expirationDate: isoTwentyFirstCenturyDate.nullable(), formBasis: nullableText,
   limits: z.array(limit).max(40), evidence: z.array(evidence).max(20),
+  // Assigned by this server after reading; never accepted as model evidence.
+  sourceRowToken: z.string().uuid().optional(),
 }).strict();
 const checkboxSelection = z.enum([
   "Any Auto",
@@ -114,7 +117,17 @@ const checkboxAuditItem = z.object({
   policyIndex: z.number().int().nonnegative().max(39),
   selection: checkboxSelection,
   state: z.enum(["checked", "unmarked", "not-present", "printed-applicable", "unclear"]),
-  evidence,
+  evidence: evidence.extend({
+    /**
+     * Machine-readable relation observed by an independent reader.  These
+     * fields avoid making acceptance depend on an explanation sentence while
+     * still requiring the mark, option, row, and page to agree.
+     */
+    optionLabel: z.string().trim().min(1).max(100).optional(),
+    mark: z.enum(["X", "check", "Y", "blank"]).optional(),
+    markRelationship: z.enum(["aligned-option", "same-row", "same-column", "not-present"]).optional(),
+    policyRow: z.string().trim().min(1).max(200).optional(),
+  }),
 }).strict();
 export const CoiExtractionSchema = z.object({
   documentType: z.enum(["coi", "other"]),
@@ -147,6 +160,13 @@ const coiCertificateResult = z.object({
   checkboxAudit: z.array(checkboxAuditItem).max(400).optional(),
   method: z.enum(["acroform", "visual"]).optional(),
   issues: z.array(z.string().trim().min(1)).max(30).optional(),
+  sourceReadings: z.array(z.object({
+    method: z.enum(["acroform", "visual"]),
+    pages: z.array(z.number().int().positive().max(MAX_PAGES)).min(1).max(MAX_PAGES),
+    extraction: CoiExtractionSchema,
+    checkboxAudit: z.array(checkboxAuditItem).max(400).optional(),
+    issues: z.array(z.string().trim().min(1)).max(30).optional(),
+  }).strict()).max(4).optional(),
 }).strict();
 export type CoiCertificateExtraction = z.infer<typeof coiCertificateResult>;
 export type CoiExtractionAiMetadata = {
@@ -210,6 +230,14 @@ export const CoiExtractionReviewProposalSchema = z.object({
   readingProvenance: z.unknown().optional(),
   documentIssues: z.array(z.string().trim().min(1)).max(30).optional(),
   requiresDocumentReview: z.boolean().optional(),
+  policySourceRows: z.array(z.object({
+    token: z.string().uuid(),
+    index: z.number().int().nonnegative().max(39),
+    coverage: nullableText,
+    evidencePages: z.array(z.number().int().positive().max(MAX_PAGES)).max(MAX_PAGES),
+    sourceEvidence: z.array(evidence).max(60),
+    sourceEvidenceFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  }).strict()).max(40).optional(),
   candidates: z.array(CoiExtractionCandidateSchema),
   approvedExtraction: CoiExtractionSchema.optional(),
   resolvedUncertainties: z.array(z.string().trim().min(1)).optional(),
@@ -323,17 +351,28 @@ export function validateCoiDocumentInventory(
     if (starts.length !== 1) {
       issues.push(`Certificate ${certificate.id} must have exactly one certificate-start page.`);
     }
-    const evidence = [
-      ...certificate.extraction.evidence,
-      ...certificate.extraction.policies.flatMap((policy) => [
-        ...policy.evidence,
-        ...policy.limits.map((limit) => limit.evidence),
-      ]),
-      ...(certificate.checkboxAudit ?? []).map((item) => item.evidence),
+    const readings = [
+      {
+        pages: certificate.pages,
+        extraction: certificate.extraction,
+        checkboxAudit: certificate.checkboxAudit,
+      },
+      ...(certificate.sourceReadings ?? []),
     ];
-    for (const item of evidence) {
-      if (!certificatePages.has(item.page)) {
-        issues.push(`Certificate ${certificate.id} has evidence on page ${item.page}, outside its page group.`);
+    for (const reading of readings) {
+      const readingPages = new Set(reading.pages);
+      const evidence = [
+        ...reading.extraction.evidence,
+        ...reading.extraction.policies.flatMap((policy) => [
+          ...policy.evidence,
+          ...policy.limits.map((limit) => limit.evidence),
+        ]),
+        ...(reading.checkboxAudit ?? []).map((item) => item.evidence),
+      ];
+      for (const item of evidence) {
+        if (!readingPages.has(item.page)) {
+          issues.push(`Certificate ${certificate.id} has evidence on page ${item.page}, outside its ${"method" in reading ? reading.method : "primary"} reading page group.`);
+        }
       }
     }
   }
@@ -350,6 +389,9 @@ export class CoiExtractionReviewError extends Error {
 export const coiExtractionDependencies = {
   readSourceFile: readVerifiedSourceFile,
   extract: extractCoi,
+  // Focused extraction tests can exercise actual rendering with a bounded
+  // direct-reader fixture; production always invokes the reader below.
+  readStructuredCoi: undefined as undefined | ((bytes: Buffer) => Promise<StructuredCoiReaderResult>),
   // Tests can exercise real PDF parsing and rendering without credentials or
   // a paid request. Production leaves this unset and uses the configured
   // OpenAI client below.
@@ -485,6 +527,7 @@ export const COI_EXTRACTION_PROMPT = [
   "Include checked Additional Insured and Waiver of Subrogation row markers and readable operational or endorsement terms in formBasis or policy evidence for the affected policy.",
   "A printed checkbox label is not selected unless its own box has a visible mark; use the exact spatially aligned mark and never assume Any Auto, Occurrence, or Umbrella.",
   "For every checkbox-based formBasis value, policy evidence must quote the visible mark and nearby label together, such as X OCCUR or X HIRED AUTOS ONLY; otherwise omit the value and flag it.",
+  "For every rendered certificate, return checkboxAudit for applicable selections. A checked audit item must include evidence.optionLabel, a positive evidence.mark, evidence.markRelationship, and evidence.policyRow from the visible form geometry; never use an explanatory sentence in place of these fields.",
   "A checkbox mark may appear immediately before or after its label; align each mark with its own row or column label before deciding it is ambiguous.",
   "Use formBasis for policy basis, jurisdiction, or OTHER text such as Ohio Stop Gap; those values are not limits.",
   "Convert printed MM/DD/YYYY or MM/DD/YY dates to YYYY-MM-DD with a four-digit 20xx year; never swap date components or emit another century.",
@@ -519,7 +562,7 @@ const COI_VERIFICATION_PROMPT = [
   "A checkbox mark may be printed immediately before or after its label; use the page layout to align each mark with its own row or column label.",
   "Return checkboxAudit with one item for every named selection applicable to each policy coverage: Auto must audit Any Auto, Owned Auto, Scheduled Auto, Hired Auto, Non-Owned Auto, Additional Insured, and Waiver of Subrogation; General Liability must audit Claims-Made, Occurrence, Policy Aggregate, Project Aggregate, Location Aggregate, Additional Insured, and Waiver of Subrogation; Umbrella or Excess must audit Umbrella, Excess Liability, Claims-Made, Occurrence, Follow Form, Additional Insured, and Waiver of Subrogation; Workers Compensation must audit Per Statute, Other, Additional Insured, and Waiver of Subrogation.",
   "For checkboxAudit state, use checked only for a visibly aligned mark, unmarked for a visible blank option, not-present when that option is absent from the row, printed-applicable only for unambiguously applicable printed wording such as follow form, and unclear when alignment cannot be read.",
-  "Each checkboxAudit evidence excerpt must identify the exact page, option label, and visible state; do not infer checked state from formBasis or the proposed extraction.",
+  "For each checkboxAudit item, return evidence text plus optionLabel, mark, markRelationship, and a policyRow descriptor from the original page. A checked item needs its exact optionLabel, a positive mark, aligned-option relationship (or same-column Y only for ADDL INSD/SUBR WVD), and the same policy row; do not infer it from formBasis or the proposal.",
   "A signature date is not a certificate issue date unless the form labels it as the issue date.",
   "Blank rows are not policies and blank limit cells are not uncertain values.",
   "For several policy numbers under one coverage with one shared limits block, preserve all identifiers in one policy item, attach the limits once, and add a concise uncertainty only when allocation remains unresolved.",
@@ -537,7 +580,7 @@ const COI_CHECKBOX_ADJUDICATION_PROMPT = [
   "General Liability requires Claims-Made, Occurrence, Policy Aggregate, Project Aggregate, Location Aggregate, Additional Insured, and Waiver of Subrogation; Auto requires Any Auto, Owned Auto, Scheduled Auto, Hired Auto, Non-Owned Auto, Additional Insured, and Waiver of Subrogation; Umbrella or Excess requires Umbrella, Excess Liability, Claims-Made, Occurrence, Follow Form, Additional Insured, and Waiver of Subrogation; Workers Compensation requires Per Statute, Other, Additional Insured, and Waiver of Subrogation.",
   "Use checked only when the option's own mark is visibly aligned with its exact label, or when a clearly printed Y appears in that option's exact ADDL INSD or SUBR WVD column.",
   "Use unmarked for a visible blank option, not-present when the option is absent, printed-applicable only for non-negated Follow Form, Statutory Limits/Per Statute, or an exact custom Excess Liability (follow form) row, and unclear for unreadable alignment.",
-  "Checked evidence must use an exact form such as X LABEL, LABEL X, visible X aligned with LABEL, X is visibly aligned with LABEL, or ADDL INSD column visibly shows Y.",
+  "Populate evidence.optionLabel, evidence.mark, evidence.markRelationship, and evidence.policyRow from the visible form geometry. These typed relationships, not an explanation sentence, establish a checked selection.",
   "Never treat a mark beside OWNED AUTOS as evidence for NON-OWNED AUTOS, or vice versa.",
 ].join(" ");
 
@@ -571,9 +614,10 @@ function requiredCheckboxAuditSelections(coverage: string | null) {
 function checkboxAuditStates(
   extraction: CoiExtraction,
   audit: CoiCheckboxAudit,
-  options: { trustedStructuredEvidence?: boolean } = {},
+  options: { trustedStructuredEvidence?: boolean; requireTypedVisualCheckedEvidence?: boolean } = {},
 ) {
   const states = new Map<string, CoiCheckboxAudit[number]["state"]>();
+  const sourceRows = new Map<string, number>();
   const issues: string[] = [];
   for (const item of audit) {
     const policy = extraction.policies[item.policyIndex];
@@ -588,13 +632,33 @@ function checkboxAuditStates(
       continue;
     }
     if (!options.trustedStructuredEvidence &&
-      !checkboxSelectionPattern(item.selection).test(item.evidence.text)) {
+      !checkboxAuditNamesExactOption(item.selection, item.evidence)) {
       issues.push(`${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: checkbox audit evidence does not identify ${item.selection}.`);
+    }
+    if (item.evidence.policyRow) {
+      const rowKey = `${item.evidence.page}:${item.evidence.policyRow}`;
+      const boundPolicy = sourceRows.get(rowKey);
+      if (boundPolicy !== undefined && boundPolicy !== item.policyIndex) {
+        issues.push(
+          `Checkbox audit source row ${item.evidence.policyRow} on page ${item.evidence.page} is assigned to more than one policy.`,
+        );
+      } else {
+        sourceRows.set(rowKey, item.policyIndex);
+      }
+      if (!policy.evidence.some((evidence) => evidence.page === item.evidence.page)) {
+        issues.push(
+          `${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: checkbox audit row is not bound to that policy's source page.`,
+        );
+      }
     }
     if (
       item.state === "checked" &&
       !options.trustedStructuredEvidence &&
-      !checkboxAuditHasAlignedCheckedEvidence(item.selection, item.evidence.text)
+      !(
+        options.requireTypedVisualCheckedEvidence
+          ? checkboxAuditHasTypedCheckedEvidence(item.selection, item.evidence)
+          : checkboxAuditHasAlignedCheckedEvidence(item.selection, item.evidence)
+      )
     ) {
       issues.push(`${policy.coverage ?? `Policy ${item.policyIndex + 1}`}: checked ${item.selection} lacks a tightly aligned visible mark in its evidence.`);
     }
@@ -656,8 +720,9 @@ function checkboxSelectionPattern(selection: CoiCheckboxAudit[number]["selection
 
 function checkboxAuditHasExactAffirmativeColumnValue(
   selection: string,
-  text: string,
+  evidence: CoiCheckboxAudit[number]["evidence"],
 ) {
+  const text = evidence.text;
   if (
     (selection !== "Additional Insured" &&
       selection !== "Waiver of Subrogation") ||
@@ -665,44 +730,166 @@ function checkboxAuditHasExactAffirmativeColumnValue(
   ) {
     return false;
   }
-  const label = checkboxSelectionPattern(selection).source;
-  const affirmativeColumnValue = new RegExp(
-    String.raw`${label}\s+(?:column|cell)\s+visibly\s+(?:shows|contains)\s+\bY\b`,
-    "i",
-  );
-  const affirmativeValueInColumn = new RegExp(
-    String.raw`\b(?:printed|visible)\s+Y\s+(?:in|under)\s+(?:the\s+)?${label}\s+(?:column|cell)\b`,
-    "i",
-  );
-  return affirmativeColumnValue.test(text) ||
-    affirmativeValueInColumn.test(text);
+  if (
+    evidence.mark === "Y" &&
+    evidence.markRelationship === "same-column" &&
+    evidence.optionLabel &&
+    checkboxOptionLabelEquals(selection as CoiCheckboxAudit[number]["selection"], evidence.optionLabel) &&
+    evidence.policyRow
+  ) return true;
+  const labels = [...text.matchAll(new RegExp(
+    checkboxSelectionPattern(selection).source,
+    "gi",
+  ))].map((match) => ({
+    start: match.index ?? 0,
+    end: (match.index ?? 0) + match[0]!.length,
+  }));
+  const values = [...text.matchAll(/\bY\b/gi)].map((match) => match.index ?? 0);
+  return labels.some((label) => values.some((value) => {
+    const start = Math.min(label.start, value);
+    const end = Math.max(label.end, value + 1);
+    const local = text.slice(Math.max(0, start - 20), Math.min(text.length, end + 20));
+    return end - start <= 45 &&
+      /\b(?:column|cell)\b/i.test(local) &&
+      !/[;,]|\b(?:neighbor|other)\b/i.test(local);
+  }));
 }
 
 function checkboxAuditHasAlignedCheckedEvidence(
   selection: CoiCheckboxAudit[number]["selection"],
-  text: string,
+  evidence: CoiCheckboxAudit[number]["evidence"],
 ) {
+  const text = evidence.text;
   if (checkboxEvidenceIsNegated(text)) {
     return false;
   }
-  const label = checkboxSelectionPattern(selection).source;
-  const mark = String.raw`(?:[☒✓✔]|\bX\b)`;
-  const adjacent = new RegExp(
-    String.raw`(?:${mark}\s*[:=-]?\s*${label}|${label}\s*[:=-]?\s*${mark})`,
-    "i",
+  const typedRelationship = Boolean(
+    evidence.optionLabel || evidence.mark || evidence.markRelationship || evidence.policyRow,
   );
-  const explicitlyAligned = new RegExp(
-    String.raw`\b(?:visible\s+${mark}(?:\s+is)?|${mark}\s+is\s+visibly)\s+(?:(?:mark\s+)?aligned\s+with|beside|at)\s+${label}`,
-    "i",
+  const typedAligned = checkboxAuditHasTypedCheckedEvidence(selection, evidence);
+  if (typedRelationship) return typedAligned;
+  return checkboxLegacyAlignedMark(selection, text) ||
+    checkboxAuditHasExactAffirmativeColumnValue(selection, evidence);
+}
+
+function checkboxAuditHasTypedCheckedEvidence(
+  selection: CoiCheckboxAudit[number]["selection"],
+  evidence: CoiCheckboxAudit[number]["evidence"],
+) {
+  if (checkboxEvidenceIsNegated(evidence.text)) return false;
+  return Boolean(
+    evidence.optionLabel &&
+    evidence.policyRow &&
+    checkboxOptionLabelEquals(selection, evidence.optionLabel) &&
+    (
+      ((evidence.mark === "X" || evidence.mark === "check") &&
+        evidence.markRelationship === "aligned-option") ||
+      (evidence.mark === "Y" && evidence.markRelationship === "same-column" &&
+        (selection === "Additional Insured" || selection === "Waiver of Subrogation"))
+    )
   );
-  const labelFirstAligned = new RegExp(
-    String.raw`${label}\s+has\s+a\s+visibly\s+aligned\s+${mark}(?:\s+mark)?\b`,
-    "i",
+}
+
+function checkboxAuditNamesExactOption(
+  selection: CoiCheckboxAudit[number]["selection"],
+  evidence: CoiCheckboxAudit[number]["evidence"],
+) {
+  if (evidence.optionLabel || evidence.mark || evidence.markRelationship || evidence.policyRow) {
+    return Boolean(evidence.optionLabel && checkboxOptionLabelEquals(selection, evidence.optionLabel));
+  }
+  return checkboxSelectionPattern(selection).test(evidence.text);
+}
+
+function checkboxOptionLabelEquals(
+  selection: CoiCheckboxAudit[number]["selection"],
+  value: string,
+) {
+  const option = normalize(value);
+  const aliases: Record<CoiCheckboxAudit[number]["selection"], string[]> = {
+    "Any Auto": ["anyauto", "anyautos"],
+    "Owned Auto": ["ownedauto", "ownedautos", "ownedautosonly", "allownedautos"],
+    "Scheduled Auto": ["scheduledauto", "scheduledautos"],
+    "Hired Auto": ["hiredauto", "hiredautos", "hiredautosonly"],
+    "Non-Owned Auto": ["nonownedauto", "nonownedautos", "nonownedautosonly"],
+    "Claims-Made": ["claimsmade"],
+    "Occurrence": ["occur", "occurrence"],
+    "Umbrella": ["umbrella", "umbrellaliab", "umbrellaliability"],
+    "Excess Liability": ["excess", "excessliab", "excessliability"],
+    "Policy Aggregate": ["policy", "policyaggregate"],
+    "Project Aggregate": ["proj", "project", "projectaggregate"],
+    "Location Aggregate": ["loc", "location", "locationaggregate"],
+    "Per Statute": ["perstatute", "statutorylimits"],
+    "Other": ["other"],
+    "Follow Form": ["followform"],
+    "Additional Insured": ["addlinsd", "additionalinsured"],
+    "Waiver of Subrogation": ["subrwvd", "waiverofsubrogation"],
+  };
+  return aliases[selection].includes(option);
+}
+
+/**
+ * Older provider records have only an excerpt. Interpret its mark/label
+ * relationship as tokens instead of enumerating AI sentence templates. Marks
+ * must touch the option label, or the excerpt must explicitly say the two are
+ * aligned in one short local relationship. A nearby different option therefore
+ * cannot donate its mark.
+ */
+function checkboxLegacyAlignedMark(
+  selection: CoiCheckboxAudit[number]["selection"],
+  text: string,
+) {
+  const labels = [...text.matchAll(new RegExp(
+    checkboxSelectionPattern(selection).source,
+    "gi",
+  ))].map((match) => ({
+    start: match.index ?? 0,
+    end: (match.index ?? 0) + match[0]!.length,
+  }));
+  const marks = [...text.matchAll(/[☒✓✔]|\bX\b/gi)].map((match) => match.index ?? 0);
+  if (!labels.length || !marks.length) return false;
+  // Same rendered excerpt segment, without any intervening other option label.
+  const pairs = labels.flatMap((label) => marks.map((mark) => ({
+    distance: Math.min(Math.abs(mark - label.start), Math.abs(mark - label.end)),
+    gap: text.slice(
+      Math.min(mark, label.start),
+      Math.max(mark, label.end),
+    ),
+  })));
+  const nearest = Math.min(...pairs.map((pair) => pair.distance));
+  // A semicolon/comma divides option excerpts. This blocks `ANY AUTO; X
+  // OWNED AUTOS` from being mistaken for an Any Auto mark.
+  const hasInterveningOption = (gap: string) => (
+    Object.entries({
+      "Any Auto": /\bANY AUTOS?\b/i,
+      "Owned Auto": /(?<!NON[- ])\bOWNED AUTOS?(?: ONLY)?\b/i,
+      "Scheduled Auto": /\bSCHEDULED AUTOS?\b/i,
+      "Hired Auto": /\bHIRED AUTOS?(?: ONLY)?\b/i,
+      "Non-Owned Auto": /\bNON[- ]OWNED AUTOS?(?: ONLY)?\b/i,
+      "Claims-Made": /\bCLAIMS[- ]MADE\b/i,
+      "Occurrence": /\bOCCUR(?:RENCE)?\b/i,
+      "Umbrella": /\bUMBRELLA(?: LIAB(?:ILITY)?)?\b/i,
+      "Excess Liability": /\bEXCESS(?: LIAB(?:ILITY)?)?\b/i,
+      "Policy Aggregate": /\bPOLICY\b/i,
+      "Project Aggregate": /\bPROJECT\b/i,
+      "Location Aggregate": /\b(?:LOC|LOCATION)\b/i,
+      "Per Statute": /\b(?:PER STATUTE|STATUTORY LIMITS?)\b/i,
+      "Other": /\bOTHER\b/i,
+      "Follow Form": /\bFOLLOW[- ]FORM\b/i,
+      "Additional Insured": /\b(?:ADDL|ADDITIONAL) IN(?:SD|SURED)\b/i,
+      "Waiver of Subrogation": /\b(?:SUBR WVD|WAIVER OF SUBROGATION)\b/i,
+    } satisfies Record<CoiCheckboxAudit[number]["selection"], RegExp>)
+      .some(([other, pattern]) => other !== selection && pattern.test(gap))
   );
-  return adjacent.test(text) ||
-    explicitlyAligned.test(text) ||
-    labelFirstAligned.test(text) ||
-    checkboxAuditHasExactAffirmativeColumnValue(selection, text);
+  if (pairs.some((pair) =>
+    pair.distance <= 3 && !/[;,]/.test(pair.gap) && !hasInterveningOption(pair.gap)
+  )) return true;
+  const relationship = /\b(?:aligned|beside|adjacent|next|at|contains?)\b/i.test(text);
+  return relationship && pairs.some((pair) =>
+    pair.distance === nearest &&
+    pair.distance <= 45 &&
+    !/[;,]|\b(?:neighbor|other)\b/i.test(pair.gap) &&
+    !hasInterveningOption(pair.gap)
+  );
 }
 
 function checkboxEvidenceIsNegated(text: string) {
@@ -746,7 +933,7 @@ function removeAuditedNonSelectionAnnotations(
 export function markIncompleteCoiExtraction(
   extraction: CoiExtraction,
   checkboxAudit?: CoiCheckboxAudit,
-  options: { trustedStructuredEvidence?: boolean } = {},
+  options: { trustedStructuredEvidence?: boolean; requireTypedVisualCheckedEvidence?: boolean } = {},
 ): CoiExtraction {
   if (extraction.documentType !== "coi") return extraction;
   const audited = checkboxAudit
@@ -819,7 +1006,7 @@ export function markIncompleteCoiExtraction(
         .filter((segment) => /\bvisible\s+[X☒✓✔]\s+marks?(?:\s+for)?\s*:/i.test(segment))
         .some((segment) => checkedSelectionPattern.test(segment));
       const exactAffirmativeColumnValue = item.evidence.some((entry) =>
-        checkboxAuditHasExactAffirmativeColumnValue(selection, entry.text)
+        checkboxAuditHasExactAffirmativeColumnValue(selection, entry as CoiCheckboxAudit[number]["evidence"])
       );
       const auditedState = audited?.states.get(`${index}:${selection}`);
       const auditSupportsSelection = auditedState === "checked" ||
@@ -828,6 +1015,13 @@ export function markIncompleteCoiExtraction(
       const coverageRepresentsSelection =
         (selection === "Umbrella" && /\bumbrella\b/i.test(item.coverage ?? "")) ||
         (selection === "Excess Liability" && /\bexcess liability\b/i.test(item.coverage ?? ""));
+      if (
+        options.requireTypedVisualCheckedEvidence &&
+        !audited &&
+        basisSelected
+      ) {
+        issues.push(`${label}: visual checkbox audit is missing typed proof for selected ${selection}.`);
+      }
       if (audited && auditSupportsSelection && !basisSelected && !coverageRepresentsSelection) {
         issues.push(`${label}: checkbox audit shows selected ${selection}, but form basis omits it.`);
       }
@@ -1009,6 +1203,7 @@ export function parseCoiProviderResponse(
             separatePolicyNumberNarrative(certificate.extraction),
           ),
           certificate.checkboxAudit,
+          { requireTypedVisualCheckedEvidence: true },
         ),
         method: "visual" as const,
       }));
@@ -1095,7 +1290,9 @@ export function parseCoiVerificationProviderResponse(
       verified.checkboxAudit,
     );
     return {
-      extraction: markIncompleteCoiExtraction(extraction, verified.checkboxAudit),
+      extraction: markIncompleteCoiExtraction(extraction, verified.checkboxAudit, {
+        requireTypedVisualCheckedEvidence: true,
+      }),
       ai,
       checkboxAudit: verified.checkboxAudit,
     };
@@ -1151,16 +1348,22 @@ export function reconcileCoiCheckboxAudits(
   extraction: CoiExtraction,
   verificationAudit: CoiCheckboxAudit,
   adjudicationAudit: CoiCheckboxAudit,
+  options: { requireTypedVisualCheckedEvidence?: boolean } = {},
 ) {
   const completedAdjudication = completeCoiCheckboxAdjudication(
     verificationAudit,
     adjudicationAudit,
   );
-  const verification = checkboxAuditStates(extraction, verificationAudit);
-  const adjudication = checkboxAuditStates(extraction, completedAdjudication);
+  const verification = checkboxAuditStates(extraction, verificationAudit, {
+    requireTypedVisualCheckedEvidence: options.requireTypedVisualCheckedEvidence,
+  });
+  const adjudication = checkboxAuditStates(extraction, completedAdjudication, {
+    requireTypedVisualCheckedEvidence: options.requireTypedVisualCheckedEvidence,
+  });
   const adjudicatedExtraction = markIncompleteCoiExtraction(
     extraction,
     completedAdjudication,
+    { requireTypedVisualCheckedEvidence: options.requireTypedVisualCheckedEvidence },
   );
   const issues = [
     ...adjudicatedExtraction.uncertainFields,
@@ -1288,6 +1491,153 @@ function normalizedStructuredCertificates(
   });
 }
 
+function extractionReadingConflicts(
+  left: CoiExtraction,
+  right: CoiExtraction,
+  leftAudit?: CoiCheckboxAudit,
+  rightAudit?: CoiCheckboxAudit,
+) {
+  const conflicts: string[] = [];
+  const shown = (value: unknown) => JSON.stringify(value ?? null).slice(0, 180);
+  const scalarFields: Array<keyof CoiExtraction> = [
+    "insuredLegalName", "insuredAddress", "certificateHolder", "issueDate",
+  ];
+  for (const field of scalarFields) {
+    if (left[field] !== right[field]) {
+      conflicts.push(`${String(field)} (${shown(left[field])} versus ${shown(right[field])})`);
+    }
+  }
+  if (left.policies.length !== right.policies.length) {
+    conflicts.push(`policy row count (${left.policies.length} versus ${right.policies.length})`);
+  }
+  if (!isDeepStrictEqual(left.insurers.map(normalize), right.insurers.map(normalize))) {
+    conflicts.push(`insurer roster (${shown(left.insurers)} versus ${shown(right.insurers)})`);
+  }
+  const policyFields = ["coverage", "carrier", "carrierIdentifier", "policyNumber", "effectiveDate", "expirationDate", "formBasis"] as const;
+  for (let index = 0; index < Math.min(left.policies.length, right.policies.length); index += 1) {
+    for (const field of policyFields) {
+      if (left.policies[index]![field] !== right.policies[index]![field]) {
+        conflicts.push(
+          `policy ${index + 1} ${field} (${shown(left.policies[index]![field])} versus ${shown(right.policies[index]![field])})`,
+        );
+      }
+    }
+    const leftLimits = left.policies[index]!.limits.map((limit) => ({
+      type: normalize(limit.type),
+      amount: limit.amount,
+      statedValue: normalize(limit.statedValue ?? ""),
+      currency: normalize(limit.currency ?? ""),
+    }));
+    const rightLimits = right.policies[index]!.limits.map((limit) => ({
+      type: normalize(limit.type),
+      amount: limit.amount,
+      statedValue: normalize(limit.statedValue ?? ""),
+      currency: normalize(limit.currency ?? ""),
+    }));
+    if (!isDeepStrictEqual(leftLimits, rightLimits)) {
+      conflicts.push(`policy ${index + 1} limits (${shown(leftLimits)} versus ${shown(rightLimits)})`);
+    }
+  }
+  const auditStateMap = (audit: CoiCheckboxAudit | undefined) => new Map(
+    (audit ?? []).map((item) => [`${item.policyIndex}:${item.selection}`, item.state]),
+  );
+  const leftStates = auditStateMap(leftAudit);
+  const rightStates = auditStateMap(rightAudit);
+  for (const key of new Set([...leftStates.keys(), ...rightStates.keys()])) {
+    const leftState = leftStates.get(key);
+    const rightState = rightStates.get(key);
+    if (
+      leftState !== rightState &&
+      !(leftState && rightState && equivalentCheckboxAuditStates(leftState, rightState))
+    ) conflicts.push(`checkbox ${key} (${leftState ?? "missing"} versus ${rightState ?? "missing"})`);
+  }
+  return [...new Set(conflicts)].slice(0, 8);
+}
+
+/**
+ * Visual page ownership is authoritative for the rendered document inventory,
+ * while a structured reading is independently retained on the same certificate
+ * start and a compatible continuation page group. Never select based on
+ * certificate-array length or overwrite a different reader's values.
+ */
+function mergeStructuredAndVisualCertificates(
+  structured: CoiCertificateExtraction[],
+  visual: CoiCertificateExtraction[],
+) {
+  const usedStructured = new Set<number>();
+  const certificates = visual.map((visualCertificate) => {
+    const matching = structured
+      .map((candidate, index) => ({ candidate, index }))
+      .filter(({ candidate, index }) =>
+        !usedStructured.has(index) &&
+        (
+          samePageGroup(candidate.pages, visualCertificate.pages) ||
+          (
+            candidate.pages[0] === visualCertificate.pages[0] &&
+            (candidate.pages.every((page) => visualCertificate.pages.includes(page)) ||
+              visualCertificate.pages.every((page) => candidate.pages.includes(page)))
+          )
+        )
+      );
+    const matchIndex = matching.length === 1 ? matching[0]!.index : -1;
+    const readings = [{
+      method: "visual" as "acroform" | "visual",
+      pages: visualCertificate.pages,
+      extraction: visualCertificate.extraction,
+      checkboxAudit: visualCertificate.checkboxAudit,
+      issues: visualCertificate.issues,
+    }];
+    let issues = [...(visualCertificate.issues ?? [])];
+    if (matchIndex >= 0) {
+      const structuredCertificate = structured[matchIndex]!;
+      usedStructured.add(matchIndex);
+      readings.push({
+        method: "acroform",
+        pages: structuredCertificate.pages,
+        extraction: structuredCertificate.extraction,
+        checkboxAudit: structuredCertificate.checkboxAudit,
+        issues: structuredCertificate.issues,
+      });
+      const conflicts = extractionReadingConflicts(
+        visualCertificate.extraction,
+        structuredCertificate.extraction,
+        visualCertificate.checkboxAudit,
+        structuredCertificate.checkboxAudit,
+      );
+      if (conflicts.length) {
+        issues.push(
+          `Structured and visual readings conflict for certificate ${visualCertificate.id}: ${conflicts.join(", ")}. Both readings require review.`,
+        );
+      }
+    }
+    return {
+      ...visualCertificate,
+      sourceReadings: readings,
+      issues: [...new Set(issues)].slice(0, 30),
+    };
+  });
+  // A structured certificate which rendering did not associate is not dropped.
+  // It intentionally makes the final inventory incomplete and therefore review.
+  structured.forEach((certificate, index) => {
+    if (usedStructured.has(index)) return;
+    certificates.push({
+      ...certificate,
+      sourceReadings: [{
+        method: "acroform",
+        pages: certificate.pages,
+        extraction: certificate.extraction,
+        checkboxAudit: certificate.checkboxAudit,
+        issues: certificate.issues,
+      }],
+      issues: [...new Set([
+        ...(certificate.issues ?? []),
+        "Structured certificate page group was not associated by the visual inventory.",
+      ])].slice(0, 30),
+    });
+  });
+  return certificates;
+}
+
 async function readStructuredCoi(bytes: Buffer): Promise<{
   document: StructuredCoiReaderResult | null;
   fallbackReason?: string;
@@ -1295,6 +1645,9 @@ async function readStructuredCoi(bytes: Buffer): Promise<{
   try {
     // The reader is intentionally best-effort. Scanned, flattened, malformed,
     // and unfamiliar PDFs continue through the existing renderer/model path.
+    if (coiExtractionDependencies.readStructuredCoi) {
+      return { document: await coiExtractionDependencies.readStructuredCoi(bytes) };
+    }
     const { readStructuredCoiPdf } = await import("./coi-pdf-structured-reader");
     return {
       document: await readStructuredCoiPdf(bytes) as StructuredCoiReaderResult,
@@ -1390,27 +1743,21 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
   // more certificates (for example, a fillable certificate plus a flattened
   // one); otherwise retain the structured group and replace its one result.
   const structuredCertificates = normalizedStructuredCertificates(structured);
-  const certificates = (visual.certificates?.length ?? 0) >= structuredCertificates.length
-    ? visual.certificates!
-    : structuredCertificates;
-  if (
-    certificates === structuredCertificates &&
-    structuredCertificates.length === 1
-  ) {
-    certificates[0] = {
-      ...certificates[0]!,
+  const certificates = mergeStructuredAndVisualCertificates(
+    structuredCertificates,
+    visual.certificates ?? [{
+      id: "visual-uninventoried",
+      pages: [],
       extraction: visual.extraction,
       checkboxAudit: visual.checkboxAudit,
-      method: "visual",
-      issues: [...new Set([
-        ...(certificates[0]!.issues ?? []),
-        ...visual.extraction.uncertainFields,
-      ])].slice(0, 30),
-    };
-  }
+      method: "visual" as const,
+      issues: visual.documentIssues ?? [],
+    }],
+  );
   const finalPages = visual.documentPages ?? structured.pages;
   const documentIssues = [...new Set([
     ...(visual.documentIssues ?? []),
+    ...certificates.flatMap((certificate) => certificate.issues ?? []),
     ...structured.issues.filter((issue) => hasUnresolvedStructuredSourceConflict([issue])),
     ...validateCoiDocumentInventory(
       certificates, finalPages, pages,
@@ -1437,24 +1784,34 @@ export async function extractCoi(bytes: Buffer): Promise<CoiExtractionResponse> 
 function retainVisualDocumentMetadata(
   result: CoiExtractionResponse,
   initial: CoiExtractionResponse,
+  expectedPageCount: number,
 ): CoiExtractionResponse {
   if (!initial.certificates?.length) return result;
+  const certificates = initial.certificates.map((certificate, index) => index === 0
+    ? {
+        ...certificate,
+        extraction: result.extraction,
+        checkboxAudit: result.checkboxAudit,
+        issues: [...new Set([
+          ...(certificate.issues ?? []),
+          ...result.extraction.uncertainFields,
+        ])].slice(0, 30),
+      }
+    : certificate);
+  const inventoryIssues = validateCoiDocumentInventory(
+    certificates,
+    initial.documentPages ?? [],
+    expectedPageCount,
+  );
   return {
     ...result,
-    certificates: initial.certificates.map((certificate, index) => index === 0
-      ? {
-          ...certificate,
-          extraction: result.extraction,
-          checkboxAudit: result.checkboxAudit,
-          issues: [...new Set([
-            ...(certificate.issues ?? []),
-            ...result.extraction.uncertainFields,
-          ])].slice(0, 30),
-        }
-      : certificate),
+    certificates,
     documentPages: initial.documentPages,
-    documentIssues: initial.documentIssues,
-    requiresDocumentReview: initial.requiresDocumentReview,
+    documentIssues: [...new Set([
+      ...(initial.documentIssues ?? []),
+      ...inventoryIssues,
+    ])].slice(0, 30),
+    requiresDocumentReview: initial.requiresDocumentReview === true || inventoryIssues.length > 0,
   };
 }
 
@@ -1557,7 +1914,7 @@ async function extractVisualCoi(
         extraction: corrected.extraction,
         ai: accumulatedAi,
         checkboxAudit: corrected.checkboxAudit,
-      }, initial);
+      }, initial, pages);
     }
     const policies = corrected.extraction.policies.map((item, policyIndex) => ({
       policyIndex,
@@ -1595,11 +1952,12 @@ async function extractVisualCoi(
         corrected.extraction,
         corrected.checkboxAudit,
         completedAdjudication,
+        { requireTypedVisualCheckedEvidence: true },
       ),
       ai: accumulatedAi,
       checkboxAudit: completedAdjudication,
       verificationCheckboxAudit: corrected.checkboxAudit,
-    }, initial);
+    }, initial, pages);
   } catch (error) {
     if (error instanceof CoiPdfRendererUnavailableError) {
       throw error;
@@ -1756,6 +2114,13 @@ export async function refreshCoiExtractionReviewCandidatesForRequest(
         proposal.data.sourceStorageGeneration === item.sourceStorageGeneration
       );
       const extraction = proposal.data.extraction;
+      const auditIssues = storedCoiAuditIssues(extraction, storedCoiAuditSources(proposal.data));
+      if (auditIssues.length) {
+        proposedData.extraction = {
+          ...extraction,
+          uncertainFields: [...new Set([...extraction.uncertainFields, ...auditIssues])].slice(0, 30),
+        };
+      }
       const companyIds = candidates.map((candidate) => candidate.companyId);
       const aliases = companyIds.length
         ? await tx.select({
@@ -1797,6 +2162,7 @@ export async function refreshCoiExtractionReviewCandidatesForRequest(
         match &&
         extraction.documentType === "coi" &&
         extraction.uncertainFields.length === 0 &&
+        auditIssues.length === 0 &&
         !proposal.data.requiresDocumentReview &&
         !hasGroupedCoiCertificates(proposal.data.certificates ?? []) &&
         !conflicts
@@ -1844,6 +2210,7 @@ async function review(
   >,
 ) {
   await coiExtractionDependencies.beforeReviewInsert?.();
+  const bound = bindCoiPolicySourceRows(extraction);
   const created = await createReviewItem({
     reviewType: COI_EXTRACTION_REVIEW_TYPE,
     idempotencyKey: `${source.id}:${source.sha256}:${source.storageGeneration}:${COI_EXTRACTION_SCHEMA_VERSION}`,
@@ -1854,7 +2221,7 @@ async function review(
       deliveryId: source.deliveryId,
       sourceSha256: source.sha256,
       sourceStorageGeneration: source.storageGeneration,
-      extraction,
+      extraction: bound.extraction,
       checkboxAudit,
       verificationCheckboxAudit,
       certificates: document?.certificates,
@@ -1862,6 +2229,7 @@ async function review(
       readingProvenance: document?.readingProvenance,
       documentIssues: document?.documentIssues,
       requiresDocumentReview: document?.requiresDocumentReview,
+      policySourceRows: bound.rows,
       candidates,
     },
   });
@@ -2084,6 +2452,31 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
     documentIssues,
     requiresDocumentReview,
   } = extracted;
+  const nonCoiHidesCertificate = extraction.documentType === "other" &&
+    (certificates ?? []).some((certificate) =>
+      certificate.extraction.documentType === "coi" ||
+      certificate.sourceReadings?.some((reading) => reading.extraction.documentType === "coi")
+    );
+  // Extraction adapters used by older jobs may not return inventory metadata.
+  // When they do, re-check it against the verified source bytes at this final
+  // persistence boundary so a stale false review flag cannot bypass a bad
+  // one-certificate inventory.
+  const finalInventoryIssues = documentPages?.length
+    ? validateCoiDocumentInventory(
+        certificates ?? [],
+        documentPages,
+        pageCount(verified.bytes),
+      )
+    : [];
+  const finalAuditIssues = storedCoiAuditIssues(extraction, storedCoiAuditSources(extracted));
+  const finalDocumentIssues = [...new Set([
+    ...(documentIssues ?? []),
+    ...finalInventoryIssues,
+    ...finalAuditIssues,
+    ...(nonCoiHidesCertificate
+      ? ["Top-level non-COI classification conflicts with a retained certificate reading."]
+      : []),
+  ])].slice(0, 30);
   const aiResult = {
     ai,
     aiAttempts,
@@ -2092,12 +2485,14 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
     certificates,
     documentPages,
     readingProvenance,
-    documentIssues,
-    requiresDocumentReview,
+    documentIssues: finalDocumentIssues.length ? finalDocumentIssues : documentIssues,
+    requiresDocumentReview: Boolean(requiresDocumentReview) ||
+      nonCoiHidesCertificate ||
+      finalInventoryIssues.length > 0 ||
+      finalAuditIssues.length > 0,
   };
-  if (extraction.documentType === "other") return { skipped: true, reason: "other", ...aiResult };
   const candidates = await deliveryCandidates(verified.sourceFile.deliveryId);
-  if (requiresDocumentReview || hasGroupedCoiCertificates(certificates ?? [])) {
+  if (aiResult.requiresDocumentReview || hasGroupedCoiCertificates(certificates ?? [])) {
     await review(
       job,
       verified.sourceFile,
@@ -2110,6 +2505,10 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
     );
     return { reviewRequired: true, ...aiResult };
   }
+  // Do not let a cover page / first "other" reading hide a later COI or an
+  // unresolved page association. Those cases have already been sent to the
+  // document review branch above.
+  if (extraction.documentType === "other") return { skipped: true, reason: "other", ...aiResult };
   if (!extraction.insuredLegalName || extraction.uncertainFields.length) {
     await review(job, verified.sourceFile, "COI extraction needs review: insured identity or fields are uncertain.", extraction, checkboxAudit, verificationCheckboxAudit, candidates, aiResult);
     return { reviewRequired: true, ...aiResult };
@@ -2279,32 +2678,134 @@ export type CoiExtractionApproval = {
   notes?: string | null;
 };
 
+type CoiPolicySourceRow = {
+  token: string;
+  index: number;
+  coverage: string | null;
+  evidencePages: number[];
+  sourceEvidence: Array<{ page: number; text: string }>;
+  sourceEvidenceFingerprint: string;
+};
+
+function policySourceEvidence(policy: CoiExtraction["policies"][number]) {
+  return [
+    ...policy.evidence,
+    ...policy.limits.map((limit) => limit.evidence),
+  ].map((item) => ({ page: item.page, text: item.text }));
+}
+
+function policySourceEvidenceFingerprint(
+  sourceEvidence: Array<{ page: number; text: string }>,
+) {
+  return createHash("sha256")
+    .update(JSON.stringify([...sourceEvidence].sort((left, right) =>
+      left.page - right.page || left.text.localeCompare(right.text)
+    )))
+    .digest("hex");
+}
+
+function bindCoiPolicySourceRows(extraction: CoiExtraction): {
+  extraction: CoiExtraction;
+  rows: CoiPolicySourceRow[];
+} {
+  const rows = extraction.policies.map((item, index) => {
+    const sourceEvidence = policySourceEvidence(item);
+    return {
+      token: randomUUID(),
+      index,
+      coverage: item.coverage,
+      evidencePages: [...new Set(sourceEvidence.map((evidence) => evidence.page))],
+      sourceEvidence,
+      sourceEvidenceFingerprint: policySourceEvidenceFingerprint(sourceEvidence),
+    };
+  });
+  return {
+    extraction: {
+      ...extraction,
+      policies: extraction.policies.map((item, index) => ({
+        ...item,
+        sourceRowToken: rows[index]!.token,
+      })),
+    },
+    rows,
+  };
+}
+
 export function assertCoiAuditPolicyBindings(
   original: CoiExtraction,
   corrected: CoiExtraction,
   sourceAudit: CoiCheckboxAudit | undefined,
+  sourceRows?: readonly CoiPolicySourceRow[],
 ) {
-  if (!sourceAudit?.length) return;
-  const auditedIndexes = [...new Set(sourceAudit.map((item) => item.policyIndex))];
-  for (const index of auditedIndexes) {
+  const auditedIndexes = sourceAudit?.length
+    ? [...new Set(sourceAudit.map((item) => item.policyIndex))]
+    : [];
+  const expectedRows = sourceRows ?? original.policies.map((item, index) => {
+    const sourceEvidence = policySourceEvidence(item);
+    return {
+      token: item.sourceRowToken ?? "",
+      index,
+      coverage: item.coverage,
+      evidencePages: [...new Set(sourceEvidence.map((evidence) => evidence.page))],
+      sourceEvidence,
+      sourceEvidenceFingerprint: policySourceEvidenceFingerprint(sourceEvidence),
+    };
+  });
+  const tokenBoundRows = expectedRows.some((row) => Boolean(row.token));
+  if (expectedRows.length !== corrected.policies.length) {
+    throw new CoiExtractionReviewError(
+      "Corrected policy rows no longer match the server-held source-row inventory.",
+    );
+  }
+  for (const row of expectedRows) {
+    const index = row.index;
     const before = original.policies[index];
     const after = corrected.policies[index];
     if (
       !before ||
       !after ||
-      normalize(before.coverage ?? "") !== normalize(after.coverage ?? "") ||
-      normalize(before.policyNumber ?? "") !== normalize(after.policyNumber ?? "")
+      // The opaque token binds the client row to this server-held source row.
+      // Policy numbers are deliberately excluded: correcting a misread number
+      // is legitimate, while moving/removing/relabeling a row is not.
+      (tokenBoundRows && (!row.token || after.sourceRowToken !== row.token)) ||
+      normalize(row.coverage ?? "") !== normalize(after.coverage ?? "")
     ) {
       throw new CoiExtractionReviewError(
-        "Corrected policy order or coverage no longer matches the server-verified checkbox audit. Supply a fresh explicit review instead of reusing that audit.",
+        "Corrected policy order or coverage no longer matches the server-held source row.",
       );
     }
-    const auditPages = new Set(sourceAudit
+    if (!auditedIndexes.includes(index)) continue;
+    const auditPages = new Set((sourceAudit ?? [])
       .filter((item) => item.policyIndex === index)
       .map((item) => item.evidence.page));
-    if (!after.evidence.some((item) => auditPages.has(item.page))) {
+    const permittedPages = new Set([...row.evidencePages, ...auditPages]);
+    if (
+      permittedPages.size &&
+      !after.evidence.some((item) => permittedPages.has(item.page))
+    ) {
       throw new CoiExtractionReviewError(
         "Corrected policy evidence no longer identifies the page used by the server-verified checkbox audit.",
+      );
+    }
+  }
+  for (const row of expectedRows) {
+    const correctedEvidence = policySourceEvidence(corrected.policies[row.index]!);
+    const expectedFingerprint = policySourceEvidenceFingerprint(row.sourceEvidence);
+    if (row.sourceEvidenceFingerprint !== expectedFingerprint) {
+      throw new CoiExtractionReviewError("Server-held policy source-row fingerprint is invalid.");
+    }
+    if (correctedEvidence.some((evidence) => !row.evidencePages.includes(evidence.page))) {
+      throw new CoiExtractionReviewError(
+        "Corrected policy evidence moves outside the server-held source-row pages.",
+      );
+    }
+    if (!row.sourceEvidence.every((evidence) =>
+      correctedEvidence.some((candidate) =>
+        candidate.page === evidence.page && candidate.text === evidence.text
+      )
+    )) {
+      throw new CoiExtractionReviewError(
+        "Corrected policy evidence no longer retains the server-held source-row fingerprint.",
       );
     }
   }
@@ -2315,7 +2816,8 @@ export function validateCorrectedCoiExtraction(
   corrected: CoiExtraction,
   resolvedUncertainties: string[],
   sourceAudit?: CoiCheckboxAudit,
-  options: { trustedStructuredEvidence?: boolean } = {},
+  options: { trustedStructuredEvidence?: boolean; requireTypedVisualCheckedEvidence?: boolean } = {},
+  sourceRows?: readonly CoiPolicySourceRow[],
 ) {
   const expected = [...new Set(original.uncertainFields)];
   const resolved = [...new Set(resolvedUncertainties)];
@@ -2328,7 +2830,7 @@ export function validateCorrectedCoiExtraction(
     );
   }
   const parsed = CoiExtractionSchema.parse(corrected);
-  assertCoiAuditPolicyBindings(original, parsed, sourceAudit);
+  assertCoiAuditPolicyBindings(original, parsed, sourceAudit, sourceRows);
   const normalized = normalizePolicyRetentionTerms(
     separatePolicyNumberNarrative({
       ...parsed,
@@ -2347,6 +2849,96 @@ export function validateCorrectedCoiExtraction(
   return complete;
 }
 
+export type StoredCoiAuditSource = {
+  label: string;
+  audit: CoiCheckboxAudit;
+  trustedStructuredEvidence: boolean;
+};
+
+function storedCoiAuditSources(
+  proposal: Pick<z.infer<typeof CoiExtractionReviewProposalSchema>,
+    "checkboxAudit" | "verificationCheckboxAudit" | "certificates">,
+): StoredCoiAuditSource[] {
+  const sources: StoredCoiAuditSource[] = [];
+  const primaryCertificate = proposal.certificates?.length === 1
+    ? proposal.certificates[0]
+    : null;
+  if (proposal.checkboxAudit?.length) {
+    sources.push({
+      label: "primary extraction audit",
+      audit: proposal.checkboxAudit,
+      trustedStructuredEvidence: primaryCertificate?.method === "acroform",
+    });
+  }
+  if (proposal.verificationCheckboxAudit?.length) {
+    sources.push({
+      label: "visual verification audit",
+      audit: proposal.verificationCheckboxAudit,
+      trustedStructuredEvidence: false,
+    });
+  }
+  for (const certificate of proposal.certificates ?? []) {
+    const readings = [
+      ...(certificate.checkboxAudit
+        ? [{
+            method: certificate.method,
+            checkboxAudit: certificate.checkboxAudit,
+          }]
+        : []),
+      ...(certificate.sourceReadings ?? []),
+    ];
+    readings.forEach((reading, index) => {
+      if (!reading.checkboxAudit?.length) return;
+      sources.push({
+        label: `${certificate.id} ${reading.method} audit ${index + 1}`,
+        audit: reading.checkboxAudit,
+        trustedStructuredEvidence: reading.method === "acroform",
+      });
+    });
+  }
+  return sources;
+}
+
+/**
+ * Every audit is independently evaluated with its own trust boundary. This is
+ * deliberately separate from the approval body: an acknowledgement cannot
+ * discard a visual audit or let AcroForm trust bless visual prose.
+ */
+export function storedCoiAuditIssues(
+  extraction: CoiExtraction,
+  sources: readonly StoredCoiAuditSource[],
+) {
+  const evaluated = sources.map((source) => ({
+    source,
+    result: checkboxAuditStates(extraction, source.audit, {
+      trustedStructuredEvidence: source.trustedStructuredEvidence,
+      requireTypedVisualCheckedEvidence: !source.trustedStructuredEvidence,
+    }),
+  }));
+  const issues = evaluated.flatMap(({ source, result }) =>
+    result.issues.map((issue) => `${source.label}: ${issue}`)
+  );
+  for (let left = 0; left < evaluated.length; left += 1) {
+    for (let right = left + 1; right < evaluated.length; right += 1) {
+      const leftStates = evaluated[left]!.result.states;
+      const rightStates = evaluated[right]!.result.states;
+      for (const key of new Set([...leftStates.keys(), ...rightStates.keys()])) {
+        const first = leftStates.get(key);
+        const second = rightStates.get(key);
+        if (
+          first !== second &&
+          !(first && second && equivalentCheckboxAuditStates(first, second))
+        ) {
+          issues.push(
+            `${evaluated[left]!.source.label} and ${evaluated[right]!.source.label} disagree for checkbox ${key} (${first ?? "missing"} versus ${second ?? "missing"}).`,
+          );
+        }
+      }
+    }
+  }
+  return [...new Set(issues)];
+}
+
 export async function approveCoiExtractionReview(
   reviewId: string,
   approval: CoiExtractionApproval,
@@ -2362,23 +2954,42 @@ export async function approveCoiExtractionReview(
       hasGroupedCoiCertificates(proposal.data.certificates ?? [])
     ) {
       throw new CoiExtractionReviewError(
-        "This source contains grouped certificate results and cannot be saved through the single-certificate approval path.",
+        "This source contains grouped certificate results or unresolved document/audit conflicts and cannot be saved through the single-certificate approval path.",
       );
     }
-    const structuredCertificate = proposal.data.certificates?.length === 1 &&
-      proposal.data.certificates[0]!.method === "acroform"
-      ? proposal.data.certificates[0]!
-      : null;
-    // The review body cannot provide an audit or provenance. Only this
-    // server-stored AcroForm sidecar receives the structured-evidence path.
-    const sourceAudit = structuredCertificate?.checkboxAudit ?? proposal.data.checkboxAudit;
+    // Every persisted audit remains active. Each source reading keeps its own
+    // trust level: AcroForm sidecars are trusted structured evidence, whereas
+    // visual model audits must meet typed checked-mark proof.
+    const auditSources = storedCoiAuditSources(proposal.data);
+    const sourceAudit = auditSources.flatMap((source) => source.audit);
+    const completionSource = auditSources.find((source) => !source.trustedStructuredEvidence) ??
+      auditSources[0];
+    const parsedApproval = CoiExtractionSchema.parse(approval.correctedExtraction);
+    assertCoiAuditPolicyBindings(
+      proposal.data.extraction,
+      parsedApproval,
+      sourceAudit.length ? sourceAudit : undefined,
+      proposal.data.policySourceRows,
+    );
     const corrected = validateCorrectedCoiExtraction(
       proposal.data.extraction,
       approval.correctedExtraction,
       approval.resolvedUncertainties,
-      sourceAudit,
-      { trustedStructuredEvidence: Boolean(structuredCertificate) },
+      completionSource?.audit,
+      {
+        trustedStructuredEvidence: completionSource?.trustedStructuredEvidence,
+        requireTypedVisualCheckedEvidence: completionSource
+          ? !completionSource.trustedStructuredEvidence
+          : false,
+      },
+      proposal.data.policySourceRows,
     );
+    const auditIssues = storedCoiAuditIssues(corrected, auditSources);
+    if (auditIssues.length) {
+      throw new CoiExtractionReviewError(
+        `Server-stored COI audits remain unresolved: ${auditIssues.join(" ")}`,
+      );
+    }
     const verified = await coiExtractionDependencies.readSourceFile(proposal.data.sourceFileId);
     if (!verified) throw new CoiExtractionReviewError("COI source file not found.", 404);
     if (

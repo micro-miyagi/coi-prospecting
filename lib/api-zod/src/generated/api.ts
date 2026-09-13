@@ -286,6 +286,7 @@ export const ApproveCoiExtractionReviewBody = zod.object({
   "effectiveDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEffectiveDateRegExp).nullable(),
   "expirationDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemExpirationDateRegExp).nullable(),
   "formBasis": zod.string().min(1).nullable(),
+  "sourceRowToken": zod.string().uuid().optional(),
   "limits": zod.array(zod.object({
   "type": zod.string().min(1),
   "amount": zod.number().min(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemAmountMin).nullable(),

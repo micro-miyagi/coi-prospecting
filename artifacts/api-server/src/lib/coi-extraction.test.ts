@@ -25,6 +25,7 @@ import {
   parseCoiProviderResponse,
   parseCoiVerificationProviderResponse,
   reconcileCoiCheckboxAudits,
+  storedCoiAuditIssues,
   validateCorrectedCoiExtraction,
   withCoiAiAttempt,
   withCoiAiReservation,
@@ -79,6 +80,32 @@ const base = {
   uncertainFields: [],
   evidence: [{ page: 1, text: "INSURED: TEST INSURED" }],
 };
+
+test("stored per-reading audits remain independently conflicting at approval", () => {
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "TEST COVERAGE", carrier: "TEST", carrierIdentifier: null,
+      policyNumber: "TEST-1", effectiveDate: "2026-01-01", expirationDate: "2027-01-01",
+      formBasis: null, limits: [{ type: "Limit", amount: 1, statedValue: null, currency: "USD", evidence: { page: 1, text: "LIMIT" } }],
+      evidence: [{ page: 1, text: "ROW" }],
+    }],
+  });
+  const issues = storedCoiAuditIssues(extraction, [
+    {
+      label: "structured source", trustedStructuredEvidence: true,
+      audit: [{ policyIndex: 0, selection: "Any Auto", state: "checked", evidence: { page: 1, text: "field value" } }],
+    },
+    {
+      label: "visual source", trustedStructuredEvidence: false,
+      audit: [{
+        policyIndex: 0, selection: "Any Auto", state: "unmarked",
+        evidence: { page: 1, text: "blank ANY AUTO", optionLabel: "Any Auto", mark: "blank", markRelationship: "aligned-option", policyRow: "row 1" },
+      }],
+    },
+  ]);
+  assert.match(issues.join(" "), /structured source and visual source disagree.*checked versus unmarked/i);
+});
 
 function originalCoiFixture(name: "bobs.pdf" | "sams.pdf") {
   const candidates = [
@@ -329,6 +356,240 @@ test("MOCKED AI ONLY: a real raster-only PDF takes the rendered visual fallback"
     assert.equal(result.requiresDocumentReview, false);
     assert.equal(result.documentPages?.[0]?.kind, "certificate");
     assert.equal(result.certificates?.[0]?.method, "visual");
+  } finally {
+    coiExtractionDependencies.openaiClient = originalOpenAi;
+  }
+});
+
+test("MOCKED AI ONLY: rendered visual continuation retains its shorter structured source reading and blocks differing limits", async () => {
+  const originalOpenAi = coiExtractionDependencies.openaiClient;
+  const originalReader = coiExtractionDependencies.readStructuredCoi;
+  const structured = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "TEST COVERAGE", carrier: "TEST CARRIER", carrierIdentifier: null,
+      policyNumber: "DIRECT-1", effectiveDate: "2026-01-01", expirationDate: "2027-01-01",
+      formBasis: null,
+      limits: [{ type: "Each occurrence", amount: 1, statedValue: null, currency: "USD", evidence: { page: 1, text: "DIRECT LIMIT 1" } }],
+      evidence: [{ page: 1, text: "DIRECT ROW" }],
+    }],
+  });
+  const visual = {
+    ...structured,
+    policies: [{
+      ...structured.policies[0]!,
+      policyNumber: "VISUAL-1",
+      limits: [{ ...structured.policies[0]!.limits[0]!, amount: 2, evidence: { page: 2, text: "VISUAL LIMIT 2" } }],
+      evidence: [{ page: 1, text: "VISUAL ROW" }],
+    }],
+  };
+  let calls = 0;
+  coiExtractionDependencies.readStructuredCoi = async () => ({
+    certificates: [{
+      id: "direct-start", pages: [1], extraction: structured, checkboxAudit: [{
+        policyIndex: 0, selection: "Any Auto", state: "checked",
+        evidence: { page: 1, text: "X ANY AUTO" },
+      }],
+      method: "acroform", issues: [],
+    }],
+    pages: [
+      { page: 1, kind: "certificate", certificateId: "direct-start", evidence: "fillable certificate" },
+      { page: 2, kind: "continuation", certificateId: "direct-start", evidence: "direct continuation" },
+    ],
+    fields: {}, needsVisualFallback: true, issues: [],
+  });
+  coiExtractionDependencies.openaiClient = {
+    responses: { create: async () => {
+      calls += 1;
+      const output = calls === 1
+        ? {
+            certificates: [{ id: "visual-start", pages: [1, 2], extraction: visual, method: "visual", issues: [] }],
+            documentPages: [
+              { page: 1, kind: "certificate", certificateId: "visual-start", evidence: "visible certificate" },
+              { page: 2, kind: "continuation", certificateId: "visual-start", evidence: "visible continuation" },
+            ],
+            documentIssues: [],
+          }
+        : calls === 2
+          ? { extraction: visual, checkboxAudit: [] }
+          : { checkboxAudit: [] };
+      return { status: "completed", output_text: JSON.stringify(output), usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+    } },
+  };
+  try {
+    const result = await extractCoi(flattenedTwoPagePdf());
+    assert.equal(calls, 3, "uses actual bounded rendering plus verification and adjudication");
+    assert.equal(result.requiresDocumentReview, true);
+    assert.match(result.documentIssues?.join(" ") ?? "", /policy 1 policyNumber.*policy 1 limits.*checkbox 0:Any Auto/i);
+    assert.deepEqual(result.certificates?.[0]?.sourceReadings?.map((reading) => reading.pages), [[1, 2], [1]]);
+    assert.equal(result.certificates?.[0]?.sourceReadings?.[1]?.extraction.policies[0]?.policyNumber, "DIRECT-1");
+  } finally {
+    coiExtractionDependencies.openaiClient = originalOpenAi;
+    coiExtractionDependencies.readStructuredCoi = originalReader;
+  }
+});
+
+test("MOCKED AI ONLY: an actual fillable source can retain direct and rendered readings together", async () => {
+  const originalOpenAi = coiExtractionDependencies.openaiClient;
+  const originalReader = coiExtractionDependencies.readStructuredCoi;
+  const bytes = await readFile(originalCoiFixture("bobs.pdf"));
+  const { readStructuredCoiPdf } = await import("./coi-pdf-structured-reader");
+  const direct = await readStructuredCoiPdf(bytes);
+  const directCertificate = direct.certificates[0]!;
+  assert.ok(directCertificate, "fixture must remain a direct-reader COI");
+  const visualAudit = (directCertificate.checkboxAudit ?? []).map((item) =>
+    item.state !== "checked"
+      ? item
+      : {
+          ...item,
+          evidence: {
+            ...item.evidence,
+            optionLabel: item.selection,
+            mark: "X" as const,
+            markRelationship: "aligned-option" as const,
+            policyRow: `policy-${item.policyIndex + 1}`,
+          },
+        }
+  );
+  let calls = 0;
+  coiExtractionDependencies.readStructuredCoi = async () => ({
+    ...direct,
+    needsVisualFallback: true,
+  }) as never;
+  coiExtractionDependencies.openaiClient = {
+    responses: { create: async () => {
+      calls += 1;
+      const output = calls === 1
+        ? {
+            certificates: [{
+              id: "rendered-bob",
+              pages: directCertificate.pages,
+              extraction: directCertificate.extraction,
+              checkboxAudit: visualAudit,
+              method: "visual",
+              issues: [],
+            }],
+            documentPages: direct.pages.map((page) => ({
+              ...page,
+              certificateId: page.certificateId ? "rendered-bob" : null,
+            })),
+            documentIssues: [],
+          }
+        : calls === 2
+          ? { extraction: directCertificate.extraction, checkboxAudit: visualAudit }
+          : { checkboxAudit: visualAudit };
+      return { status: "completed", output_text: JSON.stringify(output), usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+    } },
+  };
+  try {
+    const result = await extractCoi(bytes);
+    assert.ok(calls >= 2, "actual PDF pages are rendered for the mocked visual reader");
+    assert.deepEqual(
+      result.certificates?.[0]?.sourceReadings?.map((reading) => reading.method),
+      ["visual", "acroform"],
+    );
+    assert.equal(
+      result.certificates?.[0]?.sourceReadings?.[1]?.extraction.insuredLegalName,
+      "Bob's Roofing LLC",
+    );
+  } finally {
+    coiExtractionDependencies.openaiClient = originalOpenAi;
+    coiExtractionDependencies.readStructuredCoi = originalReader;
+  }
+});
+
+test("MOCKED AI ONLY: a cover page before a COI cannot make the later certificate skip visual inventory", async () => {
+  const originalOpenAi = coiExtractionDependencies.openaiClient;
+  const originalReader = coiExtractionDependencies.readStructuredCoi;
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    evidence: [{ page: 2, text: "COI on page 2" }],
+    policies: [{
+      coverage: "TEST COVERAGE", carrier: "TEST CARRIER", carrierIdentifier: null,
+      policyNumber: "COI-ON-PAGE-2", effectiveDate: "2026-01-01", expirationDate: "2027-01-01",
+      formBasis: null,
+      limits: [{ type: "Each occurrence", amount: 1, statedValue: null, currency: "USD", evidence: { page: 2, text: "LIMIT" } }],
+      evidence: [{ page: 2, text: "COI ROW" }],
+    }],
+  });
+  let calls = 0;
+  coiExtractionDependencies.readStructuredCoi = async () => ({
+    certificates: [{ id: "direct-page-2", pages: [2], extraction, checkboxAudit: [], method: "acroform", issues: [] }],
+    pages: [
+      { page: 1, kind: "blank", certificateId: null, evidence: "cover page" },
+      { page: 2, kind: "certificate", certificateId: "direct-page-2", evidence: "direct certificate" },
+    ],
+    fields: {}, needsVisualFallback: true, issues: [],
+  });
+  coiExtractionDependencies.openaiClient = {
+    responses: { create: async () => {
+      calls += 1;
+      const output = calls === 1
+        ? {
+            certificates: [{ id: "visual-page-2", pages: [2], extraction, method: "visual", issues: [] }],
+            documentPages: [
+              { page: 1, kind: "blank", certificateId: null, evidence: "cover page" },
+              { page: 2, kind: "certificate", certificateId: "visual-page-2", evidence: "certificate" },
+            ],
+            documentIssues: [],
+          }
+        : calls === 2 ? { extraction, checkboxAudit: [] } : { checkboxAudit: [] };
+      return { status: "completed", output_text: JSON.stringify(output), usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+    } },
+  };
+  try {
+    const result = await extractCoi(flattenedTwoPagePdf());
+    assert.equal(calls, 3);
+    assert.equal(result.extraction.documentType, "coi");
+    assert.deepEqual(result.documentPages?.map((page) => page.page), [1, 2]);
+    assert.equal(result.certificates?.[0]?.sourceReadings?.[1]?.pages[0], 2);
+  } finally {
+    coiExtractionDependencies.openaiClient = originalOpenAi;
+    coiExtractionDependencies.readStructuredCoi = originalReader;
+  }
+});
+
+test("MOCKED AI ONLY: final inventory blocks verification evidence moved across page groups", async () => {
+  const originalOpenAi = coiExtractionDependencies.openaiClient;
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "TEST COVERAGE", carrier: "TEST CARRIER", carrierIdentifier: null,
+      policyNumber: "PAGE-1", effectiveDate: "2026-01-01", expirationDate: "2027-01-01",
+      formBasis: null,
+      limits: [{ type: "Each occurrence", amount: 1, statedValue: null, currency: "USD", evidence: { page: 1, text: "LIMIT" } }],
+      evidence: [{ page: 1, text: "ROW" }],
+    }],
+  });
+  const moved = {
+    ...extraction,
+    policies: [{
+      ...extraction.policies[0]!,
+      evidence: [{ page: 2, text: "verification incorrectly moved row" }],
+    }],
+  };
+  let calls = 0;
+  coiExtractionDependencies.openaiClient = {
+    responses: { create: async () => {
+      calls += 1;
+      const output = calls === 1
+        ? {
+            certificates: [{ id: "page-one", pages: [1], extraction, method: "visual", issues: [] }],
+            documentPages: [
+              { page: 1, kind: "certificate", certificateId: "page-one", evidence: "certificate" },
+              { page: 2, kind: "blank", certificateId: null, evidence: "blank" },
+            ],
+            documentIssues: [],
+          }
+        : calls === 2 ? { extraction: moved, checkboxAudit: [] } : { checkboxAudit: [] };
+      return { status: "completed", output_text: JSON.stringify(output), usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+    } },
+  };
+  try {
+    const result = await extractCoi(flattenedTwoPagePdf());
+    assert.equal(calls, 3);
+    assert.equal(result.requiresDocumentReview, true);
+    assert.match(result.documentIssues?.join(" ") ?? "", /outside its primary reading page group/i);
   } finally {
     coiExtractionDependencies.openaiClient = originalOpenAi;
   }
@@ -711,6 +972,149 @@ test("server-side AcroForm checkbox sidecar is accepted without prose, but the s
   );
 });
 
+test("typed visual checkbox evidence accepts an exact row/option mark without explanation wording", () => {
+  const extraction = CoiExtractionSchema.parse({
+    ...base,
+    policies: [{
+      coverage: "Automobile Liability",
+      carrier: "TEST CARRIER",
+      carrierIdentifier: null,
+      policyNumber: "AUTO-TYPED",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: "Occurrence",
+      limits: [{
+        type: "Combined Single Limit", amount: 1, statedValue: null, currency: "USD",
+        evidence: { page: 1, text: "Combined limit $1" },
+      }],
+      evidence: [{ page: 1, text: "AUTO row" }],
+    }],
+  });
+  const audit = [
+    ["Any Auto", "unmarked"], ["Owned Auto", "unmarked"], ["Scheduled Auto", "unmarked"],
+    ["Hired Auto", "unmarked"], ["Non-Owned Auto", "unmarked"],
+    ["Additional Insured", "unmarked"], ["Waiver of Subrogation", "unmarked"],
+  ].map(([selection, state]) => ({
+    policyIndex: 0,
+    selection,
+    state,
+    evidence: {
+      page: 1,
+      text: "reader observation",
+      optionLabel: selection,
+      mark: state === "checked" ? "X" : "blank",
+      markRelationship: state === "checked" ? "aligned-option" : "same-row",
+      policyRow: "row-1",
+    },
+  }));
+  const occurrence = {
+    policyIndex: 0,
+    selection: "Occurrence",
+    state: "checked",
+    evidence: {
+      page: 1,
+      text: "independent visual observation",
+      optionLabel: "OCCUR",
+      mark: "X",
+      markRelationship: "aligned-option",
+      policyRow: "row-1",
+    },
+  };
+  assert.deepEqual(
+    markIncompleteCoiExtraction(extraction, [...audit, occurrence] as never).uncertainFields,
+    [],
+  );
+  assert.deepEqual(
+    markIncompleteCoiExtraction(extraction, [...audit, {
+      ...occurrence,
+      evidence: { page: 1, text: "OCCUR checkbox contains a visible X" },
+    }] as never).uncertainFields,
+    [],
+    "legacy excerpts use token relationships, not one prescribed AI sentence",
+  );
+  assert.match(
+    markIncompleteCoiExtraction(extraction, [{
+      ...occurrence,
+      evidence: { ...occurrence.evidence, optionLabel: "ANY AUTO" },
+    }] as never).uncertainFields.join(" "),
+    /does not identify Occurrence|lacks a tightly aligned visible mark/i,
+  );
+  assert.match(
+    markIncompleteCoiExtraction(extraction, [...audit, {
+      ...occurrence,
+      evidence: { ...occurrence.evidence, mark: undefined },
+    }] as never).uncertainFields.join(" "),
+    /checked Occurrence lacks a tightly aligned visible mark/i,
+    "typed relationship without an actual positive mark is not evidence",
+  );
+});
+
+test("server-held source row tokens permit a policy-number correction but block row transfer", () => {
+  const original = CoiExtractionSchema.parse({
+    ...base,
+    policies: [
+      {
+        coverage: "Automobile Liability", carrier: "TEST CARRIER", carrierIdentifier: null,
+        policyNumber: "MISREAD", effectiveDate: "2026-01-01", expirationDate: "2027-01-01",
+        formBasis: null, limits: [{
+          type: "Combined limit", amount: 1, statedValue: null, currency: "USD",
+          evidence: { page: 1, text: "limit" },
+        }],
+        evidence: [{ page: 1, text: "auto source row" }],
+        sourceRowToken: "1e5ce6c2-d9c9-4c8d-a503-f390fb51c321",
+      },
+      {
+        coverage: "Commercial General Liability", carrier: "TEST CARRIER", carrierIdentifier: null,
+        policyNumber: "GL-1", effectiveDate: "2026-01-01", expirationDate: "2027-01-01",
+        formBasis: null, limits: [{
+          type: "Each occurrence", amount: 1, statedValue: null, currency: "USD",
+          evidence: { page: 2, text: "limit" },
+        }],
+        evidence: [{ page: 2, text: "GL source row" }],
+        sourceRowToken: "b30f0012-1f3a-4363-a17d-b864d63c4b8d",
+      },
+    ],
+    uncertainFields: ["Correct the first policy number."],
+  });
+  assert.equal(
+    validateCorrectedCoiExtraction(
+      original,
+      { ...original, policies: [{ ...original.policies[0]!, policyNumber: "ACTUAL-1" }, original.policies[1]!], uncertainFields: [] },
+      original.uncertainFields,
+      undefined,
+      {},
+    ).policies[0]!.policyNumber,
+    "ACTUAL-1",
+  );
+  assert.throws(
+    () => validateCorrectedCoiExtraction(
+      original,
+      { ...original, policies: [...original.policies].reverse(), uncertainFields: [] },
+      original.uncertainFields,
+      undefined,
+      {},
+    ),
+    /server-held source row/i,
+  );
+  const legacy = CoiExtractionSchema.parse({
+    ...original,
+    policies: original.policies.map((policy) => ({
+      ...policy,
+      coverage: "Automobile Liability",
+      sourceRowToken: undefined,
+    })),
+  });
+  assert.throws(
+    () => validateCorrectedCoiExtraction(
+      legacy,
+      { ...legacy, policies: [...legacy.policies].reverse(), uncertainFields: [] },
+      legacy.uncertainFields,
+    ),
+    /source-row (?:fingerprint|pages)/i,
+    "tokenless historical proposals cannot transfer evidence between same-coverage rows",
+  );
+});
+
 test("COI completeness rejects negated endorsement evidence", () => {
   const extraction = CoiExtractionSchema.parse({
     ...base,
@@ -903,7 +1307,7 @@ test("visual document inventory rejects malformed page grouping without discardi
     ["out-of-range", response([certificate], [...pages, { page: 3, kind: "blank", certificateId: null, evidence: "Unexpected." }])],
     ["exactly one certificate-start", response([certificate], [{ ...pages[0]! }, { ...pages[1]!, kind: "certificate" as const }])],
     ["do not match", response([{ ...certificate, pages: [1] }], pages)],
-    ["outside its page group", response([{ ...certificate, extraction: { ...base, evidence: [{ page: 3, text: "wrong group" }] } }], pages)],
+    ["outside its primary reading page group", response([{ ...certificate, extraction: { ...base, evidence: [{ page: 3, text: "wrong group" }] } }], pages)],
   ];
   for (const [expected, parsed] of scenarios) {
     assert.equal(parsed.requiresDocumentReview, true);
@@ -1015,7 +1419,12 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
     policyIndex: 0,
     selection,
     state,
-    evidence: { page: 1, text: `${selection}: ${state === "checked" ? "X checked" : state}` },
+    evidence: state === "checked"
+      ? {
+          page: 1, text: `${selection}: X checked`, optionLabel: selection,
+          mark: "X", markRelationship: "aligned-option", policyRow: "row 1",
+        }
+      : { page: 1, text: `${selection}: ${state}` },
   }));
   const providerResponse = (formBasis: string) => ({
     status: "completed",
@@ -1038,7 +1447,7 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
       ? {
           ...item,
           evidence: {
-            page: 1,
+            ...item.evidence,
             text: `Visible X aligned with ${item.selection}.`,
           },
         }
@@ -1059,7 +1468,7 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
       ? {
           ...item,
           evidence: {
-            page: 1,
+            ...item.evidence,
             text: `X is visibly aligned with ${item.selection}.`,
           },
         }
@@ -1078,7 +1487,7 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
       ? {
           ...item,
           evidence: {
-            page: 1,
+            ...item.evidence,
             text: `${item.selection} has a visibly aligned X mark.`,
           },
         }
@@ -1242,6 +1651,12 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
   );
   assert.match(
     parseCoiVerificationProviderResponse(
+      checkedAnyAutoResponse("ANY AUTO; OWNED AUTOS checkbox contains a visible X"),
+    ).extraction.uncertainFields.join(" "),
+    /checked Any Auto lacks a tightly aligned visible mark/i,
+  );
+  assert.match(
+    parseCoiVerificationProviderResponse(
       checkedAnyAutoResponse("ANY AUTO: no X visible"),
     ).extraction.uncertainFields.join(" "),
     /checked Any Auto lacks a tightly aligned visible mark/i,
@@ -1270,7 +1685,7 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
     }),
     usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
   });
-  assert.doesNotMatch(
+  assert.match(
     parseCoiVerificationProviderResponse(
       checkedAdditionalInsuredResponse(
         "Commercial General Liability row: ADDL INSD column visibly shows Y.",
@@ -1278,7 +1693,7 @@ test("structured checkbox audit cross-checks selected and unmarked form basis", 
     ).extraction.uncertainFields.join(" "),
     /checked Additional Insured lacks a tightly aligned visible mark/i,
   );
-  assert.doesNotMatch(
+  assert.match(
     parseCoiVerificationProviderResponse(
       checkedAdditionalInsuredResponse(
         "General Liability — printed Y in the ADDL INSD column.",

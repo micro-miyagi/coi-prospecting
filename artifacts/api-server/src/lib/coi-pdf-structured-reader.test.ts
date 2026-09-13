@@ -105,6 +105,30 @@ const certificatePage: FixturePage = {
   ],
 };
 
+function directSelectionPage(fields: Field[], includePolicyNumber = true): FixturePage {
+  const policyNumberField: Field = {
+    name: "General Liability.Policy Number",
+    value: "GL-DIRECT",
+    rect: [75, 395, 165, 409],
+  };
+  return {
+    text: [
+      ["CERTIFICATE OF LIABILITY INSURANCE", 40, 720],
+      ["COVERAGE", 40, 430],
+      ["COMMERCIAL GENERAL LIABILITY", 65, 402],
+      ["OCCURRENCE", 180, 402],
+      ["CLAIMS-MADE", 280, 402],
+      ["ADDL INSD", 175, 430],
+      ["SUBR WVD", 200, 430],
+    ],
+    fields: [
+      { name: "Insured", value: "Direct Evidence LLC", rect: [75, 600, 300, 616] },
+      ...(includePolicyNumber ? [policyNumberField] : []),
+      ...fields,
+    ],
+  };
+}
+
 const originalFixtures = [
   {
     name: "bobs",
@@ -191,6 +215,136 @@ test("reads a real fillable ACORD-shaped PDF through the isolated PDF.js reader"
   assert.equal(document.fields.find((field) => field.name === "Insured")?.rawV, "Example Roofing LLC");
 });
 
+test("accepts aligned ADDL INSD and SUBR WVD text Y, X, and Yes values with stable direct evidence", async () => {
+  const document = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "Y",
+      rect: [175, 395, 188, 409],
+    },
+    {
+      name: "Policy General Liability Subrogation Waived Code",
+      value: "X",
+      rect: [200, 395, 213, 409],
+    },
+    { name: "General Liability.Occurrence", value: "Yes", rect: [165, 397, 178, 410] },
+  ], false)]));
+  assert.equal(document.needsVisualFallback, false);
+  assert.equal(document.certificates[0]?.extraction.policies[0]?.policyNumber, null);
+  assert.equal(auditState(document, 0, "Additional Insured"), "checked");
+  assert.equal(auditState(document, 0, "Waiver of Subrogation"), "checked");
+  assert.equal(auditState(document, 0, "Occurrence"), "checked");
+  const additionalInsured = document.certificates[0]?.checkboxAudit.find((item) =>
+    item.selection === "Additional Insured",
+  );
+  assert.match(additionalInsured?.evidence.text ?? "", /Additional Insured: .*\[field \d+R\].*@ 175,395,188,409: Y/);
+});
+
+test("marks blank and Off direct form cells unmarked but routes unknown nonblank statuses to visual fallback", async () => {
+  const blanks = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "",
+      rect: [175, 395, 188, 409],
+    },
+    {
+      name: "Policy General Liability Subrogation Waived Code",
+      value: "Off",
+      rect: [200, 395, 213, 409],
+    },
+  ])]));
+  assert.equal(blanks.needsVisualFallback, false);
+  assert.equal(auditState(blanks, 0, "Additional Insured"), "unmarked");
+  assert.equal(auditState(blanks, 0, "Waiver of Subrogation"), "unmarked");
+
+  const unknown = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "MAYBE",
+      rect: [175, 395, 188, 409],
+    },
+  ])]));
+  assert.equal(auditState(unknown, 0, "Additional Insured"), "unclear");
+  assert.equal(unknown.needsVisualFallback, true);
+  assert.match(unknown.certificates[0]?.issues.join("\n") ?? "", /unrecognized or unverifiable value.*Additional Insured/i);
+});
+
+test("recognizes finite textual positive and negative status tokens without reinterpreting native button exports", async () => {
+  const knownPositive = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "true",
+      rect: [175, 395, 188, 409],
+    },
+    {
+      name: "Policy General Liability Subrogation Waived Code",
+      value: "checked",
+      rect: [200, 395, 213, 409],
+    },
+    { name: "General Liability.Occurrence", value: "1", rect: [165, 397, 178, 410] },
+    // A native button export is a display-state name, not a textual negative.
+    { name: "General Liability.Claims-Made", value: "No", type: "Btn", as: "No", rect: [265, 397, 278, 410] },
+  ])]));
+  assert.equal(knownPositive.needsVisualFallback, false);
+  assert.equal(auditState(knownPositive, 0, "Additional Insured"), "checked");
+  assert.equal(auditState(knownPositive, 0, "Waiver of Subrogation"), "checked");
+  assert.equal(auditState(knownPositive, 0, "Occurrence"), "checked");
+  assert.equal(auditState(knownPositive, 0, "Claims-Made"), "checked");
+
+  const wordNegatives = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "No",
+      rect: [175, 395, 188, 409],
+    },
+    {
+      name: "Policy General Liability Subrogation Waived Code",
+      value: "N",
+      rect: [200, 395, 213, 409],
+    },
+    { name: "General Liability.Occurrence", value: "false", rect: [165, 397, 178, 410] },
+  ])]));
+  assert.equal(wordNegatives.needsVisualFallback, false);
+  assert.equal(auditState(wordNegatives, 0, "Additional Insured"), "unmarked");
+  assert.equal(auditState(wordNegatives, 0, "Waiver of Subrogation"), "unmarked");
+  assert.equal(auditState(wordNegatives, 0, "Occurrence"), "unmarked");
+
+  const statusNegatives = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "0",
+      rect: [175, 395, 188, 409],
+    },
+    {
+      name: "Policy General Liability Subrogation Waived Code",
+      value: "unselected",
+      rect: [200, 395, 213, 409],
+    },
+    { name: "General Liability.Occurrence", value: "unchecked", rect: [165, 397, 178, 410] },
+  ])]));
+  assert.equal(statusNegatives.needsVisualFallback, false);
+  assert.equal(auditState(statusNegatives, 0, "Additional Insured"), "unmarked");
+  assert.equal(auditState(statusNegatives, 0, "Waiver of Subrogation"), "unmarked");
+  assert.equal(auditState(statusNegatives, 0, "Occurrence"), "unmarked");
+});
+
+test("does not infer a policy from blank ACORD template cells", async () => {
+  const document = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "",
+      rect: [175, 395, 188, 409],
+    },
+    {
+      name: "Policy General Liability Subrogation Waived Code",
+      value: "Off",
+      rect: [200, 395, 213, 409],
+    },
+  ], false)]));
+  assert.deepEqual(document.certificates[0]?.extraction.policies, []);
+  assert.match(document.certificates[0]?.issues.join("\n") ?? "", /no safely mapped policy rows/i);
+});
+
 test("routes /V and /AS conflicts and refuses a named checkbox placed beside another option", async () => {
   const wrongNeighbor = structuredClone(certificatePage);
   wrongNeighbor.fields = wrongNeighbor.fields.map((field) => field.name.endsWith("Occurrence")
@@ -202,6 +356,33 @@ test("routes /V and /AS conflicts and refuses a named checkbox placed beside ano
   assert.equal(document.certificates[0]?.checkboxAudit.find((item) => item.selection === "Occurrence")?.state, "unclear");
 });
 
+test("refuses an otherwise current checkbox value placed beside its neighboring option", async () => {
+  const wrongNeighbor = structuredClone(certificatePage);
+  wrongNeighbor.fields = wrongNeighbor.fields.map((field) => field.name.endsWith("Occurrence")
+    ? { ...field, value: "X", as: "X", rect: [265, 397, 278, 410] }
+    : field);
+  const document = await readStructuredCoiPdf(fixturePdf([wrongNeighbor]));
+  assert.equal(document.fields.find((field) => field.name?.endsWith("Occurrence"))?.vAndAppearanceConflict, false);
+  assert.equal(document.needsVisualFallback, true);
+  assert.equal(auditState(document, 0, "Occurrence"), "unclear");
+  assert.match(document.certificates[0]?.issues.join("\n") ?? "", /not aligned with the printed Occurrence label/i);
+});
+
+test("refuses a standardized-column selection when a different printed option is nearer", async () => {
+  const document = await readStructuredCoiPdf(fixturePdf([directSelectionPage([
+    {
+      name: "Certificate of Insurance General Liability Additional Insured Code",
+      value: "Y",
+      // This still falls inside the broad ADDL INSD standard column, but is
+      // materially closer to the explicitly printed SUBR WVD column heading.
+      rect: [190, 395, 200, 409],
+    },
+  ])]));
+  assert.equal(auditState(document, 0, "Additional Insured"), "unclear");
+  assert.equal(document.needsVisualFallback, true);
+  assert.match(document.certificates[0]?.issues.join("\n") ?? "", /not aligned with the printed Additional Insured label/i);
+});
+
 test("routes a stale text appearance instead of trusting its /V", async () => {
   const stale = structuredClone(certificatePage);
   stale.fields = stale.fields.map((field) => field.name === "Insured"
@@ -211,6 +392,49 @@ test("routes a stale text appearance instead of trusting its /V", async () => {
   assert.equal(document.needsVisualFallback, true);
   assert.match(document.issues.join("\n"), /rendered appearance that differs from \/V/);
   assert.equal(document.fields.find((field) => field.name === "Insured")?.appearanceComparison, "conflict");
+});
+
+test("maps an explicit policy insurer letter to its same-certificate roster but leaves blank letters null", async () => {
+  const zeroLimit: FixturePage = {
+    text: [
+      ["CERTIFICATE OF LIABILITY INSURANCE", 40, 720],
+      ["COMMERCIAL GENERAL LIABILITY", 65, 402],
+      ["$", 65, 402],
+    ],
+    fields: [
+      { name: "Insured", value: "Zero Limit LLC", rect: [75, 600, 300, 616] },
+      { name: "InsurerA", value: "Roster-Only Mutual", rect: [75, 560, 300, 576] },
+      {
+        name: "Policy General Liability Insurer Letter Code",
+        value: "A",
+        rect: [50, 395, 63, 409],
+      },
+      {
+        name: "General Liability.Each Occurrence Limit Amount",
+        value: "0",
+        rect: [75, 395, 165, 409],
+      },
+    ],
+  };
+  const document = await readStructuredCoiPdf(fixturePdf([zeroLimit]));
+  const policy = document.certificates[0]?.extraction.policies[0];
+  assert.equal(policy?.policyNumber, null);
+  assert.equal(policy?.carrier, "Roster-Only Mutual");
+  assert.equal(policy?.carrierIdentifier, null);
+  assert.deepEqual(policy?.limits.map((limit) => ({
+    type: limit.type, amount: limit.amount, statedValue: limit.statedValue, currency: limit.currency,
+  })), [{
+    type: "Each Occurrence", amount: 0, statedValue: null, currency: "USD",
+  }]);
+  assert.match(policy?.evidence.map((item) => item.text).join("\n") ?? "", /\[field \d+R\].*@ 75,395,165,409: 0/);
+
+  const blankLetter = structuredClone(zeroLimit);
+  blankLetter.fields = blankLetter.fields.map((field) => field.name === "Policy General Liability Insurer Letter Code"
+    ? { ...field, value: "" }
+    : field);
+  const withoutLetter = await readStructuredCoiPdf(fixturePdf([blankLetter]));
+  assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.carrier, null);
+  assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.carrierIdentifier, null);
 });
 
 test("identifies actual raster-only PDF pages as unknown, not blank", async () => {

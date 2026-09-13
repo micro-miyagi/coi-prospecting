@@ -191,6 +191,10 @@ export interface CoiPolicy {
      * @nullable
      */
   formBasis: string | null;
+  /**
+     * Opaque server-issued source row binding.
+     */
+  sourceRowToken?: string;
   /** @maxItems 40 */
   limits: CoiLimit[];
   /** @maxItems 20 */
