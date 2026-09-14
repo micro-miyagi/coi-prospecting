@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetReviewItemQueryKey, getListCoiRecordsQueryKey, getListReviewItemsQueryKey,
-  useApproveCoiExtractionReview, useRejectCoiExtractionReview,
+  useApproveCoiExtractionReview, useRejectCoiExtractionReview, useRecheckCoiExtractionMatching,
 } from '@workspace/api-client-react';
 import type { ReviewItem, CoiExtraction, CoiPolicy, CoiLimit, CoiEvidence } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,14 @@ type Proposal = CoiDocumentReadingData & {
   sourceStorageGeneration: string;
   candidates: Array<{ returnedBusinessRecordId: string; businessName: string; companyId: string; legalName: string | null; dbaName: string | null }>;
   extraction: CoiExtraction;
+  resolvedExtraction?: CoiExtraction;
+  remainingMatchingIssues?: string[];
+  carrierAssociations?: Array<{
+    policyIndex: number;
+    kind: 'inferred-single-insurer';
+    originalInsurerLetter: null;
+    roster: { letter: string; carrier: string; naic: string | null; evidence: CoiEvidence };
+  }>;
   approvedExtraction?: CoiExtraction;
   checkboxAudit?: Array<{ policyIndex: number; selection: string; state: string }>;
   verificationCheckboxAudit?: Array<{ policyIndex: number; selection: string; state: string }>;
@@ -64,18 +72,19 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
   const queryClient = useQueryClient();
   const approve = useApproveCoiExtractionReview();
   const reject = useRejectCoiExtractionReview();
+  const recheckMatching = useRecheckCoiExtractionMatching();
   const [candidateId, setCandidateId] = useState('');
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null);
   const [notes, setNotes] = useState('');
 
   const [draft, setDraft] = useState<CoiExtraction | null>(
-    proposal?.approvedExtraction ?? proposal?.extraction ?? null,
+    proposal?.approvedExtraction ?? proposal?.resolvedExtraction ?? proposal?.extraction ?? null,
   );
   const [resolvedUncertainties, setResolvedUncertainties] = useState<Set<string>>(new Set());
 
   if (!proposal || !draft) return <p className="mt-7 text-sm text-destructive">This COI extraction proposal is malformed and cannot be reviewed.</p>;
 
-  const originalUncertainties = proposal.extraction.uncertainFields;
+  const originalUncertainties = (proposal.resolvedExtraction ?? proposal.extraction).uncertainFields;
   const allUncertaintiesResolved = originalUncertainties.every(f => resolvedUncertainties.has(f));
   const activeAuditConflict = hasIndependentAuditConflict(proposal);
   const sourceBoundRows = draft.policies.some(policy => Boolean(policy.sourceRowToken));
@@ -257,7 +266,26 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
     }
   };
 
-  const error = serverErrorMessage(approve.error) ?? serverErrorMessage(reject.error);
+  const recheck = async () => {
+    try {
+      const updated = await recheckMatching.mutateAsync({
+        id: item.id,
+        data: { confirmed: true },
+      });
+      queryClient.setQueryData(getGetReviewItemQueryKey(item.id), updated);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetReviewItemQueryKey(item.id) }),
+        queryClient.invalidateQueries({ queryKey: getListReviewItemsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListCoiRecordsQueryKey() }),
+      ]);
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: getGetReviewItemQueryKey(item.id) });
+    }
+  };
+
+  const error = serverErrorMessage(approve.error) ??
+    serverErrorMessage(reject.error) ??
+    serverErrorMessage(recheckMatching.error);
   const pdfUrl = `/api/deliveries/${proposal.deliveryId}/source-files/${proposal.sourceFileId}/download?inline=true`;
 
   return (
@@ -281,6 +309,33 @@ export function CoiExtractionReview({ item }: { item: ReviewItem }) {
       <div className="flex flex-col gap-6">
         <CoiDocumentReading data={proposal} />
         {!needsWholeDocumentReview(proposal) && <>
+        {item.status === 'Open' && (
+          <section className="rounded-md border bg-card p-4">
+            <h2 className="font-semibold text-sm">Saved matching</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Recheck only the saved extraction against the eligible Stage 1 Businesses. It does not read the PDF or request AI.
+            </p>
+            {proposal.remainingMatchingIssues?.map(issue => (
+              <p key={issue} className="mt-2 text-xs text-muted-foreground">{issue}</p>
+            ))}
+            {proposal.carrierAssociations?.map(association => (
+              <p key={association.policyIndex} className="mt-2 text-xs text-muted-foreground">
+                Policy {association.policyIndex + 1}: blank insurer letter; inferred from sole roster entry
+                {' '}({association.roster.letter}: {association.roster.carrier}).
+              </p>
+            ))}
+            <Button
+              className="mt-3"
+              size="sm"
+              variant="outline"
+              onClick={() => void recheck()}
+              disabled={recheckMatching.isPending}
+              data-testid="recheck-coi-matching"
+            >
+              {recheckMatching.isPending ? 'Rechecking matching…' : 'Recheck matching'}
+            </Button>
+          </section>
+        )}
         {item.status === 'Open' && (
           <section className="rounded-md border bg-card p-5">
             <h2 className="font-semibold mb-3">Select Vendor (Returned Business)</h2>

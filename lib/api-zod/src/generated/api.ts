@@ -219,6 +219,17 @@ export const approveCoiExtractionReviewBodyCorrectedExtractionIssueDateRegExp = 
 
 export const approveCoiExtractionReviewBodyCorrectedExtractionInsurersMax = 20;
 
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemLetterRegExp = new RegExp('^[A-Z]$');
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemEvidencePageMax = 25;
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemEvidencePageMultipleOf = 1;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemEvidenceTextMax = 500;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterMax = 20;
+
+
 
 
 
@@ -278,15 +289,25 @@ export const ApproveCoiExtractionReviewBody = zod.object({
   "producerName": zod.string().min(1).nullable(),
   "issueDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionIssueDateRegExp).nullable(),
   "insurers": zod.array(zod.string().min(1)).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurersMax),
+  "insurerRoster": zod.array(zod.object({
+  "letter": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemLetterRegExp),
+  "carrier": zod.string().min(1),
+  "naic": zod.string().min(1).nullable(),
+  "evidence": zod.object({
+  "page": zod.number().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemEvidencePageMax).multipleOf(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemEvidencePageMultipleOf),
+  "text": zod.string().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemEvidenceTextMax)
+})
+})).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterMax).optional(),
   "policies": zod.array(zod.object({
   "coverage": zod.string().min(1).nullable(),
   "carrier": zod.string().min(1).nullable(),
   "carrierIdentifier": zod.string().min(1).nullable(),
+  "insurerLetter": zod.string().min(1).nullish(),
   "policyNumber": zod.string().min(1).nullable(),
   "effectiveDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEffectiveDateRegExp).nullable(),
   "expirationDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemExpirationDateRegExp).nullable(),
   "formBasis": zod.string().min(1).nullable(),
-  "sourceRowToken": zod.string().uuid().optional(),
+  "sourceRowToken": zod.string().optional().describe('Opaque server-issued source row binding. Preserve unchanged on correction.'),
   "limits": zod.array(zod.object({
   "type": zod.string().min(1),
   "amount": zod.number().min(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemLimitsItemAmountMin).nullable(),
@@ -349,6 +370,38 @@ export const RejectCoiExtractionReviewBody = zod.object({
 })
 
 export const RejectCoiExtractionReviewResponse = zod.object({
+  "id": zod.string().describe('Permanent review item ID'),
+  "reviewType": zod.string(),
+  "idempotencyKey": zod.string(),
+  "processingJobId": zod.string().nullable(),
+  "relatedRecordType": zod.string().nullable(),
+  "relatedRecordId": zod.string().nullable(),
+  "summary": zod.string(),
+  "proposedData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "status": zod.enum(['Open', 'Approved', 'Rejected', 'Resolved']),
+  "resolutionNotes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * Reuses only the stored extraction and current source relationships to recheck insurer and Business matching. It does not render files, call AI, retry extraction, or resume other work.
+ * @summary Recheck saved COI matching
+ */
+
+
+
+export const RecheckCoiExtractionMatchingParams = zod.object({
+  "id": zod.coerce.string().min(1)
+})
+
+export const RecheckCoiExtractionMatchingBody = zod.object({
+  "confirmed": zod.boolean()
+})
+
+export const RecheckCoiExtractionMatchingResponse = zod.object({
   "id": zod.string().describe('Permanent review item ID'),
   "reviewType": zod.string(),
   "idempotencyKey": zod.string(),
@@ -2008,6 +2061,7 @@ export const ListCoiRecordsResponseItem = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -2057,6 +2111,7 @@ export const CreateCoiRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -2093,6 +2148,7 @@ export const GetCoiRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -2145,6 +2201,7 @@ export const UpdateCoiRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -2181,6 +2238,7 @@ export const ListReturnedBusinessRecordCoiRecordsResponseItem = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -5986,6 +6044,7 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6045,6 +6104,7 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6070,6 +6130,7 @@ export const CreateCommercialRiskProfileResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -6274,6 +6335,7 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6333,6 +6395,7 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6358,6 +6421,7 @@ export const GetCommercialRiskProfileResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -6570,6 +6634,7 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6629,6 +6694,7 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6654,6 +6720,7 @@ export const UpdateCommercialRiskProfileResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -6877,6 +6944,7 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6936,6 +7004,7 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -6961,6 +7030,7 @@ export const UpsertCommercialRiskProfileInsuranceInformationResponse = zod.objec
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -7181,6 +7251,7 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -7240,6 +7311,7 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -7265,6 +7337,7 @@ export const CreateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -7489,6 +7562,7 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -7548,6 +7622,7 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -7573,6 +7648,7 @@ export const UpdateCommercialRiskProfilePolicyRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -7782,6 +7858,7 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -7841,6 +7918,7 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -7866,6 +7944,7 @@ export const DeleteCommercialRiskProfilePolicyRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -7921,6 +8000,7 @@ export const ListCommercialRiskProfilePolicySourceReferencesResponseItem = zod.o
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -8140,6 +8220,7 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -8199,6 +8280,7 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -8224,6 +8306,7 @@ export const CreateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -8450,6 +8533,7 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -8509,6 +8593,7 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -8534,6 +8619,7 @@ export const UpdateCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -8744,6 +8830,7 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -8803,6 +8890,7 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -8828,6 +8916,7 @@ export const DeleteCommercialRiskProfilePolicySourceReferenceResponse = zod.obje
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -9047,6 +9136,7 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -9106,6 +9196,7 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -9131,6 +9222,7 @@ export const CreateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -9352,6 +9444,7 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -9411,6 +9504,7 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -9436,6 +9530,7 @@ export const UpdateCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -9647,6 +9742,7 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -9706,6 +9802,7 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -9731,6 +9828,7 @@ export const DeleteCommercialRiskProfilePolicyLimitRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -9946,6 +10044,7 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10005,6 +10104,7 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10030,6 +10130,7 @@ export const LinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.object
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -10239,6 +10340,7 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10298,6 +10400,7 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10323,6 +10426,7 @@ export const UnlinkCommercialRiskProfilePolicyRecordCoiRecordResponse = zod.obje
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -10535,6 +10639,7 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10594,6 +10699,7 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10619,6 +10725,7 @@ export const LinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.objec
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -10825,6 +10932,7 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10884,6 +10992,7 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -10909,6 +11018,7 @@ export const UnlinkCommercialRiskProfileReturnedBusinessRecordResponse = zod.obj
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -11121,6 +11231,7 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -11180,6 +11291,7 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -11205,6 +11317,7 @@ export const LinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -11411,6 +11524,7 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -11470,6 +11584,7 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "insuredName": zod.string().describe('Insured name exactly as shown in the source evidence'),
   "certificateHolder": zod.string().nullable(),
   "certificateIssueDate": zod.string().nullable(),
+  "businessMatchMethod": zod.union([zod.literal('exact'),zod.literal('alias'),zod.literal('legal-suffix'),zod.literal(null)]).nullable().describe('Conservative matching path used for the eligible Stage 1 Business.'),
   "sourceLocation": zod.string().nullable(),
   "notes": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -11495,6 +11610,7 @@ export const UnlinkCommercialRiskProfileCoiRecordResponse = zod.object({
   "sourceLocations": zod.array(zod.string().min(1)).min(1),
   "originalValue": zod.string().min(1),
   "normalizedValue": zod.string().min(1),
+  "resolutionData": zod.record(zod.string(), zod.unknown()).nullish().describe('Server-recorded evidence when a source value was conservatively resolved rather than printed directly.'),
   "reviewStatus": zod.enum(['Extracted', 'Verified', 'Unclear', 'Rejected']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()

@@ -21,10 +21,12 @@ import {
   completeCoiCheckboxAdjudication,
   extractCoi,
   markIncompleteCoiExtraction,
+  matchCoiBusiness,
   normalizePolicyRetentionTerms,
   parseCoiProviderResponse,
   parseCoiVerificationProviderResponse,
   reconcileCoiCheckboxAudits,
+  resolveCoiInsurerAssociations,
   storedCoiAuditIssues,
   validateCorrectedCoiExtraction,
   withCoiAiAttempt,
@@ -80,6 +82,183 @@ const base = {
   uncertainFields: [],
   evidence: [{ page: 1, text: "INSURED: TEST INSURED" }],
 };
+
+test("sole-roster carrier inference preserves the observed blank insurer letter", () => {
+  const raw = CoiExtractionSchema.parse({
+    ...base,
+    insurerRoster: [{
+      letter: "B", carrier: "Non-A Mutual", naic: "12345",
+      evidence: { page: 1, text: "INSURER B: Non-A Mutual" },
+    }],
+    policies: [{
+      coverage: "Commercial General Liability", carrier: null, carrierIdentifier: null,
+      insurerLetter: null, policyNumber: "GL-1", effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01", formBasis: null, limits: [{
+        type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD",
+        evidence: { page: 1, text: "limit" },
+      }], evidence: [{ page: 1, text: "INSR LTR: blank" }],
+    }],
+    uncertainFields: ["Commercial General Liability: carrier mapping is missing or unreadable."],
+  });
+  const resolved = resolveCoiInsurerAssociations(raw);
+  assert.equal(raw.policies[0]?.carrier, null);
+  assert.equal(raw.policies[0]?.insurerLetter, null);
+  assert.equal(resolved.extraction.policies[0]?.carrier, "Non-A Mutual");
+  assert.equal(resolved.extraction.policies[0]?.carrierIdentifier, "12345");
+  assert.deepEqual(resolved.associations, [{
+    policyIndex: 0, kind: "inferred-single-insurer", originalInsurerLetter: null,
+    roster: raw.insurerRoster![0],
+  }]);
+  assert.deepEqual(resolved.extraction.uncertainFields, []);
+});
+
+test("carrier inference refuses multiple rosters and nonblank insurer letters", () => {
+  const raw = CoiExtractionSchema.parse({
+    ...base,
+    insurerRoster: [
+      { letter: "A", carrier: "One", naic: null, evidence: { page: 1, text: "A" } },
+      { letter: "B", carrier: "Two", naic: null, evidence: { page: 1, text: "B" } },
+    ],
+    policies: [{
+      coverage: "Commercial General Liability", carrier: null, carrierIdentifier: null,
+      insurerLetter: "Z", policyNumber: "GL-1", effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01", formBasis: null, limits: [{
+        type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD",
+        evidence: { page: 1, text: "limit" },
+      }], evidence: [{ page: 1, text: "INSR LTR: Z" }],
+    }],
+  });
+  const resolved = resolveCoiInsurerAssociations(raw);
+  assert.equal(resolved.extraction.policies[0]?.carrier, null);
+  assert.deepEqual(resolved.associations, []);
+});
+
+test("carrier inference fails closed on competing roster/source evidence and unsupported blank proof", () => {
+  const inferenceCandidate = CoiExtractionSchema.parse({
+    ...base,
+    insurers: ["Sole Mutual"],
+    insurerRoster: [{ letter: "A", carrier: "Sole Mutual", naic: "12345", evidence: { page: 1, text: "INSURER A: Sole Mutual" } }],
+    policies: [{
+      coverage: "Commercial General Liability", carrier: null, carrierIdentifier: null,
+      insurerLetter: null, policyNumber: "GL-1", effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01", formBasis: null, limits: [{
+        type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD", evidence: { page: 1, text: "limit" },
+      }], evidence: [{ page: 1, text: "INSR LTR: blank" }],
+    }],
+    uncertainFields: ["Commercial General Liability: carrier mapping is missing or unreadable."],
+  });
+  for (const unsafe of [
+    { ...inferenceCandidate, insurers: ["Sole Mutual", "Competing Mutual"] },
+    { ...inferenceCandidate, insurerRoster: [
+      inferenceCandidate.insurerRoster![0]!,
+      { ...inferenceCandidate.insurerRoster![0]!, carrier: "Duplicate Mutual" },
+    ] },
+    { ...inferenceCandidate, policies: [
+      inferenceCandidate.policies[0]!,
+      { ...inferenceCandidate.policies[0]!, insurerLetter: "Z", evidence: [{ page: 1, text: "INSR LTR: Z" }] },
+    ] },
+    { ...inferenceCandidate, policies: [{
+      ...inferenceCandidate.policies[0]!, evidence: [{ page: 1, text: "policy row is blank" }],
+    }] },
+  ]) {
+    const resolved = resolveCoiInsurerAssociations(CoiExtractionSchema.parse(unsafe));
+    assert.equal(resolved.extraction.policies[0]?.carrier, null);
+    assert.deepEqual(resolved.associations, []);
+  }
+});
+
+test("conflicting explicit mappings and duplicate coverage labels cannot partially save after inference", () => {
+  const roster = [{ letter: "A", carrier: "Alpha Mutual", naic: "11111", evidence: { page: 1, text: "INSURER A: Alpha Mutual" } }];
+  const policy = {
+    coverage: "Commercial General Liability", carrier: null, carrierIdentifier: null,
+    insurerLetter: null, policyNumber: "GL-1", effectiveDate: "2026-01-01",
+    expirationDate: "2027-01-01", formBasis: null, limits: [{
+      type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD", evidence: { page: 1, text: "limit" },
+    }], evidence: [{ page: 1, text: "INSR LTR: blank" }],
+  };
+  const explicitConflict = resolveCoiInsurerAssociations(CoiExtractionSchema.parse({
+    ...base, insurers: ["Alpha Mutual"], insurerRoster: roster,
+    policies: [{ ...policy, insurerLetter: "A", carrier: "Beta Mutual", carrierIdentifier: "11111", evidence: [{ page: 1, text: "INSR LTR: A" }] }],
+  }));
+  assert.equal(explicitConflict.extraction.policies[0]?.carrier, "Beta Mutual");
+  assert.match(explicitConflict.extraction.uncertainFields.join(" "), /explicit insurer-letter\/carrier\/NAIC mapping conflicts/i);
+
+  const duplicateLabel = resolveCoiInsurerAssociations(CoiExtractionSchema.parse({
+    ...base, insurers: ["Alpha Mutual"], insurerRoster: roster,
+    policies: [
+      policy,
+      { ...policy, policyNumber: "GL-2", insurerLetter: undefined, evidence: [{ page: 1, text: "policy row has no letter field" }] },
+    ],
+    uncertainFields: ["Commercial General Liability: carrier mapping is missing or unreadable."],
+  }));
+  assert.equal(duplicateLabel.associations.length, 1);
+  assert.equal(duplicateLabel.extraction.policies[0]?.carrier, "Alpha Mutual");
+  assert.equal(duplicateLabel.extraction.policies[1]?.carrier, null);
+  assert.match(duplicateLabel.extraction.uncertainFields.join(" "), /carrier mapping is missing or unreadable/i);
+});
+
+function matcherExecutor(...results: unknown[]) {
+  let index = 0;
+  return {
+    select: () => {
+      const query = {
+        from: () => query,
+        where: () => Promise.resolve(results[index++]),
+      };
+      return query;
+    },
+  } as never;
+}
+
+test("Business matcher preserves exact and alias precedence and only permits unambiguous suffix differences", async () => {
+  const candidates = [
+    { returnedBusinessRecordId: "REC-EXACT", companyId: "CO-EXACT", businessName: "Acme Roofing LLC", legalName: null, dbaName: null },
+    { returnedBusinessRecordId: "REC-OTHER", companyId: "CO-OTHER", businessName: "Acme", legalName: null, dbaName: null },
+  ];
+  const exact = await matchCoiBusiness(CoiExtractionSchema.parse({
+    ...base, insuredLegalName: "Acme Roofing LLC",
+  }), candidates);
+  assert.deepEqual(exact, {
+    kind: "matched",
+    match: { method: "exact", returnedBusinessRecordId: "REC-EXACT", companyId: "CO-EXACT" },
+  });
+
+  const alias = await matchCoiBusiness(CoiExtractionSchema.parse({
+    ...base, insuredLegalName: "Acme Trade Name",
+  }), [candidates[1]!], matcherExecutor([{ companyId: "CO-OTHER", name: "Acme Trade Name" }]));
+  assert.deepEqual(alias, {
+    kind: "matched",
+    match: { method: "alias", returnedBusinessRecordId: "REC-OTHER", companyId: "CO-OTHER" },
+  });
+
+  const ambiguousSuffix = await matchCoiBusiness(CoiExtractionSchema.parse({
+    ...base, insuredLegalName: "Acme LLC",
+  }), [
+    { returnedBusinessRecordId: "REC-ONE", companyId: "CO-ONE", businessName: "Acme", legalName: null, dbaName: null },
+    { returnedBusinessRecordId: "REC-TWO", companyId: "CO-TWO", businessName: "ACME", legalName: null, dbaName: null },
+  ], matcherExecutor([]));
+  assert.equal(ambiguousSuffix.kind, "ambiguous");
+
+  const meaningfulDifference = await matchCoiBusiness(CoiExtractionSchema.parse({
+    ...base, insuredLegalName: "Acme Roofing LLC",
+  }), [{ returnedBusinessRecordId: "REC-OUT", companyId: "CO-OUT", businessName: "Acme Siding", legalName: null, dbaName: null }], matcherExecutor([]));
+  assert.equal(meaningfulDifference.kind, "unmatched");
+});
+
+test("Business matcher blocks a known conflicting address but accepts a matching stored street line", async () => {
+  const extracted = CoiExtractionSchema.parse({
+    ...base, insuredLegalName: "Acme Roofing", insuredAddress: "12 Main Street",
+  });
+  const candidate = [{ returnedBusinessRecordId: "REC-ADDRESS", companyId: "CO-ADDRESS", businessName: "Acme Roofing", legalName: null, dbaName: null }];
+  const conflict = await matchCoiBusiness(extracted, candidate, matcherExecutor([
+    { addressLine1: "99 Elsewhere Road", addressLine2: null, city: "Columbus", state: "OH", zipCode: "43215" },
+  ]));
+  assert.equal(conflict.kind, "unmatched");
+  const compatible = await matchCoiBusiness(extracted, candidate, matcherExecutor([
+    { addressLine1: "12 Main Street", addressLine2: null, city: "Columbus", state: "OH", zipCode: "43215" },
+  ]));
+  assert.equal(compatible.kind, "matched", JSON.stringify(compatible));
+});
 
 test("stored per-reading audits remain independently conflicting at approval", () => {
   const extraction = CoiExtractionSchema.parse({

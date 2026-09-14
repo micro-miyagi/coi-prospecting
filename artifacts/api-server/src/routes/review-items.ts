@@ -14,6 +14,9 @@ import {
   RejectCoiExtractionReviewBody,
   RejectCoiExtractionReviewParams,
   RejectCoiExtractionReviewResponse,
+  RecheckCoiExtractionMatchingBody,
+  RecheckCoiExtractionMatchingParams,
+  RecheckCoiExtractionMatchingResponse,
 } from "@workspace/api-zod";
 import { db, reviewItemsTable } from "@workspace/db";
 import { recoverStageTwoReview } from "../lib/stage-two-records-requests";
@@ -21,6 +24,7 @@ import {
   approveCoiExtractionReview,
   CoiExtractionReviewError,
   CoiExtractionSchema,
+  recheckCoiExtractionReview,
   rejectCoiExtractionReview,
 } from "../lib/coi-extraction";
 
@@ -164,6 +168,22 @@ router.post("/review-items/:id/coi-extraction/reject", async (req, res): Promise
   }
   try {
     res.json(RejectCoiExtractionReviewResponse.parse(await rejectCoiExtractionReview(params.data.id, body.data.notes)));
+  } catch (error) {
+    const handled = coiDecisionError(error);
+    res.status(handled.status).json({ error: handled.message });
+  }
+});
+
+router.post("/review-items/:id/coi-extraction/recheck-matching", async (req, res): Promise<void> => {
+  const params = RecheckCoiExtractionMatchingParams.safeParse(req.params);
+  const body = RecheckCoiExtractionMatchingBody.safeParse(req.body);
+  if (!params.success || !body.success || body.data.confirmed !== true) {
+    res.status(400).json({ error: !params.success ? params.error.message : !body.success ? body.error.message : "confirmed must be true" });
+    return;
+  }
+  try {
+    const result = await recheckCoiExtractionReview(params.data.id);
+    res.json(RecheckCoiExtractionMatchingResponse.parse(responseReviewItem(result)));
   } catch (error) {
     const handled = coiDecisionError(error);
     res.status(handled.status).json({ error: handled.message });

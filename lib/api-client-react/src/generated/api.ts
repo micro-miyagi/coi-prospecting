@@ -24,6 +24,7 @@ import type {
   AutomaticStage1RecordsRequestBatchResult,
   CoiExtractionApproval,
   CoiExtractionRejection,
+  CoiMatchingRecheck,
   CoiRecord,
   CoiRecordInput,
   CoiRecordUpdate,
@@ -742,6 +743,79 @@ export const useRejectCoiExtractionReview = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getRejectCoiExtractionReviewMutationOptions(options));
+    }
+
+export const getRecheckCoiExtractionMatchingUrl = (id: string,) => {
+
+
+
+
+  return `/api/review-items/${id}/coi-extraction/recheck-matching`
+}
+
+/**
+ * Reuses only the stored extraction and current source relationships to recheck insurer and Business matching. It does not render files, call AI, retry extraction, or resume other work.
+ * @summary Recheck saved COI matching
+ */
+export const recheckCoiExtractionMatching = async (id: string,
+    coiMatchingRecheck: CoiMatchingRecheck, options?: Parameters<typeof customFetch>[1]): Promise<ReviewItem> => {
+
+  return customFetch<ReviewItem>(getRecheckCoiExtractionMatchingUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(coiMatchingRecheck)
+  }
+);}
+
+
+
+
+
+export const getRecheckCoiExtractionMatchingMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recheckCoiExtractionMatching>>, TError,{id: string;data: BodyType<CoiMatchingRecheck>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recheckCoiExtractionMatching>>, TError,{id: string;data: BodyType<CoiMatchingRecheck>}, TContext> => {
+
+const mutationKey = ['recheckCoiExtractionMatching'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recheckCoiExtractionMatching>>, {id: string;data: BodyType<CoiMatchingRecheck>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recheckCoiExtractionMatching(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecheckCoiExtractionMatchingMutationResult = NonNullable<Awaited<ReturnType<typeof recheckCoiExtractionMatching>>>
+    export type RecheckCoiExtractionMatchingMutationBody = BodyType<CoiMatchingRecheck>
+    export type RecheckCoiExtractionMatchingMutationError = ErrorType<Error>
+
+    /**
+ * @summary Recheck saved COI matching
+ */
+export const useRecheckCoiExtractionMatching = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recheckCoiExtractionMatching>>, TError,{id: string;data: BodyType<CoiMatchingRecheck>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recheckCoiExtractionMatching>>,
+        TError,
+        {id: string;data: BodyType<CoiMatchingRecheck>},
+        TContext
+      > => {
+      return useMutation(getRecheckCoiExtractionMatchingMutationOptions(options));
     }
 
 export const getListPublicEntitiesUrl = () => {

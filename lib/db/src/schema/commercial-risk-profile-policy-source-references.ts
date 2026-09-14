@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -54,6 +55,9 @@ export const commercialRiskProfilePolicySourceReferencesTable = pgTable(
     mappedProfileField: text("mapped_profile_field").notNull(),
     originalValue: text("original_value").notNull(),
     normalizedValue: text("normalized_value").notNull(),
+    // Narrow, source-bound provenance for a value resolved from a certificate
+    // roster (rather than printed directly in its policy row).
+    resolutionData: jsonb("resolution_data").$type<Record<string, unknown> | null>(),
     reviewStatus: text("review_status").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

@@ -35,3 +35,14 @@ test("grouped and unresolved-page reviews cannot enable or submit single-certifi
   assert.match(review, /including a policy number/);
   assert.match(review, /readOnly=\{sourceBoundRows\}/);
 });
+
+test("COI review exposes the stored-only matching recheck action", async () => {
+  const review = await source("./components/coi-extraction-review.tsx");
+  assert.match(review, /useRecheckCoiExtractionMatching/);
+  assert.match(review, /data: \{ confirmed: true \}/);
+  assert.match(review, /Recheck matching/);
+  assert.match(review, /does not read the PDF or request AI/i);
+  assert.match(review, /getListCoiRecordsQueryKey/);
+  assert.match(review, /proposal\?\.approvedExtraction \?\? proposal\?\.resolvedExtraction \?\? proposal\?\.extraction/);
+  assert.match(review, /\(proposal\.resolvedExtraction \?\? proposal\.extraction\)\.uncertainFields/);
+});

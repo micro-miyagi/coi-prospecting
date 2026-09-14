@@ -1,0 +1,143 @@
+Add automatic insurer and Business matching to Insurance Data Admin.
+
+Read the current code and repository instructions first. Extend the completed COI-reading system and existing saving/recovery paths. Do not rebuild them.
+
+Goal
+
+Clear COIs should populate the existing COI, policy, and Risk Profile records without an operator resolving routine insurer-letter omissions or Business-name suffix differences.
+
+Implement the rules below in ordinary code after extraction. Do not ask AI to guess the associations.
+
+1. Resolve a blank insurer letter when there is only one insurer
+
+Automatically associate a populated coverage row with the sole insurer when:
+- The complete certificate and its associated continuation pages identify exactly one insurer.
+- The coverage row’s insurer letter is genuinely blank.
+- There is no conflicting insurer information or unresolved document association.
+
+Use the actual roster entry and its letter, whether A, B, or another letter. Use its NAIC number only when that number is clearly associated with the same insurer entry.
+
+Apply this separately to each certificate. Do not use an insurer from another certificate in the same PDF.
+
+Do not apply the fallback when:
+- More than one insurer entry is present.
+- The roster or relevant pages are incomplete or unreadable.
+- An explicit letter is invalid or conflicts with other information.
+- The document contains competing carrier information.
+
+Do not assume several insurer entries are the same legal insurer merely because their names are similar.
+
+Preserve the original blank letter and original extraction. Record the resulting carrier association as inferred under the single-insurer rule, not explicitly printed or human-verified. Do not modify the original PDF.
+
+Keep enough information with the saved result to show which roster entry supported the inference. Use the smallest extension to the existing records needed to retain that distinction, not a new general-purpose tracking system.
+
+2. Match ordinary Business-name suffix differences
+
+Keep exact-name and existing-alias matching first.
+
+If those produce no match, allow a conservative legal-suffix comparison within the originating Stage 1 request’s eligible Businesses.
+
+For example:
+- Bob’s Roofing → Bob’s Roofing LLC
+- Sam’s Masonry → Sam’s Masonry LLC
+
+Handle common legal suffixes and their punctuation or spelling variants. Do not remove meaningful name words, use fuzzy similarity, or assume two explicitly different legal forms identify the same Business.
+
+Accept the fallback only when it produces one unambiguous eligible Business and there is no conflicting identity information.
+
+Do not use the fallback to break a tie between multiple exact or alias matches. Do not search the entire Business database for a similar name.
+
+Missing optional information, such as an address absent from the vendor list, should not by itself block an otherwise valid suffix-only match. Conflicting information should.
+
+Preserve the COI’s insured name and the Business’s existing name. Record how the match was made. Do not rename Businesses, merge Companies, automatically create verified aliases, or overwrite established connections.
+
+Use one shared matching implementation for new COIs and saved-review recovery.
+
+3. Apply the rules automatically to new COIs
+
+Run the insurer and Business resolution rules within the normal processing flow before deciding whether matching issues require review.
+
+When the rules resolve the associations and the remaining extraction checks pass, use the existing transaction and saving functions to create or update the COI, policies, and Risk Profile.
+
+Recalculate matching-related issues after resolution. Remove only issues that the new rules actually resolve.
+
+Do not clear unrelated uncertainty, ignore conflicting source information, bypass checkbox validation, or overwrite confirmed insurance information.
+
+Keep the current protections against duplicate records, repeated processing, and concurrent work.
+
+No additional approval should be required for a clear result that meets these rules.
+
+4. Recheck eligible saved reviews without reading the PDF again
+
+Extend the existing stored-extraction recovery function rather than building a separate recovery system.
+
+Add a small “Recheck matching” action to the existing COI review screen. This action is for previously stored results; new COIs should use the rules automatically.
+
+The action should:
+- Reuse the saved extraction and its supporting information.
+- Confirm that the original source file and request relationships still match.
+- Recalculate insurer association, Business matching, and remaining validation issues.
+- Save through the existing persistence path when everything required is resolved.
+- Otherwise update the review with the specific issues that remain.
+
+Preserve the original extraction and record the resolution separately.
+
+If an older saved result lacks the information needed to apply the current rules or validation safely, leave it in review with a clear explanation. Do not silently trust it, discard its warnings, or claim that matching alone fixes an outdated extraction.
+
+This action must not render the PDF, call AI, retry extraction jobs, create requests, send emails, or resume unrelated work. Publishing must not automatically process the existing review backlog.
+
+Repeated or concurrent use must not duplicate saved records or change an already approved result.
+
+Keep grouped-certificate and unresolved page-association cases in their existing review path. Do not add multi-certificate saving.
+
+5. Test the complete result
+
+Use the existing original Bob’s Roofing and Sam’s Masonry PDFs.
+
+In an isolated test:
+- Read the original PDFs through the current reader.
+- Leave their insurer-letter fields genuinely blank.
+- Use eligible Businesses named Bob’s Roofing and Sam’s Masonry, without preadding LLC aliases.
+- Apply the new rules without manual carrier assignment or Business selection.
+- Save the expected COIs, policies, and Risk Profiles.
+- Verify the saved names, carriers, policy numbers, dates, limits, and selections against the PDFs.
+- Verify that the blank source letters and inferred associations remain distinguishable.
+
+Also cover:
+- A sole insurer whose roster letter is not A.
+- Multiple insurers and an explicit invalid or conflicting letter.
+- Incomplete roster information and separate certificates in one file.
+- Exact and alias matches taking precedence.
+- Ambiguous suffix-only matches, meaningful name differences, and conflicting identity information.
+- A matching Business outside the originating request being excluded.
+- Eligible saved-review recovery without rendering or AI calls.
+- An incompatible older review remaining unresolved with a useful explanation.
+- Unrelated extraction uncertainty remaining in review.
+- Repeated and concurrent processing without duplicate records.
+
+Use actual PDF reading where applicable. Clearly identify any mocked external services or model responses.
+
+Run the relevant regression tests through the repository’s isolated database test setup, then workspace typecheck and the full build against the finished changes.
+
+Scope limits
+
+Keep the working renderer, structured reader, configured AI model, queue, request workflow, and original source records.
+
+Do not expand Risk Profile field mapping, change inbox timing or sending limits, add partial saving, implement fuzzy merging, or redesign the interface.
+
+Use the existing OpenAPI and code-generation process for any necessary API changes. Keep supporting schema changes small and document any required deployment step.
+
+Do not modify production records or engine settings, recheck existing production reviews, reprocess production files, send emails, or make paid AI calls during development.
+
+Do not push to GitHub or publish. Leave the completed work ready for review.
+
+Finish with
+
+- What changed and which files changed.
+- The exact conditions under which each automatic rule applies.
+- Where the original values and matching decisions are retained.
+- Test commands and final results.
+- Any deployment requirements.
+- Any remaining limitations, including older reviews that cannot safely reuse their stored extraction.
+
+Do not claim production verification based on development tests.

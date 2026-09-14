@@ -175,6 +175,11 @@ export interface CoiPolicy {
      * @minLength 1
      * @nullable
      */
+  insurerLetter?: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
   policyNumber: string | null;
   /**
      * @nullable
@@ -191,15 +196,26 @@ export interface CoiPolicy {
      * @nullable
      */
   formBasis: string | null;
-  /**
-     * Opaque server-issued source row binding.
-     */
+  /** Opaque server-issued source row binding. Preserve unchanged on correction. */
   sourceRowToken?: string;
   /** @maxItems 40 */
   limits: CoiLimit[];
   /** @maxItems 20 */
   evidence: CoiEvidence[];
 }
+
+export type CoiExtractionInsurerRosterItem = {
+  /** @pattern ^[A-Z]$ */
+  letter: string;
+  /** @minLength 1 */
+  carrier: string;
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  naic: string | null;
+  evidence: CoiEvidence;
+};
 
 export interface CoiExtraction {
   documentType: CoiExtractionDocumentType;
@@ -248,6 +264,8 @@ export interface CoiExtraction {
      * @items.minLength 1
      */
   insurers: string[];
+  /** @maxItems 20 */
+  insurerRoster?: CoiExtractionInsurerRosterItem[];
   /** @maxItems 40 */
   policies: CoiPolicy[];
   /**
@@ -274,6 +292,10 @@ export interface CoiExtractionApproval {
      * @nullable
      */
   notes?: string | null;
+}
+
+export interface CoiMatchingRecheck {
+  confirmed: boolean;
 }
 
 export interface CoiExtractionRejection {
@@ -1664,6 +1686,19 @@ export interface CoiRecordSourceFileReference {
   createdAt: string;
 }
 
+/**
+ * Conservative matching path used for the eligible Stage 1 Business.
+ * @nullable
+ */
+export type CoiRecordBusinessMatchMethod = typeof CoiRecordBusinessMatchMethod[keyof typeof CoiRecordBusinessMatchMethod] | null;
+
+
+export const CoiRecordBusinessMatchMethod = {
+  exact: 'exact',
+  alias: 'alias',
+  'legal-suffix': 'legal-suffix',
+} as const;
+
 export interface CoiRecord {
   /** Permanent COI record ID */
   id: string;
@@ -1677,6 +1712,11 @@ export interface CoiRecord {
   certificateHolder: string | null;
   /** @nullable */
   certificateIssueDate: string | null;
+  /**
+     * Conservative matching path used for the eligible Stage 1 Business.
+     * @nullable
+     */
+  businessMatchMethod: CoiRecordBusinessMatchMethod;
   /** @nullable */
   sourceLocation: string | null;
   /** @nullable */
@@ -1783,6 +1823,12 @@ export const PolicySourceReferenceReviewStatus = {
 } as const;
 
 /**
+ * Server-recorded evidence when a source value was conservatively resolved rather than printed directly.
+ * @nullable
+ */
+export type CommercialRiskProfilePolicySourceReferenceResolutionData = { [key: string]: unknown } | null;
+
+/**
  * A manual mapping between one Policy Record value and one connected Source File.
  */
 export interface CommercialRiskProfilePolicySourceReference {
@@ -1809,6 +1855,11 @@ export interface CommercialRiskProfilePolicySourceReference {
   originalValue: string;
   /** @minLength 1 */
   normalizedValue: string;
+  /**
+     * Server-recorded evidence when a source value was conservatively resolved rather than printed directly.
+     * @nullable
+     */
+  resolutionData?: CommercialRiskProfilePolicySourceReferenceResolutionData;
   reviewStatus: PolicySourceReferenceReviewStatus;
   createdAt: string;
   updatedAt: string;

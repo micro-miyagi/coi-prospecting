@@ -39,8 +39,10 @@ import {
   enqueueCoiExtraction,
   extractCoi,
   processCoiExtractionJob,
+  recheckCoiExtractionReview,
   refreshCoiExtractionReviewCandidatesForRequest,
   rejectCoiExtractionReview,
+  resolveCoiInsurerAssociations,
   type CoiExtraction,
   type CoiCheckboxAudit,
 } from "./coi-extraction";
@@ -1235,6 +1237,233 @@ test("REAL ORIGINAL PDFs through isolated review: number correction, explicit ca
   assert.equal(modelCalls, 0);
 });
 
+test("REAL ORIGINAL PDFs automatically retain blank-letter roster inference and suffix-only Business matching", async () => {
+  let modelCalls = 0;
+  coiExtractionDependencies.openaiClient = {
+    responses: { create: async () => {
+      modelCalls += 1;
+      throw new Error("Original-PDF automatic matching must not call a model");
+    } },
+  };
+  for (const [filename, insuredWithoutSuffix] of [
+    ["bobs.pdf", "Bob's Roofing"],
+    ["sams.pdf", "Sam's Masonry"],
+  ] as const) {
+    const f = await fixture();
+    const source = await addSource(f, `automatic-${filename}`);
+    await db.update(companiesTable).set({ legalName: insuredWithoutSuffix })
+      .where(eq(companiesTable.id, f.companyIds[0]!));
+    await db.update(returnedBusinessRecordsTable).set({ businessName: insuredWithoutSuffix })
+      .where(eq(returnedBusinessRecordsTable.id, f.recordIds[0]!));
+    const bytes = await readFile(originalPdfPath(filename));
+    source.sha256 = createHash("sha256").update(bytes).digest("hex");
+    source.sizeBytes = bytes.byteLength;
+    await db.update(deliverySourceFilesTable).set({
+      sha256: source.sha256, sizeBytes: source.sizeBytes,
+    }).where(eq(deliverySourceFilesTable.id, source.id));
+    const sourceReading = await extractCoi(bytes);
+    assert.equal(sourceReading.extraction.insuredLegalName, `${insuredWithoutSuffix} LLC`);
+    assert.deepEqual(sourceReading.extraction.policies.map((policy) => policy.insurerLetter), [null, null]);
+    assert.ok(sourceReading.extraction.policies.every((policy) => policy.carrier === null));
+    coiExtractionDependencies.readSourceFile = async (sourceId) => sourceId === source.id
+      ? { sourceFile: source, bytes }
+      : null;
+    coiExtractionDependencies.reserveAndExtract = async () => ({ ...sourceReading, aiAttempts: [] });
+    const result = await processCoiExtractionJob(await enqueue(source));
+    assert.ok("persisted" in result && result.persisted, JSON.stringify(result));
+    const [coi] = await db.select().from(coiRecordsTable)
+      .where(eq(coiRecordsTable.sourceFileId, source.id));
+    assert.equal(coi?.businessMatchMethod, "legal-suffix");
+    const persisted = await rowsFor(f);
+    assert.deepEqual(persisted.policies.map((policy) => ({
+      coverage: policy.coverage,
+      carrier: policy.carrier,
+      carrierIdentifier: policy.carrierIdentifier,
+      policyNumber: policy.policyNumber,
+      effectiveDate: policy.effectiveDate,
+      expirationDate: policy.expirationDate,
+      policyFormBasis: policy.policyFormBasis,
+    })), sourceReading.extraction.policies.map((policy) => ({
+      coverage: policy.coverage,
+      carrier: "Liberty Mutual",
+      carrierIdentifier: "23035",
+      policyNumber: policy.policyNumber,
+      effectiveDate: policy.effectiveDate,
+      expirationDate: policy.expirationDate,
+      policyFormBasis: policy.formBasis,
+    })));
+    assert.ok(persisted.policies[0]?.policyFormBasis?.includes("Occurrence"));
+    assert.ok(persisted.policies[0]?.policyFormBasis?.includes("Additional Insured"));
+    assert.ok(persisted.policies[1]?.policyFormBasis?.includes("Scheduled Auto"));
+    const policyIds = persisted.policies.map((policy) => policy.id);
+    const persistedLimits = await db.select().from(commercialRiskProfilePolicyLimitRecordsTable)
+      .where(inArray(commercialRiskProfilePolicyLimitRecordsTable.policyRecordId, policyIds));
+    assert.deepEqual(
+      persistedLimits.map((limit) => ({
+        type: limit.limitType, amount: limit.limitAmount, statedValue: limit.statedLimitValue, currency: limit.currency,
+      })).sort((left, right) => left.type.localeCompare(right.type)),
+      sourceReading.extraction.policies.flatMap((policy) => policy.limits.map((limit) => ({
+        type: limit.type, amount: limit.amount, statedValue: limit.statedValue, currency: limit.currency,
+      }))).sort((left, right) => left.type.localeCompare(right.type)),
+    );
+    const references = await db.select().from(commercialRiskProfilePolicySourceReferencesTable)
+      .where(and(
+        eq(commercialRiskProfilePolicySourceReferencesTable.sourceFileId, source.id),
+        inArray(commercialRiskProfilePolicySourceReferencesTable.mappedProfileField, ["Carrier", "Carrier Identifier"]),
+      ));
+    assert.ok(references.length > 0);
+    assert.ok(references.every((reference) =>
+      reference.originalValue.includes("Blank insurer letter") &&
+      (reference.resolutionData as { kind?: string } | null)?.kind === "inferred-single-insurer"
+    ));
+  }
+  assert.equal(modelCalls, 0);
+});
+
+test("saved-only recheck resolves eligible stored evidence without reading PDFs or AI, while older evidence remains open", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "saved-only-recheck");
+  const raw = extraction(`${f.prefix} insured LLC`, {
+    insurers: ["Sole Mutual"],
+    insurerRoster: [{
+      letter: "B", carrier: "Sole Mutual", naic: "12345",
+      evidence: { page: 1, text: "INSURER B: Sole Mutual" },
+    }],
+    policies: [{
+      ...extraction("").policies[0]!,
+      carrier: null, carrierIdentifier: null, insurerLetter: null, formBasis: null,
+      evidence: [{ page: 1, text: "INSR LTR: blank" }],
+    }],
+    uncertainFields: ["TEST General Liability: carrier mapping is missing or unreadable."],
+  });
+  const id = `${f.prefix}-SAVED-RECHECK`;
+  await db.insert(reviewItemsTable).values({
+    id, reviewType: "coi-extraction", idempotencyKey: `${id}-key`,
+    processingJobId: null, relatedRecordType: "delivery_source_file", relatedRecordId: source.id,
+    summary: "Stored COI awaiting matching",
+    proposedData: CoiExtractionReviewProposalSchema.parse({
+      matchingSchemaVersion: "2",
+      sourceFileId: source.id, deliveryId: source.deliveryId,
+      sourceSha256: source.sha256, sourceStorageGeneration: source.storageGeneration,
+      extraction: raw, candidates: [],
+    }),
+    status: "Open",
+  });
+  let forbiddenCalls = 0;
+  coiExtractionDependencies.readSourceFile = async () => {
+    forbiddenCalls += 1;
+    throw new Error("Stored-only recheck must not read source bytes");
+  };
+  coiExtractionDependencies.reserveAndExtract = async () => {
+    forbiddenCalls += 1;
+    throw new Error("Stored-only recheck must not extract or call AI");
+  };
+  const concurrent = await Promise.allSettled([
+    recheckCoiExtractionReview(id),
+    recheckCoiExtractionReview(id),
+  ]);
+  assert.equal(concurrent.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(concurrent.filter((result) => result.status === "rejected").length, 1);
+  const fulfilled = concurrent.find((result) => result.status === "fulfilled");
+  assert.equal(fulfilled?.status === "fulfilled" ? fulfilled.value.status : null, "Resolved");
+  assert.equal(forbiddenCalls, 0);
+  assert.equal((await rowsFor(f)).policies[0]?.carrier, "Sole Mutual");
+  assert.equal((await db.select().from(coiRecordsTable)
+    .where(eq(coiRecordsTable.sourceFileId, source.id))).length, 1);
+  assert.equal((await db.select().from(processingJobsTable)
+    .where(eq(processingJobsTable.relatedRecordId, source.id))).length, 0);
+
+  const olderId = `${f.prefix}-SAVED-OLDER`;
+  const older = {
+    ...raw,
+    insurers: [],
+    insurerRoster: undefined,
+    policies: raw.policies.map((policy) => ({
+      ...policy, carrier: "Legacy Mutual", carrierIdentifier: "99999", insurerLetter: undefined,
+    })),
+    uncertainFields: [],
+  };
+  await db.insert(reviewItemsTable).values({
+    id: olderId, reviewType: "coi-extraction", idempotencyKey: `${olderId}-key`,
+    processingJobId: null, relatedRecordType: "delivery_source_file", relatedRecordId: source.id,
+    summary: "Older stored COI",
+    proposedData: CoiExtractionReviewProposalSchema.parse({
+      sourceFileId: source.id, deliveryId: source.deliveryId,
+      sourceSha256: source.sha256, sourceStorageGeneration: source.storageGeneration,
+      extraction: older, candidates: [],
+    }),
+    status: "Open",
+  });
+  const olderResult = await recheckCoiExtractionReview(olderId);
+  assert.equal(olderResult.status, "Open");
+  assert.match(olderResult.resolutionNotes ?? "", /predates the current insurer\/matching proof schema/i);
+  const repeatedOlderResult = await recheckCoiExtractionReview(olderId);
+  assert.equal(repeatedOlderResult.status, "Open");
+  assert.match(repeatedOlderResult.resolutionNotes ?? "", /predates the current insurer\/matching proof schema/i);
+  assert.equal(await refreshCoiExtractionReviewCandidatesForRequest(f.stageOneId), 1);
+  const [olderAfterRefresh] = await db.select().from(reviewItemsTable)
+    .where(eq(reviewItemsTable.id, olderId));
+  assert.equal(olderAfterRefresh?.status, "Open");
+  assert.equal(
+    CoiExtractionReviewProposalSchema.parse(olderAfterRefresh!.proposedData).matchingSchemaVersion,
+    undefined,
+  );
+  assert.equal(forbiddenCalls, 0);
+});
+
+test("manual approval retains server-owned inferred carrier and NAIC provenance", async () => {
+  const f = await fixture();
+  const source = await addSource(f, "manual-inference-provenance");
+  const raw = extraction(`${f.prefix} insured LLC`, {
+    insurers: ["Sole Mutual"],
+    insurerRoster: [{
+      letter: "B", carrier: "Sole Mutual", naic: "12345",
+      evidence: { page: 1, text: "INSURER B: Sole Mutual" },
+    }],
+    policies: [{
+      ...extraction("").policies[0]!,
+      carrier: null, carrierIdentifier: null, insurerLetter: null, formBasis: null,
+      evidence: [{ page: 1, text: "INSR LTR: blank" }],
+    }],
+    uncertainFields: ["TEST General Liability: carrier mapping is missing or unreadable."],
+  });
+  const id = `${f.prefix}-MANUAL-INFERENCE`;
+  await db.insert(reviewItemsTable).values({
+    id, reviewType: "coi-extraction", idempotencyKey: `${id}-key`,
+    processingJobId: null, relatedRecordType: "delivery_source_file", relatedRecordId: source.id,
+    summary: "Manual COI review",
+    proposedData: CoiExtractionReviewProposalSchema.parse({
+      matchingSchemaVersion: "2",
+      sourceFileId: source.id, deliveryId: source.deliveryId,
+      sourceSha256: source.sha256, sourceStorageGeneration: source.storageGeneration,
+      extraction: raw, candidates: [],
+    }),
+    status: "Open",
+  });
+  coiExtractionDependencies.readSourceFile = async (sourceId) =>
+    sourceId === source.id ? { sourceFile: source, bytes: pdfBytes } : null;
+  const corrected = resolveCoiInsurerAssociations(raw).extraction;
+  await approveCoiExtractionReview(id, {
+    returnedBusinessRecordId: f.recordIds[0]!,
+    correctedExtraction: corrected,
+    resolvedUncertainties: raw.uncertainFields,
+    notes: "Approved with preserved server inference",
+  });
+  const refs = await db.select().from(commercialRiskProfilePolicySourceReferencesTable).where(and(
+    eq(commercialRiskProfilePolicySourceReferencesTable.sourceFileId, source.id),
+    inArray(commercialRiskProfilePolicySourceReferencesTable.mappedProfileField, ["Carrier", "Carrier Identifier"]),
+  ));
+  assert.equal(refs.length, 2);
+  assert.ok(refs.every((ref) =>
+    ref.originalValue.includes("Blank insurer letter") &&
+    (ref.resolutionData as { kind?: string } | null)?.kind === "inferred-single-insurer"
+  ));
+  const proposal = CoiExtractionReviewProposalSchema.parse((await db.select({
+    proposedData: reviewItemsTable.proposedData,
+  }).from(reviewItemsTable).where(eq(reviewItemsTable.id, id)))[0]!.proposedData);
+  assert.equal(proposal.carrierAssociations?.length, 1);
+});
+
 for (const persistencePath of ["automatic", "identity-refresh"] as const) {
 test(`${persistencePath} cannot save a clear matching extraction with a retained-reading disagreement`, async () => {
   const f = await fixture();
@@ -1287,8 +1516,9 @@ test(`${persistencePath} cannot save a clear matching extraction with a retained
     const [refreshed] = await db.select().from(reviewItemsTable)
       .where(eq(reviewItemsTable.id, review!.id));
     assert.equal(refreshed!.status, "Open");
-    assert.match(CoiExtractionReviewProposalSchema.parse(refreshed!.proposedData)
-      .extraction.uncertainFields.join(" "), /disagree/i);
+    const refreshedProposal = CoiExtractionReviewProposalSchema.parse(refreshed!.proposedData);
+    assert.deepEqual(refreshedProposal.extraction.uncertainFields, []);
+    assert.match(refreshedProposal.resolvedExtraction?.uncertainFields.join(" ") ?? "", /disagree/i);
   }
   assert.equal((await rowsFor(f)).policies.length, 0);
   assert.equal((await db.select().from(coiRecordsTable)

@@ -25,6 +25,9 @@ export const coiRecordsTable = pgTable(
     insuredName: text("insured_name").notNull(),
     certificateHolder: text("certificate_holder"),
     certificateIssueDate: date("certificate_issue_date", { mode: "string" }),
+    // The COI text is never renamed. This records only the conservative
+    // association path used to connect it to the Stage 1 Business.
+    businessMatchMethod: text("business_match_method"),
     sourceLocation: text("source_location"),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true })

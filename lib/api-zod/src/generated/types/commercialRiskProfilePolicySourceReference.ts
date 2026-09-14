@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CommercialRiskProfilePolicySourceReferenceRelatedInformationGroup } from './commercialRiskProfilePolicySourceReferenceRelatedInformationGroup';
+import type { CommercialRiskProfilePolicySourceReferenceResolutionData } from './commercialRiskProfilePolicySourceReferenceResolutionData';
 import type { PolicySourceReferenceMappedProfileField } from './policySourceReferenceMappedProfileField';
 import type { PolicySourceReferenceReviewStatus } from './policySourceReferenceReviewStatus';
 import type { SourceFile } from './sourceFile';
@@ -37,6 +38,11 @@ export interface CommercialRiskProfilePolicySourceReference {
   originalValue: string;
   /** @minLength 1 */
   normalizedValue: string;
+  /**
+     * Server-recorded evidence when a source value was conservatively resolved rather than printed directly.
+     * @nullable
+     */
+  resolutionData?: CommercialRiskProfilePolicySourceReferenceResolutionData;
   reviewStatus: PolicySourceReferenceReviewStatus;
   createdAt: Date;
   updatedAt: Date;

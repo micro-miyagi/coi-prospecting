@@ -293,6 +293,29 @@ paths:
         "400": { description: Invalid or unconfirmed decision, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: Review item not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: Review is not open COI extraction, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /review-items/{id}/coi-extraction/recheck-matching:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    post:
+      operationId: recheckCoiExtractionMatching
+      tags: [review-items]
+      summary: Recheck saved COI matching
+      description: Reuses only the stored extraction and current source relationships to recheck insurer and Business matching. It does not render files, call AI, retry extraction, or resume other work.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CoiMatchingRecheck" }
+      responses:
+        "200":
+          description: Matching was rechecked; a clear stored result may have been saved.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReviewItem" } } }
+        "400": { description: Invalid confirmation, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: Review or source was not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: Review is not an open COI review or its source relationship changed, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /public-entities:
     get:
       operationId: listPublicEntities
@@ -3428,6 +3451,11 @@ components:
           items: { type: string, minLength: 1 }
         notes: { type: ["string", "null"], maxLength: 2000 }
       required: [returnedBusinessRecordId, confirmed, correctedExtraction, resolvedUncertainties]
+    CoiMatchingRecheck:
+      type: object
+      properties:
+        confirmed: { type: boolean }
+      required: [confirmed]
     CoiEvidence:
       type: object
       additionalProperties: false
@@ -3452,6 +3480,9 @@ components:
         coverage: { type: ["string", "null"], minLength: 1 }
         carrier: { type: ["string", "null"], minLength: 1 }
         carrierIdentifier: { type: ["string", "null"], minLength: 1 }
+        insurerLetter:
+          type: ["string", "null"]
+          minLength: 1
         policyNumber: { type: ["string", "null"], minLength: 1 }
         effectiveDate:
           type: ["string", "null"]
@@ -3462,7 +3493,6 @@ components:
         formBasis: { type: ["string", "null"], minLength: 1 }
         sourceRowToken:
           type: string
-          format: uuid
           description: Opaque server-issued source row binding. Preserve unchanged on correction.
         limits:
           type: array
@@ -3495,6 +3525,18 @@ components:
           type: array
           maxItems: 20
           items: { type: string, minLength: 1 }
+        insurerRoster:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              letter: { type: string, pattern: "^[A-Z]$" }
+              carrier: { type: string, minLength: 1 }
+              naic: { type: ["string", "null"], minLength: 1 }
+              evidence: { $ref: "#/components/schemas/CoiEvidence" }
+            required: [letter, carrier, naic, evidence]
         policies:
           type: array
           maxItems: 40
@@ -5785,6 +5827,10 @@ components:
         normalizedValue:
           type: string
           minLength: 1
+        resolutionData:
+          type: ["object", "null"]
+          additionalProperties: true
+          description: Server-recorded evidence when a source value was conservatively resolved rather than printed directly.
         reviewStatus:
           $ref: "#/components/schemas/PolicySourceReferenceReviewStatus"
         createdAt:
@@ -6033,6 +6079,10 @@ components:
           type: ["string", "null"]
         certificateIssueDate:
           type: ["string", "null"]
+        businessMatchMethod:
+          type: ["string", "null"]
+          enum: [exact, alias, legal-suffix, null]
+          description: Conservative matching path used for the eligible Stage 1 Business.
         sourceLocation:
           type: ["string", "null"]
         notes:
@@ -6052,6 +6102,7 @@ components:
         - insuredName
         - certificateHolder
         - certificateIssueDate
+        - businessMatchMethod
         - sourceLocation
         - notes
         - createdAt

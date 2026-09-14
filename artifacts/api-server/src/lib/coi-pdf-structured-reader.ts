@@ -131,12 +131,12 @@ function fieldAlias(field: Pick<StructuredCoiField, "name">) {
   const name = normalized(field.name);
   // Canonical names in the supplied ACORD 25 PDFs include the stable XFA-like
   // `F[0].P1[0]` prefix and an instance suffix such as `_A[0]`.
-  return name.replace(/^f0p10/, "").replace(/[a-f]0$/, "");
+  return name.replace(/^f0p10/, "").replace(/[a-z]0$/, "");
 }
 
 function fieldLeafAlias(field: StructuredCoiField) {
   const leaf = field.name?.split(".").at(-1) ?? "";
-  return normalized(leaf).replace(/[a-f]0$/, "");
+  return normalized(leaf).replace(/[a-z]0$/, "");
 }
 
 function hasFieldAlias(field: StructuredCoiField, aliases: readonly string[]) {
@@ -378,31 +378,36 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
     if (field && clean(field.value)) extraction.evidence.push(evidence(field));
   }
 
-  const insurerByLetter = new Map<string, { carrier: string; naic: string | null }>();
+  const insurerRoster: Array<{
+    letter: string;
+    carrier: string; naic: string | null; evidence: { page: number; text: string };
+  }> = [];
   for (const field of pageFields) {
     const name = fieldAlias(field);
-    const directLetter = [..."ABCDEF"].find((item) =>
-      name === `insurer${item.toLowerCase()}` ||
-      name === `insurer${item.toLowerCase()}name` ||
-      name === `insurerfullname${item.toLowerCase()}`,
-    );
-    const instanceLetter = /_([A-F])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
+    const directLetter = /^insurer(?:fullname)?([a-z])(?:name)?$/i.exec(name)?.[1]?.toUpperCase();
+    const instanceLetter = /_([A-Z])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
     const letter = directLetter ?? (name === "insurerfullname" ? instanceLetter : undefined);
     const value = clean(field.value);
     if (letter && value) {
-      insurerByLetter.set(letter, { carrier: value, naic: null });
+      // Preserve duplicate letter rows rather than overwriting one in a Map.
+      // The downstream resolver will fail closed on conflicting/duplicate
+      // roster evidence; silently retaining the last field is unsafe.
+      insurerRoster.push({ letter, carrier: value, naic: null, evidence: evidence(field) });
       extraction.insurers.push(value);
       extraction.evidence.push(evidence(field));
     }
   }
   for (const field of pageFields) {
     if (fieldAlias(field) !== "insurernaiccode") continue;
-    const letter = /_([A-F])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
+    const letter = /_([A-Z])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
     const naic = clean(field.value);
-    const roster = letter && insurerByLetter.get(letter);
-    if (roster && naic) roster.naic = naic;
+    const matching = letter ? insurerRoster.filter((entry) => entry.letter === letter) : [];
+    // NAIC is only attributable where the letter identifies exactly one
+    // roster line. A duplicate line remains intentionally ambiguous.
+    if (matching.length === 1 && naic) matching[0]!.naic = naic;
   }
   extraction.insurers = [...new Set(extraction.insurers)];
+  extraction.insurerRoster = insurerRoster;
 
   const policyRows: Array<{
     policy: CoiExtraction["policies"][number];
@@ -418,7 +423,16 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
     const policyNumber = firstField(rowFields, ["policynumber", "policyno", "policynum", "policy", "policygeneralliabilitypolicynumberidentifier", "policyautomobileliabilitypolicynumberidentifier", "policyumbrellaliabilitypolicynumberidentifier", "policyworkerscompensationpolicynumberidentifier"]);
     const effective = firstField(rowFields, ["effectivedate", "effective", "effdate", "policygeneralliabilityeffectivedate", "policyautomobileliabilityeffectivedate", "policyumbrellaliabilityeffectivedate", "policyworkerscompensationeffectivedate"]);
     const expiration = firstField(rowFields, ["expirationdate", "expiration", "expirydate", "expiry", "expdate", "policygeneralliabilityexpirationdate", "policyautomobileliabilityexpirationdate", "policyumbrellaliabilityexpirationdate", "policyworkerscompensationexpirationdate"]);
-    const insurerLetter = firstField(rowFields, ["insurerletter", "insrltr", "carrierletter", "policygeneralliabilityinsurerlettercode", "policyautomobileliabilityinsurerlettercode", "policyumbrellaliabilityinsurerlettercode", "policyworkerscompensationinsurerlettercode"]);
+    const insurerLetterAliases = [
+      "insurerletter", "insrltr", "carrierletter",
+      "policygeneralliabilityinsurerlettercode", "generalliabilityinsurerlettercode",
+      "policyautomobileliabilityinsurerlettercode", "automobileliabilityinsurerlettercode",
+      "vehicleinsurerlettercode",
+      "policyumbrellaliabilityinsurerlettercode", "umbrellaliabilityinsurerlettercode",
+      "policyworkerscompensationinsurerlettercode", "workerscompensationinsurerlettercode",
+    ];
+    // Unlike ordinary fields, a blank INSR LTR is material source evidence.
+    const insurerLetter = rowFields.find((field) => hasFieldAlias(field, insurerLetterAliases));
     const carrier = firstField(rowFields, ["carrier", "carriername", "insurername"]);
     const directLimits: Array<{ field: StructuredCoiField; limit: CoiLimit }> = [];
     for (const { type, aliases } of limitLabels) {
@@ -454,14 +468,17 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
       ...directLimits.map((item) => item.field),
       ...rowSelections.filter((item) => item.state === "checked").map((item) => item.field),
     ]
-      .filter((field): field is StructuredCoiField => Boolean(field && clean(field.value)))
+      .filter((field): field is StructuredCoiField => Boolean(field && (
+        field === insurerLetter || clean(field.value)
+      )))
       .map((field) => evidence(field))
       .filter((item, index, values) => values.findIndex((candidate) => candidate.text === item.text) === index)
       .slice(0, 20);
     const insurerLetterValue = clean(insurerLetter?.value);
-    const roster = insurerLetterValue
-      ? insurerByLetter.get(insurerLetterValue.toUpperCase())
-      : undefined;
+    const rosterMatches = insurerLetterValue
+      ? insurerRoster.filter((entry) => entry.letter === insurerLetterValue.toUpperCase())
+      : [];
+    const roster = rosterMatches.length === 1 ? rosterMatches[0] : undefined;
     const policy = {
       coverage: definition.coverage,
       // A populated INSR LTR is an explicit row-to-roster binding. Do not
@@ -469,6 +486,7 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
       // carrier field where the form supplies it.
       carrier: clean(carrier?.value) ?? roster?.carrier ?? null,
       carrierIdentifier: roster?.naic ?? null,
+      insurerLetter: insurerLetter ? (insurerLetterValue?.toUpperCase() ?? null) : undefined,
       policyNumber: clean(policyNumber?.value) ?? null,
       effectiveDate: isoDate(clean(effective?.value) ?? null),
       expirationDate: isoDate(clean(expiration?.value) ?? null),

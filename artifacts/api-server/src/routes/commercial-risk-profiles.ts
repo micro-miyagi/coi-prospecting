@@ -282,6 +282,7 @@ const coiRecordSelection = {
   insuredName: coiRecordsTable.insuredName,
   certificateHolder: coiRecordsTable.certificateHolder,
   certificateIssueDate: coiRecordsTable.certificateIssueDate,
+  businessMatchMethod: coiRecordsTable.businessMatchMethod,
   sourceLocation: coiRecordsTable.sourceLocation,
   notes: coiRecordsTable.notes,
   createdAt: coiRecordsTable.createdAt,
@@ -312,6 +313,7 @@ const policySourceReferenceSelection = {
   originalValue: commercialRiskProfilePolicySourceReferencesTable.originalValue,
   normalizedValue:
     commercialRiskProfilePolicySourceReferencesTable.normalizedValue,
+  resolutionData: commercialRiskProfilePolicySourceReferencesTable.resolutionData,
   reviewStatus: commercialRiskProfilePolicySourceReferencesTable.reviewStatus,
   createdAt: commercialRiskProfilePolicySourceReferencesTable.createdAt,
   updatedAt: commercialRiskProfilePolicySourceReferencesTable.updatedAt,

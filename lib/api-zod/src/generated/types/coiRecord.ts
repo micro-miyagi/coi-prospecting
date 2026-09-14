@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CoiRecordBusinessMatchMethod } from './coiRecordBusinessMatchMethod';
 import type { CoiRecordReturnedBusinessReference } from './coiRecordReturnedBusinessReference';
 import type { CoiRecordSourceFileReference } from './coiRecordSourceFileReference';
 
@@ -21,6 +22,11 @@ export interface CoiRecord {
   certificateHolder: string | null;
   /** @nullable */
   certificateIssueDate: string | null;
+  /**
+     * Conservative matching path used for the eligible Stage 1 Business.
+     * @nullable
+     */
+  businessMatchMethod: CoiRecordBusinessMatchMethod;
   /** @nullable */
   sourceLocation: string | null;
   /** @nullable */

@@ -190,6 +190,10 @@ for (const fixture of originalFixtures) {
         limits: [{ type: "Combined Single Limit", amount: 1_000_000, currency: "USD" }],
       },
     ]);
+    assert.deepEqual(certificate?.extraction.insurerRoster?.map((entry) => ({
+      letter: entry.letter, carrier: entry.carrier, naic: entry.naic,
+    })), [{ letter: "A", carrier: "Liberty Mutual", naic: "23035" }]);
+    assert.deepEqual(certificate?.extraction.policies.map((policy) => policy.insurerLetter), [null, null]);
     assert.equal(auditState(document, 0, "Occurrence"), "checked");
     assert.equal(auditState(document, 0, "Claims-Made"), "unmarked");
     assert.equal(auditState(document, 0, "Additional Insured"), "checked");
@@ -394,7 +398,7 @@ test("routes a stale text appearance instead of trusting its /V", async () => {
   assert.equal(document.fields.find((field) => field.name === "Insured")?.appearanceComparison, "conflict");
 });
 
-test("maps an explicit policy insurer letter to its same-certificate roster but leaves blank letters null", async () => {
+test("preserves explicit and blank insurer letters; carrier inference is a later guarded decision", async () => {
   const zeroLimit: FixturePage = {
     text: [
       ["CERTIFICATE OF LIABILITY INSURANCE", 40, 720],
@@ -421,6 +425,7 @@ test("maps an explicit policy insurer letter to its same-certificate roster but 
   assert.equal(policy?.policyNumber, null);
   assert.equal(policy?.carrier, "Roster-Only Mutual");
   assert.equal(policy?.carrierIdentifier, null);
+  assert.equal(policy?.insurerLetter, "A");
   assert.deepEqual(policy?.limits.map((limit) => ({
     type: limit.type, amount: limit.amount, statedValue: limit.statedValue, currency: limit.currency,
   })), [{
@@ -435,6 +440,7 @@ test("maps an explicit policy insurer letter to its same-certificate roster but 
   const withoutLetter = await readStructuredCoiPdf(fixturePdf([blankLetter]));
   assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.carrier, null);
   assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.carrierIdentifier, null);
+  assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.insurerLetter, null);
 });
 
 test("identifies actual raster-only PDF pages as unknown, not blank", async () => {

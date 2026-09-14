@@ -28,6 +28,11 @@ export interface CoiPolicy {
      * @minLength 1
      * @nullable
      */
+  insurerLetter?: string | null;
+  /**
+     * @minLength 1
+     * @nullable
+     */
   policyNumber: string | null;
   /**
      * @nullable
@@ -44,9 +49,7 @@ export interface CoiPolicy {
      * @nullable
      */
   formBasis: string | null;
-  /**
-     * Opaque server-issued source row binding.
-     */
+  /** Opaque server-issued source row binding. Preserve unchanged on correction. */
   sourceRowToken?: string;
   /** @maxItems 40 */
   limits: CoiLimit[];
