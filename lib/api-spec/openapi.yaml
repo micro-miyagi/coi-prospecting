@@ -3483,6 +3483,13 @@ components:
         insurerLetter:
           type: ["string", "null"]
           minLength: 1
+        insurerLetterObservation:
+          type: object
+          additionalProperties: false
+          properties:
+            state: { type: string, enum: [blank, present, unreadable, unknown] }
+            evidence: { $ref: "#/components/schemas/CoiEvidence" }
+          required: [state, evidence]
         policyNumber: { type: ["string", "null"], minLength: 1 }
         effectiveDate:
           type: ["string", "null"]
@@ -3537,6 +3544,17 @@ components:
               naic: { type: ["string", "null"], minLength: 1 }
               evidence: { $ref: "#/components/schemas/CoiEvidence" }
             required: [letter, carrier, naic, evidence]
+        insurerRosterObservation:
+          type: object
+          additionalProperties: false
+          properties:
+            status: { type: string, enum: [complete, unreadable, unknown] }
+            evidence:
+              type: array
+              minItems: 1
+              maxItems: 25
+              items: { $ref: "#/components/schemas/CoiEvidence" }
+          required: [status, evidence]
         policies:
           type: array
           maxItems: 40

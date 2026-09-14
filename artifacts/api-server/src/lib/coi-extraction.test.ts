@@ -83,6 +83,92 @@ const base = {
   evidence: [{ page: 1, text: "INSURED: TEST INSURED" }],
 };
 
+function soleInsurerProofFixture(options: {
+  rosterNaic?: string | null;
+  rosterStatus?: "complete" | "unreadable" | "unknown";
+  includeRosterObservation?: boolean;
+  policyState?: "blank" | "present" | "unreadable" | "unknown";
+  includePolicyObservation?: boolean;
+  policyCarrier?: string | null;
+  policyCarrierIdentifier?: string | null;
+  policyObservationPage?: number;
+  policyEvidencePage?: number;
+} = {}) {
+  const policyState = options.policyState ?? "blank";
+  const policyEvidenceText = `INSR LTR: ${policyState}`;
+  const policyObservationPage = options.policyObservationPage ?? 1;
+  const policyEvidencePage = options.policyEvidencePage ?? 1;
+  return CoiExtractionSchema.parse({
+    ...base,
+    insurers: ["Sole Mutual"],
+    insurerRoster: [{
+      letter: "A",
+      carrier: "Sole Mutual",
+      naic: options.rosterNaic ?? "12345",
+      evidence: { page: 1, text: "INSURER A: Sole Mutual" },
+    }],
+    ...(options.includeRosterObservation === false
+      ? {}
+      : {
+          insurerRosterObservation: {
+            status: options.rosterStatus ?? "complete",
+            evidence: [{ page: 1, text: `Insurer roster observation: ${options.rosterStatus ?? "complete"}.` }],
+          },
+        }),
+    policies: [{
+      coverage: "Commercial General Liability",
+      carrier: options.policyCarrier ?? null,
+      carrierIdentifier: options.policyCarrierIdentifier ?? null,
+      insurerLetter: null,
+      ...(options.includePolicyObservation === false
+        ? {}
+        : {
+            insurerLetterObservation: {
+              state: policyState,
+              evidence: { page: policyObservationPage, text: policyEvidenceText },
+            },
+          }),
+      policyNumber: "GL-1",
+      effectiveDate: "2026-01-01",
+      expirationDate: "2027-01-01",
+      formBasis: null,
+      limits: [{
+        type: "Each Occurrence",
+        amount: 1,
+        statedValue: null,
+        currency: "USD",
+        evidence: { page: 1, text: "limit" },
+      }],
+      evidence: [{ page: policyEvidencePage, text: policyEvidenceText }],
+    }],
+  });
+}
+
+function mockedVisualProviderResponse(
+  extraction: ReturnType<typeof soleInsurerProofFixture>,
+) {
+  return {
+    status: "completed",
+    output_text: JSON.stringify({
+      certificates: [{
+        id: "mocked-visual-certificate",
+        pages: [1],
+        extraction,
+        method: "visual",
+        issues: [],
+      }],
+      documentPages: [{
+        page: 1,
+        kind: "certificate",
+        certificateId: "mocked-visual-certificate",
+        evidence: "Mocked provider page inventory.",
+      }],
+      documentIssues: [],
+    }),
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+  };
+}
+
 test("sole-roster carrier inference preserves the observed blank insurer letter", () => {
   const raw = CoiExtractionSchema.parse({
     ...base,
@@ -90,13 +176,22 @@ test("sole-roster carrier inference preserves the observed blank insurer letter"
       letter: "B", carrier: "Non-A Mutual", naic: "12345",
       evidence: { page: 1, text: "INSURER B: Non-A Mutual" },
     }],
+    insurerRosterObservation: {
+      status: "complete",
+      evidence: [{ page: 1, text: "Complete insurer roster: INSURER B: Non-A Mutual" }],
+    },
     policies: [{
       coverage: "Commercial General Liability", carrier: null, carrierIdentifier: null,
       insurerLetter: null, policyNumber: "GL-1", effectiveDate: "2026-01-01",
       expirationDate: "2027-01-01", formBasis: null, limits: [{
         type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD",
         evidence: { page: 1, text: "limit" },
-      }], evidence: [{ page: 1, text: "INSR LTR: blank" }],
+      }],
+      insurerLetterObservation: {
+        state: "blank",
+        evidence: { page: 1, text: "INSR LTR: blank" },
+      },
+      evidence: [{ page: 1, text: "INSR LTR: blank" }],
     }],
     uncertainFields: ["Commercial General Liability: carrier mapping is missing or unreadable."],
   });
@@ -112,6 +207,106 @@ test("sole-roster carrier inference preserves the observed blank insurer letter"
   assert.deepEqual(resolved.extraction.uncertainFields, []);
 });
 
+test("carrier inference distinguishes bare, observed blank, unreadable, and null letter observations", () => {
+  const bare = resolveCoiInsurerAssociations(
+    soleInsurerProofFixture({ includePolicyObservation: false }),
+  );
+  assert.equal(bare.extraction.policies[0]?.carrier, null);
+  assert.deepEqual(bare.associations, []);
+
+  const omittedLetter = soleInsurerProofFixture();
+  const omittedLetterResolved = resolveCoiInsurerAssociations(
+    CoiExtractionSchema.parse({
+      ...omittedLetter,
+      policies: [{
+        ...omittedLetter.policies[0]!,
+        insurerLetter: undefined,
+      }],
+    }),
+  );
+  assert.equal(omittedLetterResolved.extraction.policies[0]?.carrier, null);
+  assert.deepEqual(omittedLetterResolved.associations, []);
+
+  const observedBlank = resolveCoiInsurerAssociations(soleInsurerProofFixture());
+  assert.equal(observedBlank.extraction.policies[0]?.carrier, "Sole Mutual");
+  assert.deepEqual(observedBlank.associations, [{
+    policyIndex: 0,
+    kind: "inferred-single-insurer",
+    originalInsurerLetter: null,
+    roster: observedBlank.extraction.insurerRoster![0],
+  }]);
+
+  const unreadable = resolveCoiInsurerAssociations(
+    soleInsurerProofFixture({ policyState: "unreadable" }),
+  );
+  assert.equal(unreadable.extraction.policies[0]?.carrier, null);
+  assert.deepEqual(unreadable.associations, []);
+
+  const wrongPage = resolveCoiInsurerAssociations(
+    soleInsurerProofFixture({ policyObservationPage: 1, policyEvidencePage: 2 }),
+  );
+  assert.equal(wrongPage.extraction.policies[0]?.carrier, null);
+  assert.deepEqual(wrongPage.associations, []);
+
+  const nullObservation = CoiExtractionSchema.safeParse({
+    ...soleInsurerProofFixture(),
+    policies: [{
+      ...soleInsurerProofFixture().policies[0]!,
+      insurerLetterObservation: null,
+    }],
+  });
+  assert.equal(nullObservation.success, false, "null is not a valid letter observation");
+});
+
+test("carrier inference requires a complete insurer roster observation", () => {
+  const complete = resolveCoiInsurerAssociations(soleInsurerProofFixture());
+  assert.equal(complete.extraction.policies[0]?.carrier, "Sole Mutual");
+
+  for (const status of ["unknown", "unreadable"] as const) {
+    const unresolved = resolveCoiInsurerAssociations(
+      soleInsurerProofFixture({ rosterStatus: status }),
+    );
+    assert.equal(unresolved.extraction.policies[0]?.carrier, null, `${status} roster cannot infer`);
+    assert.deepEqual(unresolved.associations, []);
+  }
+
+  const incomplete = resolveCoiInsurerAssociations(
+    soleInsurerProofFixture({ includeRosterObservation: false }),
+  );
+  assert.equal(incomplete.extraction.policies[0]?.carrier, null);
+  assert.deepEqual(incomplete.associations, []);
+});
+
+test("letterless competing carrier and NAIC source values block sole-insurer inference", () => {
+  const competingCarrier = resolveCoiInsurerAssociations(
+    soleInsurerProofFixture({
+      policyCarrier: "Competing Mutual",
+      policyCarrierIdentifier: "12345",
+    }),
+  );
+  assert.equal(competingCarrier.extraction.policies[0]?.carrier, "Competing Mutual");
+  assert.equal(competingCarrier.extraction.policies[0]?.carrierIdentifier, "12345");
+  assert.deepEqual(competingCarrier.associations, []);
+  assert.match(
+    competingCarrier.extraction.uncertainFields.join(" "),
+    /explicit insurer-letter\/carrier\/NAIC mapping conflicts/i,
+  );
+
+  const competingNaic = resolveCoiInsurerAssociations(
+    soleInsurerProofFixture({
+      rosterNaic: null,
+      policyCarrierIdentifier: "99999",
+    }),
+  );
+  assert.equal(competingNaic.extraction.policies[0]?.carrier, null);
+  assert.equal(competingNaic.extraction.policies[0]?.carrierIdentifier, "99999");
+  assert.deepEqual(competingNaic.associations, []);
+  assert.match(
+    competingNaic.extraction.uncertainFields.join(" "),
+    /explicit insurer-letter\/carrier\/NAIC mapping conflicts/i,
+  );
+});
+
 test("carrier inference refuses multiple rosters and nonblank insurer letters", () => {
   const raw = CoiExtractionSchema.parse({
     ...base,
@@ -119,13 +314,22 @@ test("carrier inference refuses multiple rosters and nonblank insurer letters", 
       { letter: "A", carrier: "One", naic: null, evidence: { page: 1, text: "A" } },
       { letter: "B", carrier: "Two", naic: null, evidence: { page: 1, text: "B" } },
     ],
+    insurerRosterObservation: {
+      status: "complete",
+      evidence: [{ page: 1, text: "Complete insurer roster: INSURER A and INSURER B." }],
+    },
     policies: [{
       coverage: "Commercial General Liability", carrier: null, carrierIdentifier: null,
       insurerLetter: "Z", policyNumber: "GL-1", effectiveDate: "2026-01-01",
       expirationDate: "2027-01-01", formBasis: null, limits: [{
         type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD",
         evidence: { page: 1, text: "limit" },
-      }], evidence: [{ page: 1, text: "INSR LTR: Z" }],
+      }],
+      insurerLetterObservation: {
+        state: "present",
+        evidence: { page: 1, text: "INSR LTR: Z" },
+      },
+      evidence: [{ page: 1, text: "INSR LTR: Z" }],
     }],
   });
   const resolved = resolveCoiInsurerAssociations(raw);
@@ -138,12 +342,21 @@ test("carrier inference fails closed on competing roster/source evidence and uns
     ...base,
     insurers: ["Sole Mutual"],
     insurerRoster: [{ letter: "A", carrier: "Sole Mutual", naic: "12345", evidence: { page: 1, text: "INSURER A: Sole Mutual" } }],
+    insurerRosterObservation: {
+      status: "complete",
+      evidence: [{ page: 1, text: "Complete insurer roster: INSURER A: Sole Mutual" }],
+    },
     policies: [{
       coverage: "Commercial General Liability", carrier: null, carrierIdentifier: null,
       insurerLetter: null, policyNumber: "GL-1", effectiveDate: "2026-01-01",
       expirationDate: "2027-01-01", formBasis: null, limits: [{
         type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD", evidence: { page: 1, text: "limit" },
-      }], evidence: [{ page: 1, text: "INSR LTR: blank" }],
+      }],
+      insurerLetterObservation: {
+        state: "blank",
+        evidence: { page: 1, text: "INSR LTR: blank" },
+      },
+      evidence: [{ page: 1, text: "INSR LTR: blank" }],
     }],
     uncertainFields: ["Commercial General Liability: carrier mapping is missing or unreadable."],
   });
@@ -155,7 +368,15 @@ test("carrier inference fails closed on competing roster/source evidence and uns
     ] },
     { ...inferenceCandidate, policies: [
       inferenceCandidate.policies[0]!,
-      { ...inferenceCandidate.policies[0]!, insurerLetter: "Z", evidence: [{ page: 1, text: "INSR LTR: Z" }] },
+      {
+        ...inferenceCandidate.policies[0]!,
+        insurerLetter: "Z",
+        insurerLetterObservation: {
+          state: "present",
+          evidence: { page: 1, text: "INSR LTR: Z" },
+        },
+        evidence: [{ page: 1, text: "INSR LTR: Z" }],
+      },
     ] },
     { ...inferenceCandidate, policies: [{
       ...inferenceCandidate.policies[0]!, evidence: [{ page: 1, text: "policy row is blank" }],
@@ -174,20 +395,49 @@ test("conflicting explicit mappings and duplicate coverage labels cannot partial
     insurerLetter: null, policyNumber: "GL-1", effectiveDate: "2026-01-01",
     expirationDate: "2027-01-01", formBasis: null, limits: [{
       type: "Each Occurrence", amount: 1, statedValue: null, currency: "USD", evidence: { page: 1, text: "limit" },
-    }], evidence: [{ page: 1, text: "INSR LTR: blank" }],
+    }],
+    insurerLetterObservation: {
+      state: "blank",
+      evidence: { page: 1, text: "INSR LTR: blank" },
+    },
+    evidence: [{ page: 1, text: "INSR LTR: blank" }],
   };
   const explicitConflict = resolveCoiInsurerAssociations(CoiExtractionSchema.parse({
     ...base, insurers: ["Alpha Mutual"], insurerRoster: roster,
-    policies: [{ ...policy, insurerLetter: "A", carrier: "Beta Mutual", carrierIdentifier: "11111", evidence: [{ page: 1, text: "INSR LTR: A" }] }],
+    insurerRosterObservation: {
+      status: "complete",
+      evidence: [{ page: 1, text: "Complete insurer roster: INSURER A: Alpha Mutual" }],
+    },
+    policies: [{
+      ...policy,
+      insurerLetter: "A",
+      insurerLetterObservation: {
+        state: "present",
+        evidence: { page: 1, text: "INSR LTR: A" },
+      },
+      carrier: "Beta Mutual",
+      carrierIdentifier: "11111",
+      evidence: [{ page: 1, text: "INSR LTR: A" }],
+    }],
   }));
   assert.equal(explicitConflict.extraction.policies[0]?.carrier, "Beta Mutual");
   assert.match(explicitConflict.extraction.uncertainFields.join(" "), /explicit insurer-letter\/carrier\/NAIC mapping conflicts/i);
 
   const duplicateLabel = resolveCoiInsurerAssociations(CoiExtractionSchema.parse({
     ...base, insurers: ["Alpha Mutual"], insurerRoster: roster,
+    insurerRosterObservation: {
+      status: "complete",
+      evidence: [{ page: 1, text: "Complete insurer roster: INSURER A: Alpha Mutual" }],
+    },
     policies: [
       policy,
-      { ...policy, policyNumber: "GL-2", insurerLetter: undefined, evidence: [{ page: 1, text: "policy row has no letter field" }] },
+      {
+        ...policy,
+        policyNumber: "GL-2",
+        insurerLetter: undefined,
+        insurerLetterObservation: undefined,
+        evidence: [{ page: 1, text: "policy row has no letter field" }],
+      },
     ],
     uncertainFields: ["Commercial General Liability: carrier mapping is missing or unreadable."],
   }));
@@ -250,11 +500,11 @@ test("Business matcher blocks a known conflicting address but accepts a matching
     ...base, insuredLegalName: "Acme Roofing", insuredAddress: "12 Main Street",
   });
   const candidate = [{ returnedBusinessRecordId: "REC-ADDRESS", companyId: "CO-ADDRESS", businessName: "Acme Roofing", legalName: null, dbaName: null }];
-  const conflict = await matchCoiBusiness(extracted, candidate, matcherExecutor([
+  const conflict = await matchCoiBusiness(extracted, candidate, matcherExecutor([], [
     { addressLine1: "99 Elsewhere Road", addressLine2: null, city: "Columbus", state: "OH", zipCode: "43215" },
   ]));
   assert.equal(conflict.kind, "unmatched");
-  const compatible = await matchCoiBusiness(extracted, candidate, matcherExecutor([
+  const compatible = await matchCoiBusiness(extracted, candidate, matcherExecutor([], [
     { addressLine1: "12 Main Street", addressLine2: null, city: "Columbus", state: "OH", zipCode: "43215" },
   ]));
   assert.equal(compatible.kind, "matched", JSON.stringify(compatible));
@@ -1454,6 +1704,51 @@ test("visual document parsing preserves every certificate and page inventory", (
   assert.equal(parsed.certificates?.[1]?.extraction.insuredLegalName, "SECOND INSURED");
   assert.equal(parsed.documentPages?.[1]?.certificateId, "certificate-2");
   assert.equal(parsed.requiresDocumentReview, true);
+});
+
+test("MOCKED VISUAL PROVIDER RESPONSE ONLY (not a live PDF/model): insurer proof facts survive parsing and resolve", () => {
+  const source = soleInsurerProofFixture();
+  const parsed = parseCoiProviderResponse(
+    mockedVisualProviderResponse(source),
+    undefined,
+    1,
+  );
+  const visual = parsed.certificates?.[0]?.extraction;
+  assert.deepEqual(visual?.insurerRosterObservation, source.insurerRosterObservation);
+  assert.deepEqual(
+    visual?.policies[0]?.insurerLetterObservation,
+    source.policies[0]?.insurerLetterObservation,
+  );
+  assert.equal(visual?.policies[0]?.evidence[0]?.text, "INSR LTR: blank");
+
+  const resolved = resolveCoiInsurerAssociations(visual!);
+  assert.equal(resolved.extraction.policies[0]?.carrier, "Sole Mutual");
+  assert.equal(resolved.extraction.policies[0]?.carrierIdentifier, "12345");
+  assert.equal(resolved.associations.length, 1);
+});
+
+test("MOCKED VISUAL PROVIDER RESPONSE ONLY (not a live PDF/model): unresolved proof facts remain retained and fail inference", () => {
+  const source = soleInsurerProofFixture({
+    rosterStatus: "unknown",
+    policyState: "unknown",
+  });
+  const parsed = parseCoiProviderResponse(
+    mockedVisualProviderResponse(source),
+    undefined,
+    1,
+  );
+  const visual = parsed.certificates?.[0]?.extraction;
+  assert.equal(visual?.insurerRosterObservation?.status, "unknown");
+  assert.equal(visual?.policies[0]?.insurerLetterObservation?.state, "unknown");
+  assert.equal(visual?.policies[0]?.carrier, null);
+
+  const resolved = resolveCoiInsurerAssociations(visual!);
+  assert.equal(resolved.extraction.policies[0]?.carrier, null);
+  assert.deepEqual(resolved.associations, []);
+  assert.match(
+    resolved.extraction.uncertainFields.join(" "),
+    /carrier mapping is missing or unreadable/i,
+  );
 });
 
 test("visual document inventory rejects malformed page grouping without discarding extracted results", () => {

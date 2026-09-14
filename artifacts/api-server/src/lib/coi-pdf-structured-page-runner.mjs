@@ -115,6 +115,7 @@ try {
       pdfjs.OPS.constructPath,
     ].filter((operator) => Number.isInteger(operator));
     const appearanceText = new Map();
+    const appearanceHasNonTextPaint = new Set();
     let annotationId = null;
     for (let index = 0; index < operatorList.fnArray.length; index += 1) {
       const operator = operatorList.fnArray[index];
@@ -125,6 +126,12 @@ try {
         annotationId = null;
       } else if (annotationId && operator === pdfjs.OPS.showText) {
         appearanceText.set(annotationId, `${appearanceText.get(annotationId) ?? ""}${textFromShowText(args?.[0])}`);
+      } else if (annotationId &&
+        (rasterOperators.includes(operator) || vectorPaintOperators.includes(operator))) {
+        // An AP with no showText is not necessarily blank. Retain this small
+        // source fact so consumers can distinguish a verified empty text
+        // appearance from an image/path/paint AP they cannot read as text.
+        appearanceHasNonTextPaint.add(annotationId);
       }
     }
     const fields = annotations
@@ -154,6 +161,7 @@ try {
           exportValue,
           buttonValue: asText(annotation.buttonValue),
           appearanceText: renderedAppearanceText,
+          appearanceHasNonTextPaint: appearanceHasNonTextPaint.has(annotation.id),
           checkBox: annotation.checkBox === true,
           radioButton: annotation.radioButton === true,
           hasAppearance: annotation.hasAppearance === true,

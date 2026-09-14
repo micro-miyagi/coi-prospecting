@@ -8,6 +8,7 @@
 import type { CoiEvidence } from './coiEvidence';
 import type { CoiExtractionDocumentType } from './coiExtractionDocumentType';
 import type { CoiExtractionInsurerRosterItem } from './coiExtractionInsurerRosterItem';
+import type { CoiExtractionInsurerRosterObservation } from './coiExtractionInsurerRosterObservation';
 import type { CoiPolicy } from './coiPolicy';
 
 export interface CoiExtraction {
@@ -59,6 +60,7 @@ export interface CoiExtraction {
   insurers: string[];
   /** @maxItems 20 */
   insurerRoster?: CoiExtractionInsurerRosterItem[];
+  insurerRosterObservation?: CoiExtractionInsurerRosterObservation;
   /** @maxItems 40 */
   policies: CoiPolicy[];
   /**

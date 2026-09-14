@@ -11,6 +11,7 @@ type Field = {
   type?: "Tx" | "Btn";
   as?: string;
   appearanceText?: string;
+  appearancePaint?: "vector" | "raster";
   rect?: [number, number, number, number];
 };
 
@@ -50,8 +51,16 @@ function fixturePdf(pages: FixturePage[]) {
       const appearance = field.as === undefined ? "" : ` /AS /${field.as}`;
       const ft = field.type ?? "Tx";
       const encodedValue = ft === "Tx" ? `(${field.value})` : value;
-      const appearanceContents = field.appearanceText
+      const appearancePaint = field.appearancePaint === "vector"
+        ? "0 0 4 4 re f"
+        : field.appearancePaint === "raster"
+          ? "BI /W 1 /H 1 /CS /DeviceGray /BPC 1 ID\n\u0000\nEI"
+          : "";
+      const appearanceText = field.appearanceText !== undefined
         ? `BT /F1 10 Tf 0 0 Td (${field.appearanceText}) Tj ET`
+        : "";
+      const appearanceContents = appearancePaint || field.appearanceText !== undefined
+        ? `${appearancePaint}${appearancePaint && appearanceText ? "\n" : ""}${appearanceText}`
         : null;
       const appearanceId = appearanceContents
         ? add(`<< /Length ${Buffer.byteLength(appearanceContents)} /Resources << /Font << /F1 3 0 R >> >> >>\nstream\n${appearanceContents}\nendstream`)
@@ -87,6 +96,17 @@ function rasterOnlyPdf() {
   ]);
 }
 
+function completeRosterFields(carrier = "Fixture Mutual"): Field[] {
+  return [
+    { name: "InsurerA", value: carrier, appearanceText: carrier, rect: [75, 560, 300, 576] },
+    { name: "InsurerB", value: "", appearanceText: "", rect: [75, 545, 300, 559] },
+    { name: "InsurerC", value: "", appearanceText: "", rect: [75, 530, 300, 544] },
+    { name: "InsurerD", value: "", appearanceText: "", rect: [75, 515, 300, 529] },
+    { name: "InsurerE", value: "", appearanceText: "", rect: [75, 500, 300, 514] },
+    { name: "InsurerF", value: "", appearanceText: "", rect: [75, 485, 300, 499] },
+  ];
+}
+
 const certificatePage: FixturePage = {
   text: [
     ["CERTIFICATE OF LIABILITY INSURANCE", 40, 720],
@@ -96,7 +116,7 @@ const certificatePage: FixturePage = {
   ],
   fields: [
     { name: "Insured", value: "Example Roofing LLC", rect: [75, 600, 300, 616] },
-    { name: "InsurerA", value: "Example Mutual Insurance", rect: [75, 560, 300, 576] },
+    ...completeRosterFields("Example Mutual Insurance"),
     { name: "General Liability.Policy Number", value: "GL-12345", rect: [75, 395, 165, 409] },
     { name: "General Liability.Effective Date", value: "01/01/2025", rect: [75, 380, 165, 394] },
     { name: "General Liability.Expiration Date", value: "01/01/2026", rect: [170, 380, 260, 394] },
@@ -123,6 +143,7 @@ function directSelectionPage(fields: Field[], includePolicyNumber = true): Fixtu
     ],
     fields: [
       { name: "Insured", value: "Direct Evidence LLC", rect: [75, 600, 300, 616] },
+      ...completeRosterFields(),
       ...(includePolicyNumber ? [policyNumberField] : []),
       ...fields,
     ],
@@ -193,6 +214,12 @@ for (const fixture of originalFixtures) {
     assert.deepEqual(certificate?.extraction.insurerRoster?.map((entry) => ({
       letter: entry.letter, carrier: entry.carrier, naic: entry.naic,
     })), [{ letter: "A", carrier: "Liberty Mutual", naic: "23035" }]);
+    assert.equal(certificate?.extraction.insurerRosterObservation?.status, "complete");
+    assert.equal(certificate?.extraction.insurerRosterObservation?.evidence.length, 6);
+    assert.deepEqual(
+      certificate?.extraction.insurerRosterObservation?.evidence.map((item) => item.text.match(/INSURER ([A-F]):/)?.[1]),
+      ["A", "B", "C", "D", "E", "F"],
+    );
     assert.deepEqual(certificate?.extraction.policies.map((policy) => policy.insurerLetter), [null, null]);
     assert.equal(auditState(document, 0, "Occurrence"), "checked");
     assert.equal(auditState(document, 0, "Claims-Made"), "unmarked");
@@ -407,11 +434,16 @@ test("preserves explicit and blank insurer letters; carrier inference is a later
     ],
     fields: [
       { name: "Insured", value: "Zero Limit LLC", rect: [75, 600, 300, 616] },
-      { name: "InsurerA", value: "Roster-Only Mutual", rect: [75, 560, 300, 576] },
+      ...completeRosterFields("Roster-Only Mutual"),
       {
         name: "Policy General Liability Insurer Letter Code",
         value: "A",
         rect: [50, 395, 63, 409],
+      },
+      {
+        name: "General Liability.NAIC Code",
+        value: "99999",
+        rect: [50, 380, 63, 394],
       },
       {
         name: "General Liability.Each Occurrence Limit Amount",
@@ -424,8 +456,9 @@ test("preserves explicit and blank insurer letters; carrier inference is a later
   const policy = document.certificates[0]?.extraction.policies[0];
   assert.equal(policy?.policyNumber, null);
   assert.equal(policy?.carrier, "Roster-Only Mutual");
-  assert.equal(policy?.carrierIdentifier, null);
+  assert.equal(policy?.carrierIdentifier, "99999");
   assert.equal(policy?.insurerLetter, "A");
+  assert.equal(policy?.insurerLetterObservation?.state, "present");
   assert.deepEqual(policy?.limits.map((limit) => ({
     type: limit.type, amount: limit.amount, statedValue: limit.statedValue, currency: limit.currency,
   })), [{
@@ -439,8 +472,91 @@ test("preserves explicit and blank insurer letters; carrier inference is a later
     : field);
   const withoutLetter = await readStructuredCoiPdf(fixturePdf([blankLetter]));
   assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.carrier, null);
-  assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.carrierIdentifier, null);
+  assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.carrierIdentifier, "99999");
   assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.insurerLetter, null);
+  assert.equal(withoutLetter.certificates[0]?.extraction.policies[0]?.insurerLetterObservation?.state, "unreadable");
+  assert.match(
+    withoutLetter.certificates[0]?.extraction.policies[0]?.insurerLetterObservation?.evidence.text ?? "",
+    /^INSR LTR: blank;/,
+  );
+});
+
+test("does not treat one populated roster line as proof of the complete A-F roster", async () => {
+  const incomplete = directSelectionPage([], false);
+  incomplete.fields = incomplete.fields.filter((field) => field.name !== "InsurerF");
+  const document = await readStructuredCoiPdf(fixturePdf([incomplete]));
+  assert.equal(document.certificates[0]?.extraction.insurerRosterObservation?.status, "unknown");
+  assert.deepEqual(
+    document.certificates[0]?.extraction.insurerRoster?.map((entry) => entry.letter),
+    ["A"],
+  );
+  assert.equal(document.needsVisualFallback, true);
+});
+
+test("requires a retained comparable appearance before calling a blank INSR LTR blank", async () => {
+  const trustedBlank = directSelectionPage([
+    {
+      name: "Policy General Liability Insurer Letter Code",
+      value: "",
+      appearanceText: "",
+      rect: [50, 395, 63, 409],
+    },
+  ]);
+  const trusted = await readStructuredCoiPdf(fixturePdf([trustedBlank]));
+  const trustedObservation = trusted.certificates[0]?.extraction.policies[0]?.insurerLetterObservation;
+  assert.equal(trustedObservation?.state, "blank");
+  assert.match(trustedObservation?.evidence.text ?? "", /^INSR LTR: blank;/);
+  assert.equal(trusted.needsVisualFallback, false);
+
+  const ambiguousBlank = directSelectionPage([
+    {
+      name: "Policy General Liability Insurer Letter Code",
+      value: "",
+      rect: [50, 395, 63, 409],
+    },
+  ]);
+  const ambiguous = await readStructuredCoiPdf(fixturePdf([ambiguousBlank]));
+  const ambiguousObservation = ambiguous.certificates[0]?.extraction.policies[0]?.insurerLetterObservation;
+  assert.equal(ambiguousObservation?.state, "unreadable");
+  assert.match(ambiguousObservation?.evidence.text ?? "", /^INSR LTR: blank;/);
+  assert.equal(ambiguous.needsVisualFallback, true);
+});
+
+test("does not treat non-text AP paint as proof of a blank roster slot or INSR LTR", async () => {
+  for (const appearancePaint of ["vector", "raster"] as const) {
+    const painted = directSelectionPage([
+      {
+        name: "Policy General Liability Insurer Letter Code",
+        value: "",
+        appearancePaint,
+        rect: [50, 395, 63, 409],
+      },
+    ]);
+    painted.fields = painted.fields.map((field) => field.name === "InsurerB"
+      ? { ...field, appearancePaint }
+      : field);
+    const document = await readStructuredCoiPdf(fixturePdf([painted]));
+    assert.equal(
+      document.fields.find((field) => field.name === "InsurerB")?.appearanceHasNonTextPaint,
+      true,
+    );
+    assert.equal(
+      document.fields.find((field) => field.name === "Policy General Liability Insurer Letter Code")
+        ?.appearanceHasNonTextPaint,
+      true,
+    );
+    assert.equal(
+      document.certificates[0]?.extraction.insurerRosterObservation?.status,
+      "unreadable",
+      `${appearancePaint} roster AP paint must not prove blank`,
+    );
+    assert.equal(
+      document.certificates[0]?.extraction.policies[0]?.insurerLetterObservation?.state,
+      "unreadable",
+      `${appearancePaint} letter AP paint must not prove blank`,
+    );
+    assert.equal(document.needsVisualFallback, true);
+  }
 });
 
 test("identifies actual raster-only PDF pages as unknown, not blank", async () => {
@@ -459,6 +575,7 @@ test("keeps a policy-number-linked continuation separate and preserves unfamilia
   const document = await readStructuredCoiPdf(fixturePdf([certificatePage, continuation, flattened]));
   assert.deepEqual(document.certificates[0]?.pages, [1, 2]);
   assert.deepEqual(document.pages.map((page) => page.kind), ["certificate", "continuation", "unknown"]);
+  assert.equal(document.certificates[0]?.extraction.insurerRosterObservation?.status, "unknown");
   assert.equal(document.needsVisualFallback, true);
   const withoutUnknownPage = await readStructuredCoiPdf(fixturePdf([certificatePage, continuation]));
   assert.deepEqual(withoutUnknownPage.certificates[0]?.pages, [1, 2]);

@@ -229,9 +229,21 @@ export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemE
 
 export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterMax = 20;
 
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceItemPageMax = 25;
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceItemPageMultipleOf = 1;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceItemTextMax = 500;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceMax = 25;
 
 
 
+
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemInsurerLetterObservationEvidencePageMax = 25;
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemInsurerLetterObservationEvidencePageMultipleOf = 1;
+
+export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemInsurerLetterObservationEvidenceTextMax = 500;
 
 
 export const approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEffectiveDateRegExp = new RegExp('^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
@@ -298,11 +310,25 @@ export const ApproveCoiExtractionReviewBody = zod.object({
   "text": zod.string().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterItemEvidenceTextMax)
 })
 })).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterMax).optional(),
+  "insurerRosterObservation": zod.object({
+  "status": zod.enum(['complete', 'unreadable', 'unknown']),
+  "evidence": zod.array(zod.object({
+  "page": zod.number().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceItemPageMax).multipleOf(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceItemPageMultipleOf),
+  "text": zod.string().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceItemTextMax)
+})).min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionInsurerRosterObservationEvidenceMax)
+}).optional(),
   "policies": zod.array(zod.object({
   "coverage": zod.string().min(1).nullable(),
   "carrier": zod.string().min(1).nullable(),
   "carrierIdentifier": zod.string().min(1).nullable(),
   "insurerLetter": zod.string().min(1).nullish(),
+  "insurerLetterObservation": zod.object({
+  "state": zod.enum(['blank', 'present', 'unreadable', 'unknown']),
+  "evidence": zod.object({
+  "page": zod.number().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemInsurerLetterObservationEvidencePageMax).multipleOf(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemInsurerLetterObservationEvidencePageMultipleOf),
+  "text": zod.string().min(1).max(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemInsurerLetterObservationEvidenceTextMax)
+})
+}).optional(),
   "policyNumber": zod.string().min(1).nullable(),
   "effectiveDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemEffectiveDateRegExp).nullable(),
   "expirationDate": zod.string().regex(approveCoiExtractionReviewBodyCorrectedExtractionPoliciesItemExpirationDateRegExp).nullable(),

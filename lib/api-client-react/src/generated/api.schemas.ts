@@ -134,6 +134,25 @@ export interface CoiEvidence {
   text: string;
 }
 
+export type CoiExtractionInsurerRosterObservationStatus = typeof CoiExtractionInsurerRosterObservationStatus[keyof typeof CoiExtractionInsurerRosterObservationStatus];
+
+
+export const CoiExtractionInsurerRosterObservationStatus = {
+  complete: 'complete',
+  unreadable: 'unreadable',
+  unknown: 'unknown',
+} as const;
+
+export type CoiPolicyInsurerLetterObservationState = typeof CoiPolicyInsurerLetterObservationState[keyof typeof CoiPolicyInsurerLetterObservationState];
+
+
+export const CoiPolicyInsurerLetterObservationState = {
+  blank: 'blank',
+  present: 'present',
+  unreadable: 'unreadable',
+  unknown: 'unknown',
+} as const;
+
 export interface CoiLimit {
   /** @minLength 1 */
   type: string;
@@ -154,6 +173,11 @@ export interface CoiLimit {
   currency: string | null;
   evidence: CoiEvidence;
 }
+
+export type CoiPolicyInsurerLetterObservation = {
+  state: CoiPolicyInsurerLetterObservationState;
+  evidence: CoiEvidence;
+};
 
 export interface CoiPolicy {
   /**
@@ -176,6 +200,7 @@ export interface CoiPolicy {
      * @nullable
      */
   insurerLetter?: string | null;
+  insurerLetterObservation?: CoiPolicyInsurerLetterObservation;
   /**
      * @minLength 1
      * @nullable
@@ -215,6 +240,15 @@ export type CoiExtractionInsurerRosterItem = {
      */
   naic: string | null;
   evidence: CoiEvidence;
+};
+
+export type CoiExtractionInsurerRosterObservation = {
+  status: CoiExtractionInsurerRosterObservationStatus;
+  /**
+     * @minItems 1
+     * @maxItems 25
+     */
+  evidence: CoiEvidence[];
 };
 
 export interface CoiExtraction {
@@ -266,6 +300,7 @@ export interface CoiExtraction {
   insurers: string[];
   /** @maxItems 20 */
   insurerRoster?: CoiExtractionInsurerRosterItem[];
+  insurerRosterObservation?: CoiExtractionInsurerRosterObservation;
   /** @maxItems 40 */
   policies: CoiPolicy[];
   /**

@@ -24,6 +24,16 @@ export type CoiCheckboxAudit = Array<{
   evidence: { page: number; text: string };
 }>;
 
+export type StructuredInsurerRosterObservation = {
+  status: "complete" | "unreadable" | "unknown";
+  evidence: Array<{ page: number; text: string }>;
+};
+
+export type StructuredInsurerLetterObservation = {
+  state: "blank" | "present" | "unreadable" | "unknown";
+  evidence: { page: number; text: string };
+};
+
 export type StructuredCoiField = {
   id: string;
   name: string | null;
@@ -34,6 +44,7 @@ export type StructuredCoiField = {
   exportValue: string | string[] | null;
   buttonValue: string | string[] | null;
   appearanceText: string | null;
+  appearanceHasNonTextPaint: boolean;
   checkBox: boolean;
   radioButton: boolean;
   hasAppearance: boolean;
@@ -43,11 +54,20 @@ export type StructuredCoiField = {
   appearanceComparison: "consistent" | "conflict" | "unavailable" | "not-applicable";
 };
 
+type StructuredCoiPolicy = CoiExtraction["policies"][number] & {
+  insurerLetterObservation?: StructuredInsurerLetterObservation;
+};
+
+type StructuredCoiExtraction = CoiExtraction & {
+  insurerRosterObservation?: StructuredInsurerRosterObservation;
+  policies: StructuredCoiPolicy[];
+};
+
 export type StructuredCoiDocument = {
   certificates: Array<{
     id: string;
     pages: number[];
-    extraction: CoiExtraction;
+    extraction: StructuredCoiExtraction;
     checkboxAudit: CoiCheckboxAudit;
     method: "acroform";
     issues: string[];
@@ -119,7 +139,7 @@ function fieldEvidence(page: number, field: StructuredCoiField, value = clean(fi
   return `${field.name ?? "unnamed"} [field ${field.id}]${location}: ${value ?? "blank"}`.slice(0, 500);
 }
 
-function emptyExtraction(): CoiExtraction {
+function emptyExtraction(): StructuredCoiExtraction {
   return {
     documentType: "coi", insuredLegalName: null, insuredDbas: [], insuredAddress: null,
     certificateHolder: null, agencyName: null, agencyAddress: null, producerName: null,
@@ -145,6 +165,150 @@ function hasFieldAlias(field: StructuredCoiField, aliases: readonly string[]) {
 
 function firstField(fields: StructuredCoiField[], aliases: readonly string[]) {
   return fields.find((field) => hasFieldAlias(field, aliases) && clean(field.value));
+}
+
+const INSURER_ROSTER_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
+type InsurerRosterLetter = typeof INSURER_ROSTER_LETTERS[number];
+
+function insurerRosterLetter(field: Pick<StructuredCoiField, "name">): InsurerRosterLetter | null {
+  const compact = normalized(field.name);
+  // ACORD producers use several equivalent names for these six fields:
+  // InsurerA, InsurerFullName_A[0], and InsurerA_FullName[0] are all seen in
+  // otherwise identical forms. Match the semantic field, rather than relying
+  // on a populated value or on one particular XFA naming convention.
+  const match = [
+    /insurer(?:fullname|name)?([a-f])(?:fullname|name)?0?$/,
+    /insurer([a-f])(?:fullname|name)?0?$/,
+    /insurer(?:fullname|name)?0?([a-f])$/,
+  ].map((pattern) => pattern.exec(compact)).find(Boolean);
+  const letter = match?.[1]?.toUpperCase();
+  return letter && INSURER_ROSTER_LETTERS.includes(letter as InsurerRosterLetter)
+    ? letter as InsurerRosterLetter
+    : null;
+}
+
+function insurerNaicRosterLetter(field: Pick<StructuredCoiField, "name">): InsurerRosterLetter | null {
+  const compact = normalized(field.name);
+  const match = [
+    /insurer(?:fullname|name)?([a-f])(?:naic|naiccode|naicnumber)0?$/,
+    /insurer([a-f])(?:naic|naiccode|naicnumber)0?$/,
+    /insurer(?:naic|naiccode|naicnumber)([a-f])0?$/,
+    /insurer(?:fullname|name)?(?:naic|naiccode|naicnumber)0?([a-f])$/,
+  ].map((pattern) => pattern.exec(compact)).find(Boolean);
+  const letter = match?.[1]?.toUpperCase();
+  if (letter && INSURER_ROSTER_LETTERS.includes(letter as InsurerRosterLetter)) {
+    return letter as InsurerRosterLetter;
+  }
+  // The older reader supported the compact InsurerNAICCode plus an XFA
+  // instance suffix. Retain that exact form while adding the semantic forms
+  // above.
+  if (fieldAlias(field) === "insurernaiccode") {
+    const suffix = /_([A-F])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
+    return suffix && INSURER_ROSTER_LETTERS.includes(suffix as InsurerRosterLetter)
+      ? suffix as InsurerRosterLetter
+      : null;
+  }
+  return null;
+}
+
+function rosterFieldAppearanceIsReadable(field: StructuredCoiField) {
+  if (field.vAndAppearanceConflict || field.appearanceComparison === "conflict") return false;
+  const value = clean(field.value);
+  if (value) {
+    // A populated roster name must have a directly comparable rendered
+    // appearance. A /V-only widget is not enough to prove what was visible.
+    return field.appearanceComparison === "consistent";
+  }
+  // PDF.js reports an empty text-only appearance stream as unavailable because
+  // it has no glyphs to compare. Its retained AP plus an empty /V is direct
+  // proof of a blank slot only when the runner saw no non-text paint; a widget
+  // without an AP (or with an image/path AP) cannot prove intentional blankness.
+  return field.hasAppearance && !field.appearanceHasNonTextPaint && field.appearanceText === null &&
+    (field.rawV === null || clean(field.rawV) === null);
+}
+
+function rosterEvidence(page: number, letter: InsurerRosterLetter, field: StructuredCoiField) {
+  const value = clean(field.value) ?? "blank";
+  return {
+    page,
+    text: `INSURER ${letter}: ${value}; ${fieldEvidence(page, field, value)}; appearance ${
+      field.appearanceComparison
+    }${field.appearanceHasNonTextPaint ? "; non-text paint" : ""}${
+      field.vAndAppearanceConflict ? "; conflict" : ""
+    }`.slice(0, 500),
+  };
+}
+
+function insurerRosterObservation(
+  page: RunnerPage,
+  pageFields: StructuredCoiField[],
+): StructuredInsurerRosterObservation {
+  const fieldsByLetter = new Map<InsurerRosterLetter, StructuredCoiField[]>();
+  for (const field of pageFields) {
+    const letter = insurerRosterLetter(field);
+    if (!letter) continue;
+    const fields = fieldsByLetter.get(letter) ?? [];
+    fields.push(field);
+    fieldsByLetter.set(letter, fields);
+  }
+
+  const evidence = INSURER_ROSTER_LETTERS.flatMap((letter) => {
+    const fields = fieldsByLetter.get(letter) ?? [];
+    return fields.map((field) => rosterEvidence(page.page, letter, field));
+  });
+  if (!evidence.length) {
+    evidence.push({
+      page: page.page,
+      text: "Insurer roster A-F fields were not directly retained; visual read required.".slice(0, 500),
+    });
+  }
+  const missing = INSURER_ROSTER_LETTERS.filter((letter) => !fieldsByLetter.has(letter));
+  const duplicate = INSURER_ROSTER_LETTERS.some((letter) => (fieldsByLetter.get(letter)?.length ?? 0) > 1);
+  if (missing.length || duplicate) {
+    return { status: "unknown", evidence };
+  }
+  if (INSURER_ROSTER_LETTERS.some((letter) => !rosterFieldAppearanceIsReadable(fieldsByLetter.get(letter)![0]!))) {
+    return { status: "unreadable", evidence };
+  }
+  return { status: "complete", evidence };
+}
+
+function insurerLetterEvidence(page: number, field: StructuredCoiField) {
+  const value = clean(field.value);
+  const original = fieldEvidence(page, field, value ?? "blank");
+  const observed = value ?? "blank";
+  return `INSR LTR: ${observed}; ${original}; /V=${field.rawV ?? "null"}; appearance=${
+    field.appearanceText ?? "blank"
+  }; comparison=${field.appearanceComparison}${field.appearanceHasNonTextPaint ? "; non-text paint" : ""}${
+    field.vAndAppearanceConflict ? "; conflict" : ""
+  }`.slice(0, 500);
+}
+
+function insurerLetterObservation(
+  page: number,
+  field: StructuredCoiField,
+): StructuredInsurerLetterObservation {
+  const value = clean(field.value);
+  const evidence = { page, text: insurerLetterEvidence(page, field) };
+  if (field.vAndAppearanceConflict || field.appearanceComparison === "conflict") {
+    return { state: "unreadable", evidence };
+  }
+  if (value) {
+    // A populated direct value is readable when its appearance agrees, or
+    // when the widget has no appearance at all (there is no contrary visual
+    // source). An unavailable appearance is not safe to call present.
+    return {
+      state: field.appearanceComparison === "consistent" ||
+        field.appearanceComparison === "not-applicable"
+        ? "present"
+        : "unreadable",
+      evidence,
+    };
+  }
+  const blankIsObserved = field.hasAppearance && !field.appearanceHasNonTextPaint &&
+    field.appearanceText === null &&
+    (field.rawV === null || clean(field.rawV) === null);
+  return { state: blankIsObserved ? "blank" : "unreadable", evidence };
 }
 
 const coverageDefinitions = [
@@ -383,10 +547,7 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
     carrier: string; naic: string | null; evidence: { page: number; text: string };
   }> = [];
   for (const field of pageFields) {
-    const name = fieldAlias(field);
-    const directLetter = /^insurer(?:fullname)?([a-z])(?:name)?$/i.exec(name)?.[1]?.toUpperCase();
-    const instanceLetter = /_([A-Z])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
-    const letter = directLetter ?? (name === "insurerfullname" ? instanceLetter : undefined);
+    const letter = insurerRosterLetter(field);
     const value = clean(field.value);
     if (letter && value) {
       // Preserve duplicate letter rows rather than overwriting one in a Map.
@@ -398,16 +559,18 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
     }
   }
   for (const field of pageFields) {
-    if (fieldAlias(field) !== "insurernaiccode") continue;
-    const letter = /_([A-Z])\[\d+\]$/i.exec(field.name ?? "")?.[1]?.toUpperCase();
+    const letter = insurerNaicRosterLetter(field);
+    if (!letter) continue;
     const naic = clean(field.value);
-    const matching = letter ? insurerRoster.filter((entry) => entry.letter === letter) : [];
+    const matching = insurerRoster.filter((entry) => entry.letter === letter);
     // NAIC is only attributable where the letter identifies exactly one
     // roster line. A duplicate line remains intentionally ambiguous.
     if (matching.length === 1 && naic) matching[0]!.naic = naic;
   }
   extraction.insurers = [...new Set(extraction.insurers)];
   extraction.insurerRoster = insurerRoster;
+  const rosterObservation = insurerRosterObservation(page, pageFields);
+  extraction.insurerRosterObservation = rosterObservation;
 
   const policyRows: Array<{
     policy: CoiExtraction["policies"][number];
@@ -434,6 +597,19 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
     // Unlike ordinary fields, a blank INSR LTR is material source evidence.
     const insurerLetter = rowFields.find((field) => hasFieldAlias(field, insurerLetterAliases));
     const carrier = firstField(rowFields, ["carrier", "carriername", "insurername"]);
+    const directNaic = firstField(rowFields, [
+      "naic", "naiccode", "naicnumber", "naicidentifier",
+      "carriernaic", "carriernaiccode",
+      "policynaic", "policynaiccode",
+      "generalliabilitynaic", "generalliabilitynaiccode",
+      "automobileliabilitynaic", "automobileliabilitynaiccode",
+      "umbrellaliabilitynaic", "umbrellaliabilitynaiccode",
+      "workerscompensationnaic", "workerscompensationnaiccode",
+      "policygeneralliabilitynaiccode", "policygeneralliabilityinsurernaiccode",
+      "policyautomobileliabilitynaiccode", "policyautomobileliabilityinsurernaiccode",
+      "policyumbrellaliabilitynaiccode", "policyumbrellaliabilityinsurernaiccode",
+      "policyworkerscompensationnaiccode", "policyworkerscompensationinsurernaiccode",
+    ]);
     const directLimits: Array<{ field: StructuredCoiField; limit: CoiLimit }> = [];
     for (const { type, aliases } of limitLabels) {
       const limitField = rowFields.find((field) => hasFieldAlias(field, aliases) && clean(field.value));
@@ -463,8 +639,11 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
       directLimits.length > 0 ||
       rowSelections.some((item) => item.state === "checked");
     if (!populated) continue;
+    const letterObservation = insurerLetter
+      ? insurerLetterObservation(page.page, insurerLetter)
+      : undefined;
     const rowEvidence = [
-      policyNumber, effective, expiration, insurerLetter, carrier,
+      policyNumber, effective, expiration, insurerLetter, carrier, directNaic,
       ...directLimits.map((item) => item.field),
       ...rowSelections.filter((item) => item.state === "checked").map((item) => item.field),
     ]
@@ -474,19 +653,26 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
       .map((field) => evidence(field))
       .filter((item, index, values) => values.findIndex((candidate) => candidate.text === item.text) === index)
       .slice(0, 20);
+    if (letterObservation && !rowEvidence.some((item) => item.text === letterObservation.evidence.text)) {
+      if (rowEvidence.length >= 20) rowEvidence.pop();
+      rowEvidence.push(letterObservation.evidence);
+    }
     const insurerLetterValue = clean(insurerLetter?.value);
     const rosterMatches = insurerLetterValue
       ? insurerRoster.filter((entry) => entry.letter === insurerLetterValue.toUpperCase())
       : [];
     const roster = rosterMatches.length === 1 ? rosterMatches[0] : undefined;
-    const policy = {
+    const policy: StructuredCoiPolicy = {
       coverage: definition.coverage,
       // A populated INSR LTR is an explicit row-to-roster binding. Do not
       // infer one from a blank letter or roster order, and prefer a direct row
       // carrier field where the form supplies it.
       carrier: clean(carrier?.value) ?? roster?.carrier ?? null,
-      carrierIdentifier: roster?.naic ?? null,
+      // A row-level NAIC remains authoritative evidence even when INSR LTR is
+      // blank; dropping it would hide a conflict the resolver must review.
+      carrierIdentifier: clean(directNaic?.value) ?? roster?.naic ?? null,
       insurerLetter: insurerLetter ? (insurerLetterValue?.toUpperCase() ?? null) : undefined,
+      ...(letterObservation ? { insurerLetterObservation: letterObservation } : {}),
       policyNumber: clean(policyNumber?.value) ?? null,
       effectiveDate: isoDate(clean(effective?.value) ?? null),
       expirationDate: isoDate(clean(expiration?.value) ?? null),
@@ -523,6 +709,17 @@ function buildCertificate(id: string, page: RunnerPage, allFields: StructuredCoi
   }
   if (!extraction.insuredLegalName) issues.push("Recognized ACORD form has no directly readable insured field.");
   if (!extraction.policies.length) issues.push("Recognized ACORD form has no safely mapped policy rows.");
+  if (rosterObservation.status !== "complete") {
+    issues.push(`Insurer roster A-F source proof is ${rosterObservation.status}; visual fallback is required.`);
+  }
+  for (const policy of extraction.policies) {
+    if (
+      policy.insurerLetterObservation?.state === "unreadable" ||
+      policy.insurerLetterObservation?.state === "unknown"
+    ) {
+      issues.push(`Policy ${policy.coverage ?? "unknown"} has an unreadable INSR LTR field; visual fallback is required.`);
+    }
+  }
   return { id, pages: [page.page], extraction, checkboxAudit, method: "acroform" as const, issues };
 }
 
@@ -571,6 +768,33 @@ function classify(result: RunnerResult): StructuredCoiDocument {
       record.evidence = "Continuation/schedule text repeats exactly one extracted policy number.";
     }
   }
+  const visuallyUnresolvedPages = pages.filter((page) =>
+    page.kind === "unknown" || page.kind === "continuation",
+  );
+  if (visuallyUnresolvedPages.length) {
+    // A direct roster read is a document-level claim. Even when the six
+    // widgets on one certificate are perfect, an unknown or continuation page
+    // can add insurer rows or policies that the structured reader did not see.
+    // Keep certificates independent, but do not call any one of them complete
+    // until visual extraction has read those pages.
+    for (const certificate of certificates) {
+      const observation = certificate.extraction.insurerRosterObservation;
+      if (!observation || observation.status !== "complete") continue;
+      certificate.extraction.insurerRosterObservation = {
+        status: "unknown",
+        evidence: [
+          ...observation.evidence,
+          ...visuallyUnresolvedPages.map((page) => ({
+            page: page.page,
+            text: `Structured insurer roster proof blocked: page ${page.page} is ${page.kind}; visual read required.`.slice(0, 500),
+          })),
+        ].slice(0, 25),
+      };
+      certificate.issues.push(
+        "Insurer roster proof is incomplete because the document contains an unknown or continuation page; visual fallback is required.",
+      );
+    }
+  }
   for (const field of fields.filter((field) => field.vAndAppearanceConflict)) {
     issues.push(field.checkBox || field.radioButton
       ? `PDF form conflict on page ${field.page}: ${field.name ?? field.id} has /V and /AS disagreement.`
@@ -597,7 +821,14 @@ function classify(result: RunnerResult): StructuredCoiDocument {
     fields.some((field) => field.vAndAppearanceConflict) ||
     unverifiableButtons.length > 0 ||
     unavailableTextAppearances.length > 0 ||
-    certificates.some((certificate) => certificate.issues.length > 0);
+    certificates.some((certificate) =>
+      certificate.issues.length > 0 ||
+      certificate.extraction.insurerRosterObservation?.status !== "complete" ||
+      certificate.extraction.policies.some((policy) =>
+        policy.insurerLetterObservation?.state === "unreadable" ||
+        policy.insurerLetterObservation?.state === "unknown",
+      ),
+    );
   const document: StructuredCoiDocument = {
     certificates, pages, fields, needsVisualFallback, issues,
     documentPages: pages, readingProvenance: fields, documentIssues: issues,

@@ -91,6 +91,10 @@ const limit = z.union([
 const policy = z.object({
   coverage: nullableText, carrier: nullableText, carrierIdentifier: nullableText,
   insurerLetter: z.string().trim().min(1).nullable().optional(),
+  insurerLetterObservation: z.object({
+    state: z.enum(["blank", "present", "unreadable", "unknown"]),
+    evidence,
+  }).strict().optional(),
   policyNumber: nullableText, effectiveDate: isoTwentyFirstCenturyDate.nullable(),
   expirationDate: isoTwentyFirstCenturyDate.nullable(), formBasis: nullableText,
   limits: z.array(limit).max(40), evidence: z.array(evidence).max(20),
@@ -144,12 +148,38 @@ export const CoiExtractionSchema = z.object({
   insuredAddress: nullableText, certificateHolder: nullableText,
   agencyName: nullableText, agencyAddress: nullableText, producerName: nullableText,
   issueDate: isoTwentyFirstCenturyDate.nullable(), insurers: z.array(z.string().trim().min(1)).max(20),
-  // Omitted by visual and older readings; only the structured reader owns it.
+  // Observations describe source facts, not an application inference.
   insurerRoster: z.array(insurerRosterEntry).max(20).optional(),
+  insurerRosterObservation: z.object({
+    status: z.enum(["complete", "unreadable", "unknown"]),
+    evidence: z.array(evidence).min(1).max(MAX_PAGES),
+  }).strict().optional(),
   policies: z.array(policy).max(40), uncertainFields: z.array(z.string().trim().min(1)).max(30),
   evidence: z.array(evidence).max(30),
 }).strict();
+/**
+ * A visual reading has to carry the source observations which make a
+ * carrier-letter association auditable.  Keep the ordinary extraction schema
+ * permissive for stored/structured and legacy records; only new visual
+ * request/response schemas require these fields.
+ */
+const CoiVisualExtractionSchema = CoiExtractionSchema.extend({
+  insurerRoster: CoiExtractionSchema.shape.insurerRoster.unwrap(),
+  insurerRosterObservation: CoiExtractionSchema.shape.insurerRosterObservation.unwrap(),
+  policies: z.array(policy.extend({
+    insurerLetter: policy.shape.insurerLetter.unwrap(),
+    insurerLetterObservation: policy.shape.insurerLetterObservation.unwrap(),
+  })).max(40),
+});
 export const CoiVerificationSchema = z.object({
+  extraction: CoiVisualExtractionSchema,
+  checkboxAudit: z.array(checkboxAuditItem).max(400),
+}).strict();
+// Older provider responses did not include the typed visual observations.
+// Keep parsing those responses for saved-source compatibility, but callers
+// must treat the result as independently unverified (see
+// retainVisualDocumentMetadata).
+const CoiLegacyVerificationSchema = z.object({
   extraction: CoiExtractionSchema,
   checkboxAudit: z.array(checkboxAuditItem).max(400),
 }).strict();
@@ -209,6 +239,8 @@ export type CoiExtractionResponse = {
   readingProvenance?: unknown;
   documentIssues?: string[];
   requiresDocumentReview?: boolean;
+  /** False/omitted means a legacy visual response lacked typed proof. */
+  visualProofEstablished?: boolean;
 };
 export type CoiAiAttemptSummary = CoiExtractionAiMetadata & {
   attempt: number;
@@ -292,6 +324,15 @@ const CoiVisualDocumentSchema = z.object({
   documentPages: z.array(coiDocumentPage).min(1).max(MAX_PAGES),
   documentIssues: z.array(z.string().trim().min(1)).max(30),
 }).strict();
+// New visual reads must report these facts even when they are unknown.
+// Stored/legacy parsing remains backward compatible, but missing proof never
+// authorizes inference.
+const CoiVisualReadingSchema = CoiVisualDocumentSchema.extend({
+  certificates: z.array(coiCertificateResult.extend({
+    method: z.literal("visual").optional(),
+    extraction: CoiVisualExtractionSchema,
+  })).min(1).max(MAX_PAGES),
+});
 
 function hasDocumentAssociationIssue(
   pages: readonly CoiDocumentPage[],
@@ -404,16 +445,33 @@ export function validateCoiDocumentInventory(
     for (const reading of readings) {
       const readingPages = new Set(reading.pages);
       const evidence = [
-        ...reading.extraction.evidence,
-        ...reading.extraction.policies.flatMap((policy) => [
-          ...policy.evidence,
-          ...policy.limits.map((limit) => limit.evidence),
+        ...reading.extraction.evidence.map((item) => ({ item, label: "evidence" })),
+        ...(reading.extraction.insurerRoster?.map((entry) => ({
+          item: entry.evidence,
+          label: "insurerRoster evidence",
+        })) ?? []),
+        ...(reading.extraction.insurerRosterObservation?.evidence.map((item) => ({
+          item,
+          label: "insurerRosterObservation evidence",
+        })) ?? []),
+        ...reading.extraction.policies.flatMap((policy, policyIndex) => [
+          ...policy.evidence.map((item) => ({ item, label: "policy evidence" })),
+          ...policy.limits.map((limit) => ({ item: limit.evidence, label: "policy limit evidence" })),
+          ...(policy.insurerLetterObservation
+            ? [{
+                item: policy.insurerLetterObservation.evidence,
+                label: `policy ${policyIndex + 1} insurerLetterObservation (insurer letter observation) evidence`,
+              }]
+            : []),
         ]),
-        ...(reading.checkboxAudit ?? []).map((item) => item.evidence),
+        ...(reading.checkboxAudit ?? []).map((item) => ({
+          item: item.evidence,
+          label: "checkbox evidence",
+        })),
       ];
-      for (const item of evidence) {
+      for (const { item, label } of evidence) {
         if (!readingPages.has(item.page)) {
-          issues.push(`Certificate ${certificate.id} has evidence on page ${item.page}, outside its ${"method" in reading ? reading.method : "primary"} reading page group.`);
+          issues.push(`Certificate ${certificate.id} has ${label} on page ${item.page}, outside its ${"method" in reading ? reading.method : "primary"} reading page group.`);
         }
       }
     }
@@ -553,10 +611,10 @@ export function resolveCoiInsurerAssociations(extraction: CoiExtraction): {
     sole && evidenceNames.some((name) => name !== normalize(sole.carrier)),
   );
   const conflictingExplicitPolicies = new Set(extraction.policies.flatMap((policy, index) => {
-    if (!sole || !policy.insurerLetter) return [];
-    return policy.insurerLetter !== sole.letter ||
+    if (!sole) return [];
+    return (Boolean(policy.insurerLetter) && policy.insurerLetter !== sole.letter) ||
       (policy.carrier !== null && normalize(policy.carrier) !== normalize(sole.carrier)) ||
-      (policy.carrierIdentifier !== null && sole.naic !== null && policy.carrierIdentifier !== sole.naic)
+      (policy.carrierIdentifier !== null && policy.carrierIdentifier !== sole.naic)
       ? [index]
       : [];
   }));
@@ -566,6 +624,8 @@ export function resolveCoiInsurerAssociations(extraction: CoiExtraction): {
     /^[A-Z]$/.test(sole.letter) &&
     sole.carrier &&
     sole.evidence.text &&
+    extraction.insurerRosterObservation?.status === "complete" &&
+    extraction.insurerRosterObservation.evidence.length > 0 &&
     !duplicateLetters &&
     !hasCompetingInsurerName &&
     !hasConflictingExplicitPolicyMapping,
@@ -575,9 +635,17 @@ export function resolveCoiInsurerAssociations(extraction: CoiExtraction): {
     // Null is intentionally distinct from omitted: only a retained, visibly
     // blank INSR LTR field supports inference. The policy evidence must retain
     // that source row too; a model/legacy omission never qualifies.
-    const hasBlankLetterEvidence = policy.evidence.some((item) =>
-      /(?:insr[\s_-]*(?:ltr|letter)|insurer[\s_-]*letter)/i.test(item.text)
-    );
+    const observation = policy.insurerLetterObservation;
+    const letterLabel = /(?:insr[\s_-]*(?:ltr|letter)|insurer[\s_-]*letter)/i;
+    const unreadable = /\b(?:unreadable|illegible|unknown|unclear|obscured|not\s+readable|not\s+blank)\b/i;
+    const hasBlankLetterEvidence = observation?.state === "blank" &&
+      letterLabel.test(observation.evidence.text) &&
+      /\b(?:blank|empty)\b/i.test(observation.evidence.text) &&
+      !unreadable.test(observation.evidence.text) &&
+      policy.evidence.some((item) => item.page === observation.evidence.page &&
+        letterLabel.test(item.text) && /\b(?:blank|empty)\b/i.test(item.text) &&
+        !unreadable.test(item.text)) &&
+      !policy.evidence.some((item) => letterLabel.test(item.text) && unreadable.test(item.text));
     if (
       !supported ||
       !hasBlankLetterEvidence ||
@@ -650,10 +718,54 @@ function legalSuffixParts(value: string) {
   }
   return { base: comparable, suffix: null };
 }
+function businessNamesEquivalent(left: string, right: string) {
+  const first = legalSuffixParts(left);
+  const second = legalSuffixParts(right);
+  if (first.suffix || second.suffix) {
+    return Boolean(
+      first.suffix &&
+      second.suffix &&
+      first.suffix === second.suffix &&
+      normalize(first.base) === normalize(second.base),
+    );
+  }
+  return normalize(left) === normalize(right);
+}
+function conflictingLegalForms(left: string, right: string) {
+  const first = legalSuffixParts(left);
+  const second = legalSuffixParts(right);
+  return Boolean(
+    first.base &&
+    second.base &&
+    first.suffix &&
+    second.suffix &&
+    first.suffix !== second.suffix &&
+    normalize(first.base) === normalize(second.base),
+  );
+}
 function suffixOnlyBusinessMatch(left: string, right: string) {
   const first = legalSuffixParts(left);
   const second = legalSuffixParts(right);
-  return Boolean(first.base && first.base === second.base && ((first.suffix === null) !== (second.suffix === null)));
+  return Boolean(
+    first.base &&
+    second.base &&
+    normalize(first.base) === normalize(second.base) &&
+    ((first.suffix === null) !== (second.suffix === null)),
+  );
+}
+function candidateIdentityHasConflictingLegalForm(
+  sourceNames: readonly string[],
+  candidateNames: readonly string[],
+) {
+  for (let index = 0; index < candidateNames.length; index += 1) {
+    for (const candidateName of candidateNames.slice(index + 1)) {
+      if (conflictingLegalForms(candidateNames[index]!, candidateName)) return true;
+    }
+    for (const sourceName of sourceNames) {
+      if (conflictingLegalForms(sourceName, candidateNames[index]!)) return true;
+    }
+  }
+  return false;
 }
 function businessMatch(
   method: CoiBusinessMatch["method"],
@@ -664,6 +776,145 @@ function businessMatch(
     returnedBusinessRecordId: candidate.returnedBusinessRecordId,
     companyId: candidate.companyId,
   };
+}
+type ComparableAddress = {
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+};
+function comparableAddressPart(value: string | null) {
+  return value ? normalize(value) : null;
+}
+function addressTokens(value: string) {
+  return value.normalize("NFKD")
+    .toLocaleLowerCase("en-US")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9-]+/)
+    .filter(Boolean);
+}
+function parseAddressTail(segment: string, segmentCount: number) {
+  const tokens = addressTokens(segment);
+  if (!tokens.length) return null;
+  const cleanToken = (token: string) => token.replace(/[^A-Za-z0-9-]/g, "");
+  const last = cleanToken(tokens[tokens.length - 1]!);
+  const hasZip = /^\d{5}(?:-\d{4})?$/.test(last);
+  const stateIndex = hasZip
+    ? tokens.length - 2
+    : segmentCount > 1 && /^[A-Za-z]{2}$/.test(cleanToken(tokens[tokens.length - 1]!))
+      ? tokens.length - 1
+      : -1;
+  if (stateIndex < 0 && !hasZip) return null;
+  const state = stateIndex >= 0 ? cleanToken(tokens[stateIndex]!) : null;
+  const city = tokens.slice(0, stateIndex >= 0 ? stateIndex : tokens.length - 1).join(" ").trim() || null;
+  return {
+    city,
+    state,
+    zip: hasZip ? last : null,
+  };
+}
+type StoredAddressParts = {
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  zipCode: string | null;
+};
+function comparableSuppliedAddress(value: string): ComparableAddress {
+  const segments = value.split(/[,\n]+/).map((segment) => segment.trim()).filter(Boolean);
+  if (!segments.length) return { line1: null, line2: null, city: null, state: null, zip: null };
+  const parts: ComparableAddress = { line1: null, line2: null, city: null, state: null, zip: null };
+  const tail = parseAddressTail(segments[segments.length - 1]!, segments.length);
+  const prefix = tail ? segments.slice(0, -1) : segments.slice();
+  if (tail) {
+    parts.city = tail.city;
+    parts.state = tail.state;
+    parts.zip = tail.zip;
+    // In "street, Columbus, OH 43215", the city is a separate segment from
+    // the state/ZIP tail. Keep that segment in the city component.
+    if (!parts.city && prefix.length > 0) parts.city = prefix.pop()!;
+  } else if (prefix.length > 1) {
+    parts.city = prefix.pop()!;
+  }
+  parts.line1 = prefix.shift() ?? null;
+  parts.line2 = prefix.length ? prefix.join(" ") : null;
+  return {
+    line1: comparableAddressPart(parts.line1),
+    line2: comparableAddressPart(parts.line2),
+    city: comparableAddressPart(parts.city),
+    state: comparableAddressPart(parts.state),
+    zip: comparableAddressPart(parts.zip),
+  };
+}
+function comparableSingleLineAddress(value: string, known: StoredAddressParts): ComparableAddress | null {
+  if (/[,\n]/.test(value)) return null;
+  const source = addressTokens(value);
+  if (!source.length) return null;
+  const lineOne = known.addressLine1 ? addressTokens(known.addressLine1) : [];
+  if (lineOne.length && source.slice(0, lineOne.length).every((word, index) => word === lineOne[index])) {
+    const remainder = source.slice(lineOne.length).join(" ");
+    const tail = remainder ? parseAddressTail(remainder, 2) : null;
+    const parts: ComparableAddress = {
+      line1: comparableAddressPart(known.addressLine1),
+      line2: null,
+      city: null,
+      state: tail?.state ?? null,
+      zip: tail?.zip ?? null,
+    };
+    if (tail?.city) parts.city = comparableAddressPart(tail.city);
+    else if (remainder) {
+      // Without a delimiter, an exact stored line-two or city value is the
+      // only safe boundary; otherwise retain the remainder as one component.
+      parts.line2 = known.addressLine2 &&
+        comparableAddressPart(known.addressLine2) === comparableAddressPart(remainder)
+        ? comparableAddressPart(known.addressLine2)
+        : null;
+      if (!parts.line2) parts.city = comparableAddressPart(remainder);
+    }
+    return parts;
+  }
+  // When no stored street line is available, use an exact known city as an
+  // anchor only when the remaining tail is unambiguously state/ZIP. This
+  // handles "12 Main Street Columbus OH 43215" without treating the street
+  // as the city, while avoiding fuzzy word-boundary guesses.
+  const city = known.city ? addressTokens(known.city) : [];
+  if (city.length) {
+    for (let index = 0; index <= source.length - city.length; index += 1) {
+      if (!city.every((word, offset) => source[index + offset] === word)) continue;
+      const remainder = source.slice(index + city.length).join(" ");
+      const tail = remainder ? parseAddressTail(remainder, 2) : null;
+      if (!tail || tail.city) continue;
+      return {
+        line1: index ? comparableAddressPart(source.slice(0, index).join(" ")) : null,
+        line2: null,
+        city: comparableAddressPart(known.city),
+        state: tail.state,
+        zip: tail.zip,
+      };
+    }
+  }
+  return null;
+}
+function storedComparableAddress(address: StoredAddressParts): ComparableAddress {
+  return {
+    line1: comparableAddressPart(address.addressLine1),
+    line2: comparableAddressPart(address.addressLine2),
+    city: comparableAddressPart(address.city),
+    state: comparableAddressPart(address.state),
+    zip: comparableAddressPart(address.zipCode),
+  };
+}
+function compatibleAddressParts(supplied: ComparableAddress, stored: ComparableAddress) {
+  for (const component of ["line1", "line2", "city", "state", "zip"] as const) {
+    // An omitted component is not evidence of a conflict. When both readings
+    // identify the same component, compare it in order; never compare an
+    // unordered token bag (for example, "12 Main" versus "Main 12").
+    if (supplied[component] && stored[component] && supplied[component] !== stored[component]) {
+      return false;
+    }
+  }
+  return true;
 }
 async function addressConflictsWithCandidate(
   insuredAddress: string | null,
@@ -680,16 +931,10 @@ async function addressConflictsWithCandidate(
   }).from(companyAddressRecordsTable)
     .where(eq(companyAddressRecordsTable.companyId, candidate.companyId));
   if (!addresses.length) return false;
-  const supplied = normalize(insuredAddress);
   return !addresses.some((address) => {
-    const lineOne = address.addressLine1 ? normalize(address.addressLine1) : "";
-    const complete = normalize([
-      address.addressLine1, address.addressLine2, address.city, address.state, address.zipCode,
-    ].filter(Boolean).join(" "));
-    // COIs commonly provide only street line one. That is compatible with a
-    // stored full address containing the same line; a different known line is
-    // a material conflict and remains a review.
-    return supplied === lineOne || supplied === complete;
+    const supplied = comparableSingleLineAddress(insuredAddress, address) ??
+      comparableSuppliedAddress(insuredAddress);
+    return compatibleAddressParts(supplied, storedComparableAddress(address));
   });
 }
 /** Shared new-intake and saved-review matcher; candidates are Stage-1 scoped. */
@@ -703,31 +948,57 @@ export async function matchCoiBusiness(
   const direct = (candidate: CoiExtractionCandidate) =>
     [candidate.businessName, candidate.legalName, candidate.dbaName].filter((name): name is string => Boolean(name));
   const exact = candidates.filter((candidate) => direct(candidate).some((candidateName) =>
-    sourceNames.some((sourceName) => normalize(sourceName) === normalize(candidateName))));
+    sourceNames.some((sourceName) => businessNamesEquivalent(sourceName, candidateName))));
+  const aliasesByCompany = new Map<string, string[]>();
+  if (exact.length <= 1) {
+    const companyIds = [...new Set(candidates.map((candidate) => candidate.companyId))];
+    const aliases = companyIds.length
+      ? (await executor.select({ companyId: companyAlternateNamesTable.companyId, name: companyAlternateNamesTable.name })
+        .from(companyAlternateNamesTable).where(inArray(companyAlternateNamesTable.companyId, companyIds))) ?? []
+      : [];
+    for (const aliasName of aliases) {
+      const names = aliasesByCompany.get(aliasName.companyId) ?? [];
+      names.push(aliasName.name);
+      aliasesByCompany.set(aliasName.companyId, names);
+    }
+  }
+  if (exact.length > 1) {
+    return { kind: "ambiguous", reason: "COI extraction matches multiple returned businesses exactly." };
+  }
   if (exact.length === 1) {
-    const match = businessMatch("exact", exact[0]!);
+    const candidate = exact[0]!;
+    const identityNames = [...direct(candidate), ...(aliasesByCompany.get(candidate.companyId) ?? [])];
+    if (candidateIdentityHasConflictingLegalForm(sourceNames, identityNames)) {
+      return { kind: "unmatched", reason: "COI exact Business identity has a conflicting legal form." };
+    }
+    const match = businessMatch("exact", candidate);
     return await addressConflictsWithCandidate(extraction.insuredAddress, match, executor)
       ? { kind: "unmatched", reason: "COI insured address conflicts with the matched eligible Business address." }
       : { kind: "matched", match };
   }
-  if (exact.length > 1) return { kind: "ambiguous", reason: "COI extraction matches multiple returned businesses exactly." };
-  const companyIds = [...new Set(candidates.map((candidate) => candidate.companyId))];
-  const aliases = companyIds.length
-    ? await executor.select({ companyId: companyAlternateNamesTable.companyId, name: companyAlternateNamesTable.name })
-      .from(companyAlternateNamesTable).where(inArray(companyAlternateNamesTable.companyId, companyIds))
-    : [];
-  const alias = candidates.filter((candidate) => aliases.some((aliasName) =>
-    aliasName.companyId === candidate.companyId &&
-    sourceNames.some((sourceName) => normalize(sourceName) === normalize(aliasName.name))));
+  const alias = candidates.filter((candidate) => {
+    const aliasNames = aliasesByCompany.get(candidate.companyId) ?? [];
+    return aliasNames.some((aliasName) => sourceNames.some((sourceName) =>
+      businessNamesEquivalent(sourceName, aliasName)));
+  });
   if (alias.length === 1) {
-    const match = businessMatch("alias", alias[0]!);
+    const candidate = alias[0]!;
+    const identityNames = [...direct(candidate), ...(aliasesByCompany.get(candidate.companyId) ?? [])];
+    if (candidateIdentityHasConflictingLegalForm(sourceNames, identityNames)) {
+      return { kind: "unmatched", reason: "COI alias Business identity has a conflicting legal form." };
+    }
+    const match = businessMatch("alias", candidate);
     return await addressConflictsWithCandidate(extraction.insuredAddress, match, executor)
       ? { kind: "unmatched", reason: "COI insured address conflicts with the matched eligible Business address." }
       : { kind: "matched", match };
   }
   if (alias.length > 1) return { kind: "ambiguous", reason: "COI extraction matches multiple returned-business aliases." };
-  const suffix = candidates.filter((candidate) => direct(candidate).some((candidateName) =>
-    sourceNames.some((sourceName) => suffixOnlyBusinessMatch(sourceName, candidateName))));
+  const suffix = candidates.filter((candidate) => {
+    const comparedNames = [...direct(candidate), ...(aliasesByCompany.get(candidate.companyId) ?? [])];
+    return !candidateIdentityHasConflictingLegalForm(sourceNames, comparedNames) &&
+      comparedNames.some((candidateName) => sourceNames.some((sourceName) =>
+        suffixOnlyBusinessMatch(sourceName, candidateName)));
+  });
   if (suffix.length === 1) {
     const match = businessMatch("legal-suffix", suffix[0]!);
     return await addressConflictsWithCandidate(extraction.insuredAddress, match, executor)
@@ -755,6 +1026,9 @@ export const COI_EXTRACTION_PROMPT = [
   "If the holder box says FOR INFORMATIONAL PURPOSES ONLY, use a null certificateHolder unless a holder entity is actually named there.",
   "An agency is not an individual producer; leave producerName null when no person or separately labeled producer is shown.",
   "Map each policy's INSR LTR to the insurer roster by the visible letter, not roster order or similar insurer names; populate the carrier and NAIC only from that exact letter.",
+  "For each certificate separately, read every insurer roster slot and every associated continuation page. Return insurerRosterObservation.status complete only when the entire roster is readable and all associated pages have been checked for additional insurers; otherwise return unreadable or unknown, with page-specific evidence. A single returned insurer is not proof of completeness. Include all populated roster entries, preserving duplicates and conflicts.",
+  "For every coverage row return insurerLetterObservation.state blank only when the actual INSR LTR cell is visibly empty, present for a readable printed letter, unreadable for an obscured/illegible cell, or unknown when the cell cannot be located or checked. Evidence must identify the row/page and explicitly describe the observed state, for example INSR LTR: blank. A bare INSR LTR label is not blank evidence. Keep insurerLetter null for blank/unreadable/unknown; do not infer a carrier or NAIC from a blank letter.",
+  "Retain any carrier or NAIC explicitly printed in a coverage row even if its insurer letter is blank or unreadable, including contradictions with the roster. Do not repair conflicting source facts. The application, not this reading, decides any sole-insurer inference.",
   "A NAIC printed on one insurer-letter line does not apply to another line, even when both lines show the same insurer name.",
   "Include the visible INSR LTR, carrier, and NAIC together in each policy's exact evidence so the mapping can be audited.",
   "Inspect every page in order, including certificate forms, remarks, schedules, and endorsements, before returning the result.",
@@ -807,6 +1081,8 @@ const COI_VERIFICATION_PROMPT = [
   "Return checkboxAudit with one item for every named selection applicable to each policy coverage: Auto must audit Any Auto, Owned Auto, Scheduled Auto, Hired Auto, Non-Owned Auto, Additional Insured, and Waiver of Subrogation; General Liability must audit Claims-Made, Occurrence, Policy Aggregate, Project Aggregate, Location Aggregate, Additional Insured, and Waiver of Subrogation; Umbrella or Excess must audit Umbrella, Excess Liability, Claims-Made, Occurrence, Follow Form, Additional Insured, and Waiver of Subrogation; Workers Compensation must audit Per Statute, Other, Additional Insured, and Waiver of Subrogation.",
   "For checkboxAudit state, use checked only for a visibly aligned mark, unmarked for a visible blank option, not-present when that option is absent from the row, printed-applicable only for unambiguously applicable printed wording such as follow form, and unclear when alignment cannot be read.",
   "For each checkboxAudit item, return evidence text plus optionLabel, mark, markRelationship, and a policyRow descriptor from the original page. A checked item needs its exact optionLabel, a positive mark, aligned-option relationship (or same-column Y only for ADDL INSD/SUBR WVD), and the same policy row; do not infer it from formBasis or the proposal.",
+  "Independently re-observe and return insurerRoster, insurerRosterObservation, every policy's insurerLetter, and every policy's insurerLetterObservation even when the proposal already contains them. These are required source facts, not optional corrections: copy no proposed observation, do not infer a roster, letter, blank cell, carrier, or NAIC from the proposal, and use unreadable or unknown with page evidence when the original image cannot establish the fact.",
+  "A verification response that cannot establish these observations must preserve the uncertainty in its returned facts; never borrow a missing observation from the proposed initial extraction.",
   "A signature date is not a certificate issue date unless the form labels it as the issue date.",
   "Blank rows are not policies and blank limit cells are not uncertain values.",
   "For several policy numbers under one coverage with one shared limits block, preserve all identifiers in one policy item, attach the limits once, and add a concise uncertainty only when allocation remains unresolved.",
@@ -1531,19 +1807,27 @@ export function parseCoiVerificationProviderResponse(
     throw new CoiExtractionError(reason, true, undefined, ai);
   }
   try {
-    const verified = CoiVerificationSchema.parse(JSON.parse(response.output_text));
+    const raw = JSON.parse(response.output_text);
+    const verified = CoiVerificationSchema.safeParse(raw);
+    const legacy = verified.success
+      ? { success: true as const, data: verified.data }
+      : CoiLegacyVerificationSchema.safeParse(raw);
+    if (!legacy.success) throw new Error("Invalid COI verification schema.");
     const extraction = removeAuditedNonSelectionAnnotations(
       normalizePolicyRetentionTerms(
-        separatePolicyNumberNarrative(verified.extraction),
+        separatePolicyNumberNarrative(legacy.data.extraction),
       ),
-      verified.checkboxAudit,
+      legacy.data.checkboxAudit,
     );
     return {
-      extraction: markIncompleteCoiExtraction(extraction, verified.checkboxAudit, {
+      extraction: markIncompleteCoiExtraction(extraction, legacy.data.checkboxAudit, {
         requireTypedVisualCheckedEvidence: true,
       }),
       ai,
-      checkboxAudit: verified.checkboxAudit,
+      checkboxAudit: legacy.data.checkboxAudit,
+      // A legacy response is intentionally retained for review, but its
+      // missing observations must never be filled from the initial proposal.
+      visualProofEstablished: verified.success,
     };
   } catch {
     throw new CoiExtractionError(
@@ -2036,14 +2320,42 @@ function retainVisualDocumentMetadata(
   expectedPageCount: number,
 ): CoiExtractionResponse {
   if (!initial.certificates?.length) return result;
+  // A missing observation is a review blocker when the application still
+  // needs to map a blank INSR LTR. Explicit source carrier values do not need
+  // an inference proof, so preserve legacy verified readings for them.
+  const needsCarrierInference = result.extraction.policies.some((item) => item.carrier === null);
+  const visualProofIssues = needsCarrierInference
+    ? [
+        ...(result.visualProofEstablished !== false
+          ? []
+          : ["Visual verification did not independently return the required insurer roster and INSR LTR observations."]),
+        ...result.extraction.policies.flatMap((item, index) =>
+          item.insurerLetterObservation
+            ? []
+            : [`Visual verification did not independently establish the INSR LTR observation for policy ${index + 1}.`]
+        ),
+        ...(!result.extraction.insurerRosterObservation
+          ? ["Visual verification did not independently establish the insurer roster observation."]
+          : []),
+      ]
+    : [];
+  const extraction = visualProofIssues.length
+    ? {
+        ...result.extraction,
+        uncertainFields: [...new Set([
+          ...result.extraction.uncertainFields,
+          ...visualProofIssues,
+        ])].slice(0, 30),
+      }
+    : result.extraction;
   const certificates = initial.certificates.map((certificate, index) => index === 0
     ? {
         ...certificate,
-        extraction: result.extraction,
+        extraction,
         checkboxAudit: result.checkboxAudit,
         issues: [...new Set([
           ...(certificate.issues ?? []),
-          ...result.extraction.uncertainFields,
+          ...extraction.uncertainFields,
         ])].slice(0, 30),
       }
     : certificate);
@@ -2054,13 +2366,17 @@ function retainVisualDocumentMetadata(
   );
   return {
     ...result,
+    extraction,
     certificates,
     documentPages: initial.documentPages,
     documentIssues: [...new Set([
       ...(initial.documentIssues ?? []),
+      ...visualProofIssues,
       ...inventoryIssues,
     ])].slice(0, 30),
-    requiresDocumentReview: initial.requiresDocumentReview === true || inventoryIssues.length > 0,
+    requiresDocumentReview: initial.requiresDocumentReview === true ||
+      visualProofIssues.length > 0 ||
+      inventoryIssues.length > 0,
   };
 }
 
@@ -2082,7 +2398,7 @@ async function extractVisualCoi(
       type: "json_schema" as const,
       name: "coi_extraction",
       strict: true,
-      schema: z.toJSONSchema(CoiVisualDocumentSchema),
+      schema: z.toJSONSchema(CoiVisualReadingSchema),
     },
   };
   const verificationRequestFormat = {
@@ -2154,15 +2470,19 @@ async function extractVisualCoi(
       settings,
     );
     accumulatedAi = combineAiMetadata(accumulatedAi, corrected.ai);
+    const nonCarrierVerificationIssues = corrected.extraction.uncertainFields.filter((issue) =>
+      !/: carrier mapping is missing or unreadable\.$/i.test(issue)
+    );
     if (
       corrected.extraction.documentType !== "coi" ||
-      corrected.extraction.uncertainFields.length > 0 ||
+      nonCarrierVerificationIssues.length > 0 ||
       !corrected.checkboxAudit
     ) {
       return retainVisualDocumentMetadata({
         extraction: corrected.extraction,
         ai: accumulatedAi,
         checkboxAudit: corrected.checkboxAudit,
+        visualProofEstablished: corrected.visualProofEstablished,
       }, initial, pages);
     }
     const policies = corrected.extraction.policies.map((item, policyIndex) => ({
@@ -2206,6 +2526,7 @@ async function extractVisualCoi(
       ai: accumulatedAi,
       checkboxAudit: completedAdjudication,
       verificationCheckboxAudit: corrected.checkboxAudit,
+      visualProofEstablished: corrected.visualProofEstablished,
     }, initial, pages);
   } catch (error) {
     if (error instanceof CoiPdfRendererUnavailableError) {
@@ -2358,7 +2679,13 @@ export async function refreshCoiExtractionReviewCandidatesForRequest(
         proposal.data.sourceSha256 === item.sourceSha256 &&
         proposal.data.sourceStorageGeneration === item.sourceStorageGeneration
       );
-      const { extraction, insurerResolution, auditIssues } = resolveStoredCoiReview(proposal.data);
+      const {
+        extraction,
+        insurerResolution,
+        auditIssues,
+        documentIssues,
+        requiresDocumentReview,
+      } = resolveStoredCoiReview(proposal.data);
       const businessDecision = await matchCoiBusiness(extraction, candidates, tx);
       const match = businessDecision.kind === "matched" ? businessDecision.match : null;
       const matchingIssue = businessDecision.kind === "matched" ? undefined : businessDecision.reason;
@@ -2369,6 +2696,8 @@ export async function refreshCoiExtractionReviewCandidatesForRequest(
         carrierAssociations: insurerResolution.associations,
         businessMatch: match ?? undefined,
         remainingMatchingIssues: matchingIssue ? [matchingIssue] : undefined,
+        documentIssues,
+        requiresDocumentReview,
       };
       const [confirmedInsurance] = match
         ? await tx.select({
@@ -2394,7 +2723,7 @@ export async function refreshCoiExtractionReviewCandidatesForRequest(
         extraction.documentType === "coi" &&
         extraction.uncertainFields.length === 0 &&
         auditIssues.length === 0 &&
-        !proposal.data.requiresDocumentReview &&
+        !requiresDocumentReview &&
         !hasGroupedCoiCertificates(proposal.data.certificates ?? []) &&
         !conflicts
       ) {
@@ -2467,7 +2796,13 @@ export async function recheckCoiExtractionReview(reviewId: string) {
       proposal.data.sourceSha256 === item.sourceSha256 &&
       proposal.data.sourceStorageGeneration === item.sourceStorageGeneration;
     if (!sourceMatches) throw new CoiExtractionReviewError("Saved COI review no longer matches its durable source relationship.");
-    const { extraction, insurerResolution } = resolveStoredCoiReview(proposal.data);
+    const {
+      extraction,
+      insurerResolution,
+      auditIssues,
+      documentIssues,
+      requiresDocumentReview,
+    } = resolveStoredCoiReview(proposal.data);
     const candidates = await deliveryCandidates(item.deliveryId, tx);
     const decision = await matchCoiBusiness(extraction, candidates, tx);
     const match = decision.kind === "matched" ? decision.match : null;
@@ -2479,6 +2814,8 @@ export async function recheckCoiExtractionReview(reviewId: string) {
       carrierAssociations: insurerResolution.associations,
       businessMatch: match ?? undefined,
       remainingMatchingIssues: matchingIssue ? [matchingIssue] : undefined,
+      documentIssues,
+      requiresDocumentReview,
     };
     const [confirmedInsurance] = match
       ? await tx.select({
@@ -2499,6 +2836,8 @@ export async function recheckCoiExtractionReview(reviewId: string) {
       match &&
       extraction.documentType === "coi" &&
       extraction.uncertainFields.length === 0 &&
+      auditIssues.length === 0 &&
+      !requiresDocumentReview &&
       !proposal.data.requiresDocumentReview &&
       !hasGroupedCoiCertificates(proposal.data.certificates ?? []) &&
       !conflicts
@@ -2521,6 +2860,10 @@ export async function recheckCoiExtractionReview(reviewId: string) {
       const remaining = [
         ...extraction.uncertainFields,
         ...(matchingIssue ? [matchingIssue] : []),
+        ...(documentIssues.length ? [`Stored document review remains: ${documentIssues.join(" ")}`] : []),
+        ...(requiresDocumentReview && !documentIssues.length
+          ? ["Stored document inventory still requires review."]
+          : []),
         ...(conflicts ? ["COI conflicts with confirmed insurance agency or producer information."] : []),
       ];
       await tx.update(reviewItemsTable).set({
@@ -2809,7 +3152,8 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
         pageCount(verified.bytes),
       )
     : [];
-  const finalAuditIssues = storedCoiAuditIssues(extraction, storedCoiAuditSources(extracted));
+  const storedAuditSources = storedCoiAuditSources(extracted);
+  const finalAuditIssues = storedCoiAuditIssues(extraction, storedAuditSources);
   const finalDocumentIssues = [...new Set([
     ...(documentIssues ?? []),
     ...finalInventoryIssues,
@@ -2834,7 +3178,18 @@ export async function processCoiExtractionJob(job: ProcessingJob) {
   };
   const candidates = await deliveryCandidates(verified.sourceFile.deliveryId);
   const insurerResolution = resolveCoiInsurerAssociations(extraction);
-  const resolvedExtraction = insurerResolution.extraction;
+  const completionSource = storedAuditSources.find((source) => !source.trustedStructuredEvidence) ??
+    storedAuditSources[0];
+  const resolvedExtraction = markIncompleteCoiExtraction(
+    insurerResolution.extraction,
+    completionSource?.audit,
+    {
+      trustedStructuredEvidence: completionSource?.trustedStructuredEvidence,
+      requireTypedVisualCheckedEvidence: completionSource
+        ? !completionSource.trustedStructuredEvidence
+        : false,
+    },
+  );
   if (aiResult.requiresDocumentReview || hasGroupedCoiCertificates(certificates ?? [])) {
     await review(
       job,
@@ -3302,16 +3657,48 @@ export function storedCoiAuditIssues(
   return [...new Set(issues)];
 }
 
+function storedCoiDocumentIssues(
+  proposal: Pick<z.infer<typeof CoiExtractionReviewProposalSchema>,
+    "documentIssues" | "certificates" | "documentPages">,
+) {
+  const certificates = proposal.certificates ?? [];
+  const pages = proposal.documentPages ?? [];
+  const inventoryIssues = certificates.length && pages.length
+    ? validateCoiDocumentInventory(certificates, pages)
+    : certificates.length
+      ? ["Stored COI certificate results have no document page inventory."]
+      : [];
+  const readingIssues = certificates.flatMap((certificate) => [
+    ...(certificate.issues ?? []),
+    ...(certificate.sourceReadings ?? []).flatMap((reading) => reading.issues ?? []),
+  ]);
+  const retainedIssues = [
+    ...(proposal.documentIssues ?? []),
+    ...readingIssues,
+    ...inventoryIssues,
+  ];
+  const associationIssues = hasDocumentAssociationIssue(pages, retainedIssues)
+    ? ["Stored COI document page association remains unresolved."]
+    : [];
+  return [...new Set([
+    ...retainedIssues,
+    ...associationIssues,
+  ])].slice(0, 30);
+}
+
 /**
  * Shared, source-free preparation for identity-refresh and the operator's
  * recheck. Raw extraction stays immutable; any carrier association and audit
- * state is represented by a derived extraction in the proposal.
+ * state is represented by a derived extraction in the proposal. Completeness
+ * is recalculated from the stored values rather than trusting warning text
+ * which may have been cleared by an older recovery attempt.
  */
 function resolveStoredCoiReview(
   proposal: z.infer<typeof CoiExtractionReviewProposalSchema>,
 ) {
   const raw = proposal.extraction;
   const insurerResolution = resolveCoiInsurerAssociations(raw);
+  const auditSources = storedCoiAuditSources(proposal);
   // Do not allow a legacy/stale proposal which cleared its uncertainty text to
   // persist while silently dropping a carrier-less policy in persistence.
   // The resolver is the only permitted way to turn a source blank into a
@@ -3321,12 +3708,26 @@ function resolveStoredCoiReview(
   );
   const auditIssues = storedCoiAuditIssues(
     insurerResolution.extraction,
-    storedCoiAuditSources(proposal),
+    auditSources,
   );
-  const extraction = {
+  const completionSource = auditSources.find((source) => !source.trustedStructuredEvidence) ??
+    auditSources[0];
+  const extraction = markIncompleteCoiExtraction({
     ...insurerResolution.extraction,
+    // The resolver already removes only a carrier warning it independently
+    // proved. Re-seed its remaining warnings while rebuilding all
+    // value-derived completeness warnings below.
+    uncertainFields: insurerResolution.extraction.uncertainFields,
+  }, completionSource?.audit, {
+    trustedStructuredEvidence: completionSource?.trustedStructuredEvidence,
+    requireTypedVisualCheckedEvidence: completionSource
+      ? !completionSource.trustedStructuredEvidence
+      : false,
+  });
+  const resolvedExtraction = {
+    ...extraction,
     uncertainFields: [...new Set([
-      ...insurerResolution.extraction.uncertainFields,
+      ...extraction.uncertainFields,
       ...auditIssues,
       ...(missingInsurerEvidence
         ? ["Stored extraction lacks insurer-letter and roster evidence sufficient to recheck a missing carrier."]
@@ -3336,7 +3737,18 @@ function resolveStoredCoiReview(
         : []),
     ])].slice(0, 30),
   };
-  return { extraction, insurerResolution, auditIssues };
+  const documentIssues = storedCoiDocumentIssues(proposal);
+  const requiresDocumentReview = proposal.requiresDocumentReview === true ||
+    hasGroupedCoiCertificates(proposal.certificates ?? []) ||
+    documentIssues.length > 0 ||
+    hasDocumentAssociationIssue(proposal.documentPages ?? [], documentIssues);
+  return {
+    extraction: resolvedExtraction,
+    insurerResolution,
+    auditIssues,
+    documentIssues,
+    requiresDocumentReview,
+  };
 }
 
 function retainedCarrierAssociationsForCorrection(

@@ -7,6 +7,7 @@
  */
 import type { CoiEvidence } from './coiEvidence';
 import type { CoiLimit } from './coiLimit';
+import type { CoiPolicyInsurerLetterObservation } from './coiPolicyInsurerLetterObservation';
 
 export interface CoiPolicy {
   /**
@@ -29,6 +30,7 @@ export interface CoiPolicy {
      * @nullable
      */
   insurerLetter?: string | null;
+  insurerLetterObservation?: CoiPolicyInsurerLetterObservation;
   /**
      * @minLength 1
      * @nullable
